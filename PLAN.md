@@ -9,11 +9,15 @@ not, where, when and by how much after realistic costs?
 
 - The repo is empty. The project root will be the repo root (`Kalshi-Weather-Predictor/`), not a
   nested `kalshi-weather-edge/` directory.
-- **Every data host is currently blocked from this build environment.** I probed Kalshi (both
-  candidate base URLs), `docs.kalshi.com`, IEM and Open-Meteo: all were refused by the
-  environment's network policy (proxy 403 on CONNECT), not by the sites. So nothing in §3 below
-  has been verified yet. Everything I state about API shapes in this plan is a prior from memory
-  and is marked *(unverified)*.
+- **Network access is now in place.** The data hosts were initially refused by the build
+  environment's network policy; a project environment (`kalshi-weather-predictor`) now allows
+  them. One reachability probe per host succeeded: Kalshi, `docs.kalshi.com`, IEM and three
+  Open-Meteo APIs all answer. Nothing was saved and no schema was studied, so everything about
+  API shapes in this plan is still a prior from memory, marked *(unverified)*.
+- Two things the probes did show: **both** Kalshi base URLs currently serve `GET /series/KXHIGHNY`
+  with the same payload (M1 decides which is canonical from the docs), and the series'
+  `contract_terms_url` points at `assets.kalshi.com`, which is not yet on the allowlist and will
+  need adding before I can read the settlement terms.
 - Toolchain: `uv` is present, system Python is 3.13 (I'll pin 3.12 via `uv`), Quarto is not
   installed.
 
@@ -116,9 +120,8 @@ written.
 
 Each has a default I'll use if you just say "go".
 
-1. **Network access.** I need the environment to allow the hosts in §0. I'm sending an approval
-   prompt for a project-specific environment alongside this plan. *Without it I cannot start M1,
-   and hard constraint 3 means I won't substitute anything for real responses.*
+1. **One more host.** Reading the contract terms needs `assets.kalshi.com`. *Default: I request
+   it at the start of M1; hard constraint 3 means I won't infer the station without the terms.*
 2. **Legacy series.** If pre-rename NYC history (`HIGHNY`) exists as a separate series, include it
    to lengthen the sample? *Default: yes, if contract terms name the same station and rule; report
    results with and without.*
