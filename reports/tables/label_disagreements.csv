@@ -1,0 +1,2 @@
+city,date,event_ticker,kalshi_lower_f,kalshi_upper_f,tmax_f_kalshi,tmax_f_cli,cli_report_type,cli_issued_at,settlement_source,reason
+nyc,2025-06-18,KXHIGHNY-25JUN18,83,84,84,83,preliminary,2025-06-18T20:32:00.000000+0000,NWS,cli_preliminary_differs_from_expiration_value_NWS

@@ -1,0 +1,31 @@
+{
+  "events": 1921,
+  "cross_checked": 1917,
+  "disagreements": 1,
+  "disagreement_rate_pct": 0.052,
+  "not_cross_checked": 4,
+  "not_cross_checked_reasons": {
+    "no_cli_report": 2,
+    "unsettled": 2
+  },
+  "disagreement_reasons": {
+    "cli_preliminary_differs_from_expiration_value_NWS": 1
+  },
+  "with_integer_label": 1919,
+  "by_source": [
+    {
+      "city": "nyc",
+      "settlement_source": "NWS",
+      "events": 1828,
+      "disagreements": 1,
+      "rate_pct": 0.05
+    },
+    {
+      "city": "nyc",
+      "settlement_source": "TWC",
+      "events": 89,
+      "disagreements": 0,
+      "rate_pct": 0.0
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+data/raw/
+data/clean/
+data/features/
+data/models/
+data/results/
+data/paper/
+.docs_llms.txt
+reports/*_files/
+reports/.quarto/
+*.egg-info/
