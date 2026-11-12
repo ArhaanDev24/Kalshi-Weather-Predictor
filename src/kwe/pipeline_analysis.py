@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
+from kwe.backtest.bootstrap import block_bootstrap, ratio_of_sums
 from kwe.backtest.deflated_sharpe import deflated_sharpe
 from kwe.backtest.engine import BtParams, VariantRegistry, random_entry_baseline, run_backtest
 from kwe.backtest.metrics import daily_pnl, summarize
@@ -789,6 +790,160 @@ def robustness_validation(cfg: Config) -> dict[str, Any]:
     return {"rows": rows}
 
 
+def corrected_protocol(cfg: Config, segment: str) -> dict[str, Any]:
+    """Lookahead-free evaluation of the frozen signal (DECISIONS D-023).
+
+    * ``unit``: one contract per signal, no liquidity cap; P&L per contract with a CI.
+    * ``trailing_cap``: frozen Kelly sizing, fills capped at 10% of the previous hour's volume.
+    * ``max10``: frozen Kelly sizing, trailing cap, and at most 10 contracts per fill.
+    """
+    frozen = json.loads(frozen_path(cfg).read_text())
+    signal, thr = frozen["signal"], frozen["edge_threshold"]
+    fees = fee_schedule(cfg)
+    panel = pl.read_parquet(panel_path(cfg, segment))
+    if "prev_volume" not in panel.columns:
+        panel = make_panel(cfg, segment)
+    e = cfg.evaluation
+    cal = calendar(cfg, segment)
+    kw = {"reps": e.bootstrap_reps, "block": e.block_days, "seed": cfg.seed}
+
+    # 1. Unit size.
+    unit_panel = panel.with_columns(_unlimited=pl.lit(1e12))
+    unit = run_backtest(
+        unit_panel,
+        fees,
+        BtParams.from_config(
+            cfg, f"{signal}|unit", edge_threshold=thr, max_contracts=1.0, liquidity_col="_unlimited"
+        ),
+        prob_col=f"p_{signal}",
+    )
+    unit.write_parquet(cfg.path("results") / f"trades_unit_{segment}.parquet")
+
+    def per_contract(t: pl.DataFrame) -> dict[str, Any]:
+        if t.is_empty():
+            return {"n_trades": 0}
+        d = (
+            t.group_by("date")
+            .agg(
+                pnl=pl.col("pnl").sum(),
+                n=pl.len(),
+                wins=(pl.col("pnl") > 0).sum(),
+                edge=pl.col("edge").sum(),
+                fee=pl.col("fee").sum(),
+            )
+            .sort("date")
+        )
+        pnl, n = d["pnl"].to_numpy().astype(np.float64), d["n"].to_numpy().astype(np.float64)
+        ci = block_bootstrap((pnl, n), ratio_of_sums, **kw)
+        hit = block_bootstrap((d["wins"].to_numpy().astype(np.float64), n), ratio_of_sums, **kw)
+        return {
+            "n_trades": t.height,
+            "n_days_traded": d.height,
+            "pnl_per_contract": ci["estimate"],
+            "pnl_per_contract_lo": ci["lo"],
+            "pnl_per_contract_hi": ci["hi"],
+            "predicted_edge_per_contract": fnum(t["edge"].mean()),
+            "fee_per_contract": fnum(t["fee"].mean()),
+            "mean_price": fnum(t["price"].mean()),
+            "hit_rate": hit["estimate"],
+            "hit_rate_lo": hit["lo"],
+            "hit_rate_hi": hit["hi"],
+        }
+
+    out: dict[str, Any] = {
+        "segment": segment,
+        "signal": signal,
+        "edge_threshold": thr,
+        "unit": per_contract(unit),
+    }
+    out["unit_by_decision_time"] = {
+        d.id: per_contract(unit.filter(pl.col("decision_id") == d.id)) for d in cfg.decision_times
+    }
+    daily_unit = daily_pnl(unit, cal)["pnl"].to_numpy()
+    registry = VariantRegistry(cfg.path("tables") / "variant_registry.jsonl")
+    trial = np.array(
+        [v["sharpe_per_period"] for v in registry.load() if v["sharpe_per_period"] is not None]
+    )
+    out["unit"]["deflated_sharpe"] = deflated_sharpe(daily_unit, trial)
+    sharpe_ci = block_bootstrap(
+        daily_unit,
+        lambda a: (
+            float(a.mean() / a.std(ddof=1) * np.sqrt(365.0)) if a.std(ddof=1) > 0 else float("nan")
+        ),
+        **kw,
+    )
+    out["unit"] |= {
+        "sharpe": sharpe_ci["estimate"],
+        "sharpe_lo": sharpe_ci["lo"],
+        "sharpe_hi": sharpe_ci["hi"],
+    }
+    pl.DataFrame({"date": cal, "pnl": daily_unit}).write_csv(
+        cfg.path("tables") / f"bt_daily_unit_{segment}.csv"
+    )
+
+    # 2. Dollar P&L with sizing that uses only information known at the decision.
+    for name, extra in (
+        ("trailing_cap", {"liquidity_col": "prev_volume"}),
+        ("max10", {"liquidity_col": "prev_volume", "max_contracts": 10.0}),
+    ):
+        params = BtParams.from_config(cfg, f"{signal}|{name}", edge_threshold=thr, **extra)
+        trades = run_backtest(panel, fees, params, prob_col=f"p_{signal}")
+        trades.write_parquet(cfg.path("results") / f"trades_{name}_{segment}.parquet")
+        out[name] = summarize(
+            trades,
+            cal,
+            bankroll=params.bankroll,
+            reps=e.bootstrap_reps,
+            block=e.block_days,
+            seed=cfg.seed,
+        )
+        if name == "trailing_cap":
+            daily_pnl(trades, cal).write_csv(
+                cfg.path("tables") / f"bt_daily_trailing_{segment}.csv"
+            )
+            rand = random_entry_baseline(panel, trades, fees, params, reps=200, seed=cfg.seed)
+            shuf = shuffled_model_pnl(
+                cfg,
+                segment,
+                panel,
+                fees,
+                params,
+                signal,
+                frozen.get("blend_params", {}),
+                reps=SHUFFLE_REPS,
+            )
+            out["trailing_cap_baselines"] = {
+                "random_entry_mean_pnl": float(rand.mean()),
+                "random_entry_p05": float(np.percentile(rand, 5)),
+                "random_entry_p95": float(np.percentile(rand, 95)),
+                "shuffled_model_mean_pnl": float(shuf.mean()),
+                "shuffled_model_p05": float(np.percentile(shuf, 5)),
+                "shuffled_model_p95": float(np.percentile(shuf, 95)),
+            }
+    write_json(cfg, f"backtest_corrected_{segment}.json", out)
+    return out
+
+
+def log_holdout_rerun(cfg: Config, kind: str, note: str) -> None:
+    """Append a disclosed re-examination of the holdout to the holdout log."""
+    path = cfg.path("tables") / "holdout_log.json"
+    entries: list[dict[str, Any]] = json.loads(path.read_text()) if path.exists() else []
+    if not entries:
+        raise RuntimeError("The holdout has not been evaluated yet; run `kwe holdout` first.")
+    if entries[0]["frozen_hash"] != frozen_hash(cfg):
+        raise RuntimeError("Frozen parameters changed since the holdout evaluation.")
+    entries.append(
+        {
+            "evaluated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+            "kind": kind,
+            "frozen_hash": frozen_hash(cfg),
+            "git_commit": _git_commit(),
+            "note": note,
+        }
+    )
+    path.write_text(json.dumps(entries, indent=2) + "\n")
+
+
 def timing_leak_check(cfg: Config, segment: str = "validation") -> dict[str, Any]:
     """Leak test 3 on real data: reading quotes one decision interval late must change results."""
     frozen = json.loads(frozen_path(cfg).read_text())
@@ -863,11 +1018,13 @@ def replicate(cfg: Config, source_tables: Any) -> dict[str, Any]:
 __all__ = [
     "backtest_final",
     "backtest_validation",
+    "corrected_protocol",
     "evaluate_market",
     "evaluate_skill",
     "holdout_guard",
-    "robustness_validation",
+    "log_holdout_rerun",
     "make_panel",
     "replace",
+    "robustness_validation",
     "timing_leak_check",
 ]

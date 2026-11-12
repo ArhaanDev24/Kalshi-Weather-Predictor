@@ -88,6 +88,25 @@ def backtest() -> None:
 
 
 @app.command()
+def corrected(
+    segment: str = typer.Argument("validation", help="validation or holdout"),
+) -> None:
+    """Lookahead-free evaluation of the frozen signal (unit size; trailing-volume cap)."""
+    from kwe.pipeline_analysis import corrected_protocol, log_holdout_rerun
+
+    cfg = load_config()
+    if segment == "holdout":
+        log_holdout_rerun(
+            cfg,
+            "protocol_correction_rerun",
+            "Same frozen signal and threshold; sizing uses only pre-decision information "
+            "(DECISIONS D-023). No selection.",
+        )
+    out = corrected_protocol(cfg, segment)
+    _show(f"corrected protocol ({segment})", {k: out[k] for k in ("unit", "trailing_cap", "max10")})
+
+
+@app.command()
 def robustness() -> None:
     """Frozen strategy on validation data under harsher execution assumptions."""
     from kwe.pipeline_analysis import make_panel, robustness_validation
