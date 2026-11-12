@@ -45,9 +45,17 @@ def parse_ts(value: str | None) -> dt.datetime | None:
 
 
 def _f(value: Any) -> float | None:
+    """Float from an API field; ``None`` for empty or non-numeric values.
+
+    ``expiration_value`` is usually a number ("62.00") but some markets carry free text
+    there (e.g. "70° to 71°", or a sentence about a report not being final).
+    """
     if value is None or value == "":
         return None
-    return float(value)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def settlement_source(rules_primary: str) -> str:

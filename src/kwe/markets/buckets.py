@@ -158,7 +158,10 @@ def consistent_with_settlement(market: dict[str, Any], bucket: Bucket) -> bool |
     result, value = market.get("result"), market.get("expiration_value")
     if result not in ("yes", "no") or value in (None, ""):
         return None
-    v = float(value)
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
     if abs(v - round(v)) > 1e-6:
         return None
     return bool(bucket.contains(round(v)) == (result == "yes"))
