@@ -1,3 +1,5 @@
 city,date,event_ticker,kalshi_lower_f,kalshi_upper_f,tmax_f_kalshi,tmax_f_cli,cli_report_type,cli_issued_at,settlement_source,reason
 den,2025-06-20,KXHIGHDEN-25JUN20,98,99,98,99,final,2025-06-21T08:19:00.000000+0000,NWS,cli_final_differs_from_expiration_value_NWS
+lax,2025-07-04,KXHIGHLAX-25JUL04,73,74,73,74,final,2025-07-05T08:27:00.000000+0000,NWS,cli_final_differs_from_expiration_value_NWS
 phl,2025-12-26,KXHIGHPHIL-25DEC26,32,33,32,33,final,2025-12-27T06:02:00.000000+0000,NWS,cli_final_differs_from_expiration_value_NWS
+lax,2026-01-04,KXHIGHLAX-26JAN04,62,63,63,62,final,2026-01-05T09:29:00.000000+0000,NWS,cli_final_differs_from_expiration_value_NWS

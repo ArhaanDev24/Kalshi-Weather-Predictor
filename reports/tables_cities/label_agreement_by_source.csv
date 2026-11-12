@@ -1,5 +1,7 @@
 city,settlement_source,events,disagreements,rate_pct
 den,NWS,632,1,0.16
-den,TWC,89,0,0.0
+den,TWC,90,0,0.0
+lax,NWS,584,2,0.34
+lax,TWC,89,0,0.0
 phl,NWS,632,1,0.16
-phl,TWC,89,0,0.0
+phl,TWC,90,0,0.0
