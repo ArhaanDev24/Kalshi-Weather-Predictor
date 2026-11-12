@@ -100,9 +100,11 @@ per signal, earns +1.3c [-3.1c, +4.3c] per contract on validation and
 +5.8c [+2.5c, +9.3c] on the holdout. The first is indistinguishable from
 zero; the second is not, survives a leak investigation and a six-hour
 latency stress test, and amounts to a few hundred dollars a year at the
-depth the book actually shows. I also report a flaw I found in my own
-first evaluation: a liquidity cap based on post-decision volume, which
-inflated the original holdout P&amp;L.</p>
+depth the book actually shows. Applied unchanged to Denver and
+Philadelphia it shows the same pattern (no demonstrable edge earlier,
+about six cents per contract since November 2025). I also report a flaw
+I found in my own first evaluation: a liquidity cap based on
+post-decision volume, which inflated the original holdout P&amp;L.</p>
 <h2 id="market-and-settlement-mechanics">1. Market and settlement
 mechanics</h2>
 <p>Kalshi lists one <strong>event</strong> per city per day (“Highest
@@ -1440,14 +1442,34 @@ predicted-edge bin.</caption>
 </tr>
 </tbody>
 </table>
-<p><strong>Other cities.</strong> The pipeline is multi-city
-(<code>config.cities.yaml</code>, <code>kwe replicate</code>), but the
-replication had not completed when this report was built.</p>
+<p><strong>Other cities (out-of-sample replication).</strong> The
+NYC-frozen models, signal and threshold were applied unchanged to
+Denver, Philadelphia; nothing was selected on these cities, so both
+periods are out-of-sample for the strategy. Unit-size edge: +1.6c
+[-3.1c, +7.9c] per contract on 388 trades before November 2025 and +6.3c
+[+3.0c, +9.8c] on 1010 trades since (unit Sharpe 3.76 [1.53, 6.08]).
+Pooled holdout log loss: market 1.03, GBM 1.27; GBM CRPS skill 0.81. The
+earlier sample is short: these two series start in November 2024 and the
+walk-forward blend needs 150 prior events, so signals begin in May 2025.
+Both cities are individually positive since November 2025 (Denver +8.2c,
+Philadelphia +4.2c per contract). Label cross-check: 2 disagreements in
+1,442 days. The market again beats the standalone model at every
+decision time, and the model’s encompassing weight is again positive
+(0.20 [0.11, 0.29]). So the recent-period edge is not specific to NYC or
+to anything selected on NYC, but all three cities share the same twelve
+months and the same market regime, so this is replication across
+stations, not across time. Los Angeles, Miami, Austin and Chicago are
+configured but their Kalshi history had not finished downloading.</p>
 <h2 id="limitations-and-threats-to-validity">6. Limitations and threats
 to validity</h2>
 <ul>
-<li><strong>One city, one good year.</strong> The positive trading
-result rests on 375 days in NYC. Validation does not confirm it.</li>
+<li><strong>One good year.</strong> The positive trading result rests on
+the twelve months from November 2025, in NYC and in two replication
+cities. No earlier period confirms it.</li>
+<li><strong>Quote sizes are unobserved.</strong> Kalshi now allows
+fractional contracts, so a best ask can be a very small order; one
+contract per signal may not always have been available at the quoted
+price.</li>
 <li><strong>The holdout was looked at more than once.</strong> It was
 evaluated once as frozen, then re-run under a corrected, pre-registered
 sizing rule, then under a latency stress test. No parameter was chosen
@@ -1481,10 +1503,11 @@ carries a significant weight of about 0.3 next to the price, new model
 bulletins move prices little within four hours, and a model-market blend
 forecasts slightly better than the market alone. Whether that is worth
 money is not settled. Over 2023-25 it was not; over the last year a
-lookahead-free test shows about 6 cents per contract after fees, at a
-scale of tens of contracts. The scheduled paper trader, which records
-live asks and displayed depth, is the way to find out which period is
-the better guide.</p>
+lookahead-free test, repeated on two cities that played no part in any
+choice, shows about 6 cents per contract after fees, at a scale of tens
+of contracts. The scheduled paper trader, which records live asks and
+displayed depth, is the way to find out which period is the better
+guide.</p>
 <h2 id="references">References</h2>
 <ul>
 <li>Bailey, D. H., and López de Prado, M. (2014). The deflated Sharpe

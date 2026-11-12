@@ -32,6 +32,12 @@ holdout = 1 Nov 2025 to 10 Nov 2026, locked before any model was fit.
 | **RQ5** Sharpe of that unit-size strategy (deflated Sharpe, 186 variants tried) | 0.37 (DSR 0.27) | 3.14 (DSR 0.99) |
 | **RQ5** Dollar P&L, quarter-Kelly, max 10 contracts per fill, $10k bankroll | $53 [−$107, $192] | $431 [$139, $722] |
 
+**Replication on cities that played no part in any choice** (Denver and Philadelphia, NYC-frozen
+models, signal and threshold applied unchanged): +1.6c [−3.1c, +7.9c] per contract before
+November 2025 (five months of signals) and +6.3c [+3.0c, +9.8c] since, on 1,010 trades, positive
+in both cities. Same pattern as NYC: nothing demonstrable earlier, an edge in the most recent
+year. Three cities share those twelve months, so this replicates across stations, not across time.
+
 Things to know before quoting any of this:
 
 * **The holdout Sharpe above 3 triggered a leak investigation** (candle-timestamp check
@@ -121,7 +127,10 @@ schedules both and commits the append-only logs to a `paper-logs` branch.
 
 ## Limitations
 
-* One city and one good year: the trading result is not confirmed on validation.
+* One good year: the trading result appears in three cities since November 2025 and in none
+  of them before. It is not confirmed across time.
+* Quote sizes are unobserved historically. Kalshi now allows fractional contracts, so a best
+  ask can be a tiny order; the paper trader records displayed depth to measure this.
 * No archive of true ensemble forecasts exists in the sources I could use; the "ensemble" is
   seven deterministic models, three of them only from early 2024.
 * Order-book depth is not available historically, so fill sizes beyond about ten contracts are

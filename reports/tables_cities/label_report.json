@@ -1,0 +1,44 @@
+{
+  "events": 1446,
+  "cross_checked": 1442,
+  "disagreements": 2,
+  "disagreement_rate_pct": 0.139,
+  "not_cross_checked": 4,
+  "not_cross_checked_reasons": {
+    "unsettled": 4
+  },
+  "disagreement_reasons": {
+    "cli_final_differs_from_expiration_value_NWS": 2
+  },
+  "with_integer_label": 1442,
+  "by_source": [
+    {
+      "city": "den",
+      "settlement_source": "NWS",
+      "events": 632,
+      "disagreements": 1,
+      "rate_pct": 0.16
+    },
+    {
+      "city": "den",
+      "settlement_source": "TWC",
+      "events": 89,
+      "disagreements": 0,
+      "rate_pct": 0.0
+    },
+    {
+      "city": "phl",
+      "settlement_source": "NWS",
+      "events": 632,
+      "disagreements": 1,
+      "rate_pct": 0.16
+    },
+    {
+      "city": "phl",
+      "settlement_source": "TWC",
+      "events": 89,
+      "disagreements": 0,
+      "rate_pct": 0.0
+    }
+  ]
+}

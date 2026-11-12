@@ -1,0 +1,167 @@
+{
+  "generated_at": "2026-11-12T09:38:18+00:00",
+  "tables": {
+    "cli_history": {
+      "rows": 17698,
+      "columns": [
+        "date",
+        "tmax_f_cli",
+        "cli_issued_at",
+        "cli_report_type",
+        "cli_product",
+        "city"
+      ],
+      "hash": "285152f9f71d56b6",
+      "range": {
+        "column": "date",
+        "min": "2002-01-30",
+        "max": "2026-11-11"
+      }
+    },
+    "events": {
+      "rows": 1446,
+      "columns": [
+        "event_ticker",
+        "city",
+        "date",
+        "n_markets",
+        "exhaustive",
+        "settlement_source",
+        "open_time",
+        "close_time"
+      ],
+      "hash": "919a171ec1237683",
+      "range": {
+        "column": "date",
+        "min": "2024-11-20",
+        "max": "2026-11-12"
+      }
+    },
+    "forecast_hourly": {
+      "rows": 440008,
+      "columns": [
+        "model",
+        "city",
+        "valid_ts",
+        "offset_days",
+        "temp_f"
+      ],
+      "hash": "8cf2aa0887c05338",
+      "range": {
+        "column": "valid_ts",
+        "min": "2024-10-11 00:00:00+00:00",
+        "max": "2026-11-14 23:00:00+00:00"
+      }
+    },
+    "forecasts": {
+      "rows": 38951,
+      "columns": [
+        "source",
+        "model",
+        "member",
+        "city",
+        "cycle_time",
+        "available_at",
+        "valid_date",
+        "lead_hours",
+        "tmax_f",
+        "spread_f",
+        "retrieved_at"
+      ],
+      "hash": "aa6395c9ee9a4ee1",
+      "range": {
+        "column": "valid_date",
+        "min": "2024-10-01",
+        "max": "2026-11-14"
+      }
+    },
+    "labels": {
+      "rows": 1446,
+      "columns": [
+        "city",
+        "date",
+        "event_ticker",
+        "kalshi_lower_f",
+        "kalshi_upper_f",
+        "tmax_f_kalshi",
+        "tmax_f_cli",
+        "cli_report_type",
+        "cli_issued_at",
+        "agree",
+        "reason",
+        "tmax_f",
+        "settlement_source",
+        "known_at"
+      ],
+      "hash": "2c3569d7ebd04359",
+      "range": {
+        "column": "date",
+        "min": "2024-11-20",
+        "max": "2026-11-12"
+      }
+    },
+    "markets": {
+      "rows": 8676,
+      "columns": [
+        "event_ticker",
+        "market_ticker",
+        "city",
+        "date",
+        "lower_f",
+        "upper_f",
+        "strike_type",
+        "result",
+        "expiration_value",
+        "settlement_source",
+        "open_time",
+        "close_time",
+        "settled_at",
+        "volume",
+        "source"
+      ],
+      "hash": "86cfb14d1ff37217",
+      "range": {
+        "column": "date",
+        "min": "2024-11-20",
+        "max": "2026-11-12"
+      }
+    },
+    "obs": {
+      "rows": 50933,
+      "columns": [
+        "city",
+        "station",
+        "ts",
+        "available_at",
+        "temp_f",
+        "kind"
+      ],
+      "hash": "653c19966c026c46",
+      "range": {
+        "column": "ts",
+        "min": "2024-10-01 00:53:00+00:00",
+        "max": "2026-11-12 08:54:00+00:00"
+      }
+    },
+    "prices": {
+      "rows": 301419,
+      "columns": [
+        "market_ticker",
+        "ts",
+        "interval_min",
+        "yes_bid",
+        "yes_ask",
+        "last",
+        "volume",
+        "open_interest",
+        "source"
+      ],
+      "hash": "4981bc024e1ccce1",
+      "range": {
+        "column": "ts",
+        "min": "2024-11-19 20:00:00+00:00",
+        "max": "2026-11-11 09:00:00+00:00"
+      }
+    }
+  }
+}

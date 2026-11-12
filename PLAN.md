@@ -179,4 +179,4 @@ Each has a default I'll use if you just say "go".
 | M8 | done, with a correction | forward-looking liquidity cap found and corrected (D-023); red-flag investigation (D-024) |
 | M9 | done | report rendered with pandoc + Chromium because Quarto could not be installed in the sandbox (D-022) |
 | M10 | built and run once live | scheduled workflow is committed but has not yet run on GitHub |
-| M11 | partial | see the report's robustness section for which cities were replicated |
+| M11 | partial | Denver and Philadelphia replicated with the NYC-frozen strategy; Los Angeles, Miami, Austin and Chicago are configured in `config.cities.yaml` but their Kalshi downloads (about 3 more hours) were not completed |

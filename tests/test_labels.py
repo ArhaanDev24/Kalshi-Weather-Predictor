@@ -89,3 +89,27 @@ def test_rules_govern_when_legacy_subtitle_contradicts_them():
     assert (b.lower_f, b.upper_f) == (43, None)
     with pytest.raises(BucketParseError):  # no settlement evidence -> not tolerated
         parse_bucket({**m, "result": "", "expiration_value": ""}, strict=False)
+
+
+def test_labels_use_each_citys_own_climate_report(fixture_markets):
+    """Regression test: with several cities, an event must be cross-checked against its own
+    city's report, not whichever city's row for that date was read last."""
+    rows = [
+        market_row(m, "nyc", "historical")
+        for m in fixture_markets
+        if m["event_ticker"] == "KXHIGHNY-26SEP05"
+    ]
+    markets = pl.DataFrame(rows, infer_schema_length=None)
+    issued = dt.datetime(2026, 9, 6, 6, tzinfo=dt.UTC)
+    cli = pl.DataFrame(
+        {
+            "city": ["nyc", "den"],
+            "date": [dt.date(2026, 9, 5)] * 2,
+            "tmax_f_cli": [79, 95],
+            "cli_issued_at": [issued] * 2,
+            "cli_report_type": ["final"] * 2,
+        }
+    )
+    for frame in (cli, cli.reverse()):
+        lab = build_labels(markets, frame).row(0, named=True)
+        assert lab["tmax_f_cli"] == 79 and lab["agree"] is True

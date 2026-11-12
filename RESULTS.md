@@ -50,7 +50,14 @@ input accuracy, and re-ran everything with every forecast delayed six more hours
 stayed (+6.1 cents [+2.2, +9.7]) and I found no leak. It is still one year in one city, and
 the three years before it do not show the same thing.
 
-**7. I caught a flaw in my own first backtest.**
+**7. The same pattern shows up in two cities I never tuned on.**
+Running the identical, frozen NYC strategy on Denver and Philadelphia: +1.6 cents per contract
+[−3.1, +7.9] before November 2025 (only five months of signals there) and +6.3 cents
+[+3.0, +9.8] since, across 1,010 trades, positive in both cities. That makes a fluke of
+selection unlikely. It does not make the edge durable: all three cities share the same twelve
+months.
+
+**8. I caught a flaw in my own first backtest.**
 The first version capped trade size at a share of the volume traded in the hour *after* each
 decision. That quietly made the profitable trades bigger. It reported +$6,287 on the holdout;
 the corrected, lookahead-free versions above are the ones to use. The correction was
@@ -90,4 +97,5 @@ committed before I looked at the holdout again.
   186 variants counted in a Deflated Sharpe Ratio; block-bootstrap intervals; three leak
   tests; a pre-registered correction of a forward-looking liquidity cap; result of +1.3¢
   [−3.1¢, +4.3¢] per contract on validation and +5.8¢ [+2.5¢, +9.3¢] on the holdout, which
-  survived a five-part leak investigation but is not confirmed across periods.
+  survived a five-part leak investigation replicated out-of-sample in Denver and Philadelphia (+6.3¢ [+3.0¢, +9.8¢]), and is not
+  confirmed in earlier years.

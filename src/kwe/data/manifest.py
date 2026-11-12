@@ -38,5 +38,9 @@ def write_manifest(cfg: Config) -> dict[str, Any]:
         "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "tables": tables,
     }
-    (ROOT / "data_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    # The main run writes data_manifest.json; alternative configs (e.g. data/cities/clean)
+    # write data_manifest.<name>.json so they never overwrite it.
+    parent = clean.parent.name
+    name = "data_manifest.json" if parent == "data" else f"data_manifest.{parent}.json"
+    (ROOT / name).write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest

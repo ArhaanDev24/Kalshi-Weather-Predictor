@@ -52,7 +52,11 @@ def _inside(v: int, lo: int | None, hi: int | None) -> bool:
 
 
 def build_labels(markets: pl.DataFrame, cli: pl.DataFrame) -> pl.DataFrame:
-    cli_by_date = {r["date"]: r for r in cli.iter_rows(named=True)}
+    # Keyed by (city, date). A CLI frame without a city column belongs to a single-city run.
+    has_city = "city" in cli.columns
+    cli_by_date = {
+        (r["city"] if has_city else None, r["date"]): r for r in cli.iter_rows(named=True)
+    }
     rows: list[dict[str, Any]] = []
     for (ev,), g in markets.sort("market_ticker").group_by(["event_ticker"], maintain_order=True):
         ms = g.to_dicts()
@@ -70,7 +74,7 @@ def build_labels(markets: pl.DataFrame, cli: pl.DataFrame) -> pl.DataFrame:
                 tmax_k = v
             else:
                 reason = "expiration_value_outside_yes_bucket"
-        c = cli_by_date.get(date)
+        c = cli_by_date.get((city if has_city else None, date))
         tmax_c = c["tmax_f_cli"] if c else None
         agree: bool | None = None
         if status != "ok":

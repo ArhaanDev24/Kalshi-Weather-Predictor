@@ -366,8 +366,11 @@ def main() -> None:
         )
 
     v["limitations_text"] = (
-        "* **One city, one good year.** The positive trading result rests on 375 days in NYC. "
-        "Validation does not confirm it.\n"
+        "* **One good year.** The positive trading result rests on the twelve months from "
+        "November 2025, in NYC and in two replication cities. No earlier period confirms it.\n"
+        "* **Quote sizes are unobserved.** Kalshi now allows fractional contracts, so a best ask "
+        "can be a very small order; one contract per signal may not always have been "
+        "available at the quoted price.\n"
         "* **The holdout was looked at more than once.** It was evaluated once as frozen, then "
         "re-run under a corrected, pre-registered sizing rule, then under a latency stress "
         "test. No parameter was chosen on it, and every look is logged, but it is no longer a "
@@ -394,7 +397,8 @@ def main() -> None:
         "that guidance: the model carries a significant weight of about 0.3 next to the price, "
         "new model bulletins move prices little within four hours, and a model-market blend "
         "forecasts slightly better than the market alone. Whether that is worth money is not "
-        "settled. Over 2023-25 it was not; over the last year a lookahead-free test shows about "
+        "settled. Over 2023-25 it was not; over the last year a lookahead-free test, repeated on "
+        "two cities that played no part in any choice, shows about "
         f"{uh['pnl_per_contract'] * 100:.0f} cents per contract after fees, at a scale of tens "
         "of contracts. The scheduled paper trader, which records live asks and displayed depth, "
         "is the way to find out which period is the better guide."
@@ -416,7 +420,9 @@ def main() -> None:
         f"{cci(uv)} per contract on validation and {cci(uh)} on the holdout. The first is "
         "indistinguishable from zero; the second is not, survives a leak investigation and a "
         "six-hour latency stress test, and amounts to a few hundred dollars a year at the depth "
-        "the book actually shows. I also report a flaw I found in my own first evaluation: a "
+        "the book actually shows. Applied unchanged to Denver and Philadelphia it shows the same "
+        "pattern (no demonstrable edge earlier, about six cents per contract since November "
+        "2025). I also report a flaw I found in my own first evaluation: a "
         "liquidity cap based on post-decision volume, which inflated the original holdout P&L."
     )
     (HERE / "report_values.json").write_text(json.dumps(v, indent=1) + "\n")

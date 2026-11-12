@@ -40,6 +40,7 @@ figures:
 	$(RUN) kwe figures
 
 report: figures   ## render the paper-style report (HTML + PDF)
+	$(RUN) python reports/report_text.py
 	$(RUN) python reports/build_report.py
 
 paper-trade:      ## log hypothetical orders at live asks (never places real orders)

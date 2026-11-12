@@ -253,3 +253,24 @@ own rule means "assume a leak or a bug". Checks made, in order:
 
 Not verifiable from inside this project: Open-Meteo's exact construction of "previous run"
 values, and the assumed GFS/NAM MOS issuance times (the stress test bounds both).
+
+## D-025 Multi-city replication (M11, partial) and a bug it exposed
+The NYC-frozen models, signal and threshold were applied unchanged to Denver (`KXHIGHDEN`,
+station CLIDEN) and Philadelphia (`KXHIGHPHIL`, CLIPHL), the stations being the ones named in
+each series' own market rules. Nothing is selected on these cities (`kwe replicate`), and the
+lookahead-free protocol of D-023 is used.
+
+The first multi-city label report showed a 49% disagreement rate with the NWS reports. The
+cause was mine: the cross-check looked climate reports up by date only, so Denver was being
+compared with Philadelphia. Fixed (lookup by city and date, with a regression test); the
+rate is now 2 in 1,442. The climatology model had the same single-city assumption and was
+fixed in the same change. NYC results are unaffected: NYC was always run alone.
+
+Los Angeles, Miami, Austin and Chicago are in `config.cities.yaml` but their Kalshi history
+(roughly 25,000 calls, about three hours at the public rate limit) was not downloaded in
+full, so they are not in the results. Non-US cities are out of scope: they have no MOS/NBM
+guidance and their settlement stations are not NWS stations.
+
+## D-026 Correction to D-004 (market structure dates)
+With legacy bracket markets parsed, the eras for NYC are: threshold markets only from
+2021-08-06; four-bucket ladders from 2022-04-27; six-bucket ladders from 2022-12-11.
