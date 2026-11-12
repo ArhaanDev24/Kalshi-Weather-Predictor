@@ -88,6 +88,16 @@ def backtest() -> None:
 
 
 @app.command()
+def robustness() -> None:
+    """Frozen strategy on validation data under harsher execution assumptions."""
+    from kwe.pipeline_analysis import make_panel, robustness_validation
+
+    cfg = load_config()
+    make_panel(cfg, "validation")
+    _show("robustness", robustness_validation(cfg))
+
+
+@app.command()
 def holdout() -> None:
     """Evaluate the frozen models and strategy on the locked holdout. Logged; tuning-proof."""
     import json as _json

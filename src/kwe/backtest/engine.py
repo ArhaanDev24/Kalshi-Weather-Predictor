@@ -60,6 +60,8 @@ class BtParams:
     fee_multiplier: float = 1.0
     decision_ids: tuple[str, ...] | None = None
     whole_contracts: bool = True
+    liquidity_col: str = "window_volume"
+    max_contracts: float | None = None
 
     @classmethod
     def from_config(cls, cfg: Config, strategy_id: str, **overrides: Any) -> BtParams:
@@ -204,7 +206,9 @@ def run_backtest(
         for j, c in enumerate(cands):
             r = rows[c["i"]]
             desired = float(qty[j])
-            filled = min(desired, params.liquidity_fraction * float(r["window_volume"] or 0.0))
+            filled = min(desired, params.liquidity_fraction * float(r[params.liquidity_col] or 0.0))
+            if params.max_contracts is not None:
+                filled = min(filled, params.max_contracts)
             if params.whole_contracts:
                 filled = float(np.floor(filled + 1e-9))
                 desired = float(np.floor(desired + 1e-9))

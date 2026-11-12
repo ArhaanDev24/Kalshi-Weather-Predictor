@@ -734,6 +734,61 @@ def holdout_guard(cfg: Config) -> str:
     return kind
 
 
+def robustness_validation(cfg: Config) -> dict[str, Any]:
+    """Frozen strategy on *validation* data under harsher execution assumptions.
+
+    Run after the strategy was frozen and never used for selection; the holdout is not
+    touched. Checks: a liquidity cap known at the decision (previous hour's volume instead of
+    the next hour's), small fixed maximum fill sizes (the live book often shows only tens of
+    contracts at the best ask), and each settlement regime / market era separately.
+    """
+    frozen = json.loads(frozen_path(cfg).read_text())
+    fees = fee_schedule(cfg)
+    panel = pl.read_parquet(panel_path(cfg, "validation"))
+    variants: dict[str, dict[str, Any]] = {
+        "frozen (10% of next-hour volume)": {},
+        "cap = 10% of previous-hour volume": {"liquidity_col": "prev_volume"},
+        "max 25 contracts per fill": {"max_contracts": 25.0},
+        "max 10 contracts per fill": {"max_contracts": 10.0},
+        "+1c slippage on every fill": {"extra_slippage": 0.01},
+        "fees doubled": {"fee_multiplier": 2.0},
+    }
+    rows = []
+    for name, kw in variants.items():
+        _, sm, _ = run_variant(
+            cfg,
+            panel,
+            fees,
+            frozen["signal"],
+            "validation",
+            None,
+            edge_threshold=frozen["edge_threshold"],
+            **kw,
+        )
+        rows.append(
+            {
+                "variant": name,
+                **{
+                    k: sm.get(k)
+                    for k in (
+                        "n_trades",
+                        "total_pnl",
+                        "total_pnl_lo",
+                        "total_pnl_hi",
+                        "roi_on_deployed",
+                        "hit_rate",
+                        "sharpe",
+                        "avg_predicted_edge",
+                        "avg_realized_edge",
+                    )
+                },
+            }
+        )
+    out = pl.DataFrame(rows, infer_schema_length=None)
+    out.write_csv(cfg.path("tables") / "bt_robustness_validation.csv")
+    return {"rows": rows}
+
+
 def timing_leak_check(cfg: Config, segment: str = "validation") -> dict[str, Any]:
     """Leak test 3 on real data: reading quotes one decision interval late must change results."""
     frozen = json.loads(frozen_path(cfg).read_text())
@@ -811,6 +866,7 @@ __all__ = [
     "evaluate_market",
     "evaluate_skill",
     "holdout_guard",
+    "robustness_validation",
     "make_panel",
     "replace",
     "timing_leak_check",

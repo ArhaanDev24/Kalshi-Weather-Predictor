@@ -2,7 +2,7 @@
 UV ?= uv
 RUN := $(UV) run
 
-.PHONY: setup ingest validate-data features train evaluate backtest holdout event-study \
+.PHONY: setup ingest validate-data features train evaluate backtest robustness holdout event-study \
         figures report paper-trade paper-report test lint typecheck all
 
 setup:            ## install the pinned environment (and Quarto/TinyTeX if missing)
@@ -26,6 +26,9 @@ evaluate:         ## RQ1-RQ3 on validation data
 
 backtest:         ## RQ5 on validation data: variant search, frozen strategy, baselines
 	$(RUN) kwe backtest
+
+robustness:       ## frozen strategy on validation under harsher execution assumptions
+	$(RUN) kwe robustness
 
 holdout:          ## evaluate the frozen models and strategy on the locked holdout (logged)
 	$(RUN) kwe holdout
@@ -55,4 +58,4 @@ lint:
 typecheck:
 	$(RUN) mypy
 
-all: ingest validate-data features train evaluate backtest holdout event-study report
+all: ingest validate-data features train evaluate backtest robustness holdout event-study report

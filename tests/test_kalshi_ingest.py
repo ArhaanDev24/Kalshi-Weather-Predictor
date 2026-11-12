@@ -105,3 +105,26 @@ def test_expiration_value_is_exposed():
 def test_historical_cutoff_fixture_shape():
     cut = load_fixture("kalshi/historical_cutoff.json")
     assert {"market_settled_ts", "trades_created_ts"} <= set(cut)
+
+
+def test_candle_timestamp_is_the_end_of_its_period():
+    """A candle stamped ``end_period_ts`` aggregates trades in (end - interval, end].
+
+    Checked against the complete recorded trade tape of one market: every candle's volume
+    equals the trades in the window *ending* at its timestamp, and (almost) never the window
+    starting there. This is what makes "last candle at or before the decision" lookahead-free.
+    """
+    tape = load_fixture("kalshi/trades_full_KXHIGHNY-26NOV10-B61.5.json")["trades"]
+    trades = [(dt.datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp(), float(q))
+              for t, q, _ in tape]
+    for name, width in (("candles_live_1.json", 60), ("candles_live_60.json", 3600)):
+        candles = [c for c in load_fixture(f"kalshi/{name}")["candlesticks"]
+                   if float(c["volume_fp"]) > 0]
+        assert len(candles) > 30
+        ends = starts = 0
+        for c in candles:
+            e, v = c["end_period_ts"], float(c["volume_fp"])
+            ends += abs(sum(q for ts, q in trades if e - width < ts <= e) - v) < 0.02
+            starts += abs(sum(q for ts, q in trades if e <= ts < e + width) - v) < 0.02
+        assert ends == len(candles)
+        assert starts < 0.05 * len(candles)

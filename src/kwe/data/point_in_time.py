@@ -175,23 +175,39 @@ class PointInTime:
         )
         return out.rename({"ts": "quote_ts"})
 
-    def volume_window(self, quotes: pl.DataFrame, *, interval_min: int, hours: int) -> pl.DataFrame:
-        """Contracts traded in ``(decision_ts, decision_ts + hours]`` - a liquidity measure only.
+    def volume_window(
+        self,
+        quotes: pl.DataFrame,
+        *,
+        interval_min: int,
+        hours: int,
+        backward: bool = False,
+        name: str = "window_volume",
+    ) -> pl.DataFrame:
+        """Contracts traded around the decision - a liquidity measure only.
 
-        This looks *forward* by design: it caps how much could plausibly have been filled and
-        must never be used as a model or signal input.
+        Default: ``(decision_ts, decision_ts + hours]``. This looks *forward* by design: it
+        caps how much could plausibly have been filled and must never be used as a model or
+        signal input. ``backward=True`` gives ``(decision_ts - hours, decision_ts]`` instead,
+        which is known at the decision and is used as a robustness check on the cap.
         """
         p = self.prices.filter(pl.col("interval_min") == interval_min).select(
             "market_ticker", "ts", "volume"
         )
         j = quotes.select("market_ticker", "decision_ts").unique().join(p, on="market_ticker")
-        j = j.filter(
-            (pl.col("ts") > pl.col("decision_ts"))
-            & (pl.col("ts") <= pl.col("decision_ts") + pl.duration(hours=hours))
-        )
-        vol = j.group_by(["market_ticker", "decision_ts"]).agg(window_volume=pl.col("volume").sum())
+        if backward:
+            j = j.filter(
+                (pl.col("ts") <= pl.col("decision_ts"))
+                & (pl.col("ts") > pl.col("decision_ts") - pl.duration(hours=hours))
+            )
+        else:
+            j = j.filter(
+                (pl.col("ts") > pl.col("decision_ts"))
+                & (pl.col("ts") <= pl.col("decision_ts") + pl.duration(hours=hours))
+            )
+        vol = j.group_by(["market_ticker", "decision_ts"]).agg(pl.col("volume").sum().alias(name))
         return quotes.join(vol, on=["market_ticker", "decision_ts"], how="left").with_columns(
-            pl.col("window_volume").fill_null(0.0)
+            pl.col(name).fill_null(0.0)
         )
 
     # --------------------------------------------------------------------- labels

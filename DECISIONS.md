@@ -195,3 +195,40 @@ justified by the label cross-check (agreement on essentially every day) and is r
 a committed table). Where Quarto is installed it renders HTML and PDF; installing Quarto in
 the build sandbox was not permitted, so there the same file is rendered to HTML with pandoc
 and to PDF with headless Chromium.
+
+## D-023 The forward-looking liquidity cap is a sizing lookahead (protocol correction)
+**What happened.** The frozen strategy was evaluated on the holdout once, on 2026-11-12
+(commit `3cb40a8`), with the liquidity rule of D-016: fills capped at 10% of the contracts
+traded in the hour *after* the decision. That run gave +$6,287 [962, 11,165], Sharpe 2.3.
+Because that was strong, I ran robustness checks **on validation data only** and found:
+
+* with the cap based on the *previous* hour's volume (known at the decision), validation P&L
+  falls from +$1,732 to -$255;
+* with one contract per signal and no liquidity filter, the validation edge is +1.3c per
+  contract, 95% CI [-2.9c, +4.3c], against a predicted 5.3c;
+* realised edge per contract rises with next-hour volume (-1.2c when nothing trades in the
+  next hour, +4.8c when 200-2,000 contracts trade), while it is unrelated to previous-hour
+  volume.
+
+So the D-016 rule sizes positions with information from after the decision: trades followed
+by heavy volume are scaled up, trades followed by none are dropped, and the former are the
+profitable ones. It is a lookahead in *sizing*, even though no model or signal input is
+affected. The brief suggested this rule ("cap fills at a fraction of the volume traded in the
+window around the decision"); I should have used only the trailing side of that window.
+
+**Correction, declared before looking at the holdout under it.** The signal, threshold, models
+and every other frozen setting are unchanged. Two lookahead-free evaluations are added and
+reported for both validation and holdout, whatever they show:
+
+1. **Unit-size (primary):** one contract per signal, no liquidity cap. The statistic is P&L
+   per contract after fees with a block-bootstrap CI. This measures whether the signal has an
+   edge at the quoted ask, independent of any sizing or capacity assumption.
+2. **Trailing-volume cap:** the frozen Kelly sizing with fills capped at 10% of the
+   *previous* hour's volume; and the same with at most 10 contracts per fill (the live books I
+   snapshotted showed roughly 8-15 contracts at the best ask on the day before).
+
+These become the headline RQ5 numbers. The original run is kept and reported as what it is.
+The re-run on the holdout is logged in `reports/tables/holdout_log.json` as a
+`protocol_correction_rerun`. It is a second look at the holdout and I report it as one; it
+involves no selection, and the alternative (leaving a number I know to be contaminated as the
+headline) would be worse.

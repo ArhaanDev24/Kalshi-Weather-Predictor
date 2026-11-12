@@ -205,6 +205,13 @@ def build_panel(
     q = pit.volume_window(
         q, interval_min=cfg.kalshi.candle_interval_minutes, hours=b.liquidity_window_hours
     )
+    q = pit.volume_window(
+        q,
+        interval_min=cfg.kalshi.candle_interval_minutes,
+        hours=b.liquidity_window_hours,
+        backward=True,
+        name="prev_volume",
+    )
     q = q.with_columns(decision_ts=pl.col("_real_ts")).drop("_real_ts")
     q = add_implied(
         q,
