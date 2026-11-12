@@ -49,15 +49,19 @@ twice, gives −6.0 cents per contract on validation and −0.6 on the holdout.
 The holdout result was strong enough (Sharpe above 3) to trip the project's own leak alarm.
 I checked candle timestamps against trade tapes, quote staleness, post-trade price paths and
 input accuracy, and re-ran everything with every forecast delayed six more hours; the edge
-stayed (+6.1 cents [+2.2, +9.7]) and I found no leak. It is still one year in one city, and
-the three years before it do not show the same thing.
+stayed (+6.1 cents [+2.2, +9.7]) and I found no leak. In NYC it is still one year, and
+the NYC years before it do not show the same thing (item 7 covers other cities).
 
-**7. The same pattern shows up in two cities I never tuned on.**
-Running the identical, frozen NYC strategy on Denver and Philadelphia: +1.6 cents per contract
-[−3.1, +7.9] before November 2025 (only five months of signals there) and +6.3 cents
-[+3.0, +9.8] since, across 1,010 trades, positive in both cities. That makes a fluke of
-selection unlikely. It does not make the edge durable: all three cities share the same twelve
-months.
+**7. The edge shows up in six cities I never tuned on, and it starts earlier there.**
+Running the identical, frozen NYC strategy on Denver, Philadelphia, Los Angeles, Miami, Austin
+and Chicago: +4.9 cents per contract [+2.7, +7.2] from January to October 2025 (2,353 trades)
+and +4.0 cents [+2.2, +5.7] since November 2025 (4,167 trades). In 2023 and 2024 there is
+nothing, on only 420 trades. That makes a fluke of selection unlikely, and it shows the edge
+did not begin with my holdout period. It is uneven: Los Angeles and Miami are clearly positive
+in both periods, Chicago is flat throughout. Because pooling six cities gives a Sharpe ratio of
+4.5, I repeated the leak checks there (shuffled forecasts lose money, early exit loses money, and
+delaying every forecast six more hours leaves +3.7 and +3.9 cents) and found no leak. All seven cities share
+one calendar, so this is about twenty-two months of evidence, not several independent years.
 
 **8. I caught a flaw in my own first backtest.**
 The first version capped trade size at a share of the volume traded in the hour *after* each
@@ -83,7 +87,8 @@ committed before I looked at the holdout again.
 > showed the market out-forecasts a post-processed NWP model at every lead time (log loss 0.94
 > vs. 1.10) yet omits model information (encompassing weight 0.28, 95% CI [0.12, 0.43]); found
 > and corrected a sizing lookahead in my own backtest, replacing an inflated +$6,287 holdout
-> P&L with a lookahead-free +5.8¢ per contract [2.5¢, 9.3¢] that validation does not confirm.
+> P&L with a lookahead-free +5.8¢ per contract [2.5¢, 9.3¢]; NYC validation does not confirm
+> it, but six untouched cities replicate it out-of-sample (+4.0¢ [2.2¢, 5.7¢]).
 
 ## Project summary (three bullets)
 
@@ -99,5 +104,5 @@ committed before I looked at the holdout again.
   186 variants counted in a Deflated Sharpe Ratio; block-bootstrap intervals; three leak
   tests; a pre-registered correction of a forward-looking liquidity cap; result of +1.3¢
   [−3.1¢, +4.3¢] per contract on validation and +5.8¢ [+2.5¢, +9.3¢] on the holdout, which
-  survived a five-part leak investigation replicated out-of-sample in Denver and Philadelphia (+6.3¢ [+3.0¢, +9.8¢]), and is not
-  confirmed in earlier years.
+  survived a five-part leak investigation, and replicated out-of-sample in six other cities
+  (+4.9¢ [+2.7¢, +7.2¢] in Jan-Oct 2025 and +4.0¢ [+2.2¢, +5.7¢] since); no edge in 2023-24.

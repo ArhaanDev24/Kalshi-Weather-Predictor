@@ -100,11 +100,12 @@ per signal, earns +1.3c [-3.1c, +4.3c] per contract on validation and
 +5.8c [+2.5c, +9.3c] on the holdout. The first is indistinguishable from
 zero; the second is not, survives a leak investigation and a six-hour
 latency stress test, and amounts to a few hundred dollars a year at the
-depth the book actually shows. Applied unchanged to Denver and
-Philadelphia it shows the same pattern (no demonstrable edge earlier,
-about six cents per contract since November 2025). I also report a flaw
-I found in my own first evaluation: a liquidity cap based on
-post-decision volume, which inflated the original holdout P&amp;L.</p>
+depth the book actually shows. Applied unchanged to six other cities,
+which played no part in any choice, it earns +4.3c [+2.2c, +6.3c] before
+November 2025 (nearly all of those trades are from 2025) and +4.0c
+[+2.3c, +5.8c] since. I also report a flaw I found in my own first
+evaluation: a liquidity cap based on post-decision volume, which
+inflated the original holdout P&amp;L.</p>
 <h2 id="market-and-settlement-mechanics">1. Market and settlement
 mechanics</h2>
 <p>Kalshi lists one <strong>event</strong> per city per day (“Highest
@@ -1451,28 +1452,124 @@ predicted-edge bin.</caption>
 </table>
 <p><strong>Other cities (out-of-sample replication).</strong> The
 NYC-frozen models, signal and threshold were applied unchanged to
-Denver, Philadelphia; nothing was selected on these cities, so both
-periods are out-of-sample for the strategy. Unit-size edge: +1.6c
-[-3.1c, +7.9c] per contract on 388 trades before November 2025 and +6.3c
-[+3.0c, +9.8c] on 1010 trades since (unit Sharpe 3.76 [1.53, 6.08]).
-Pooled holdout log loss: market 1.03, GBM 1.27; GBM CRPS skill 0.81. The
-earlier sample is short: these two series start in November 2024 and the
-walk-forward blend needs 150 prior events, so signals begin in May 2025.
-Both cities are individually positive since November 2025 (Denver +8.2c,
-Philadelphia +4.2c per contract). Label cross-check: 2 disagreements in
-1,442 days. The market again beats the standalone model at every
-decision time, and the model’s encompassing weight is again positive
-(0.20 [0.11, 0.29]). So the recent-period edge is not specific to NYC or
-to anything selected on NYC, but all three cities share the same twelve
-months and the same market regime, so this is replication across
-stations, not across time. Los Angeles, Miami, Austin and Chicago are
-configured but their Kalshi history had not finished downloading.</p>
+Denver, Philadelphia, Los Angeles, Miami, Austin and Chicago; nothing
+was selected on these cities, so both periods are out-of-sample for the
+strategy. Pooled unit-size edge: +4.3c [+2.2c, +6.3c] per contract on
+2,773 trades before November 2025 and +4.0c [+2.3c, +5.8c] on 4,167
+trades since.</p>
+<table>
+<caption>Replication cities: P&amp;L per contract after fees, one
+contract per signal, 95% block-bootstrap interval, number of trades in
+parentheses. Periods are calendar years, with 2025 split at the holdout
+boundary.</caption>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>City</th>
+<th>2023</th>
+<th>2024</th>
+<th>2025 before holdout</th>
+<th>from Nov 2025</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>All six</strong></td>
+<td>-0.8c [-9.7c, +11.1c] (90)</td>
+<td>+1.6c [-2.5c, +6.2c] (330)</td>
+<td>+4.9c [+2.7c, +7.2c] (2,353)</td>
+<td>+4.0c [+2.2c, +5.7c] (4,167)</td>
+</tr>
+<tr class="even">
+<td>Denver</td>
+<td>no trades</td>
+<td>no trades</td>
+<td>+1.2c [-3.0c, +6.0c] (563)</td>
+<td>+6.7c [+2.4c, +10.9c] (725)</td>
+</tr>
+<tr class="odd">
+<td>Philadelphia</td>
+<td>no trades</td>
+<td>no trades</td>
+<td>+5.1c [-1.5c, +11.6c] (304)</td>
+<td>+2.5c [-1.9c, +7.0c] (628)</td>
+</tr>
+<tr class="even">
+<td>Los Angeles</td>
+<td>no trades</td>
+<td>no trades</td>
+<td>+5.8c [+0.9c, +9.8c] (543)</td>
+<td>+5.5c [+2.0c, +9.5c] (809)</td>
+</tr>
+<tr class="odd">
+<td>Miami</td>
+<td>+1.9c [-3.8c, +23.4c] (43)</td>
+<td>+6.2c [-0.7c, +14.0c] (96)</td>
+<td>+7.7c [+4.1c, +13.0c] (360)</td>
+<td>+5.1c [+0.6c, +9.5c] (827)</td>
+</tr>
+<tr class="even">
+<td>Austin</td>
+<td>+3.3c [-8.8c, +11.9c] (30)</td>
+<td>+0.0c [-4.7c, +5.9c] (169)</td>
+<td>+8.9c [+3.8c, +14.2c] (387)</td>
+<td>+1.2c [-3.0c, +5.6c] (606)</td>
+</tr>
+<tr class="odd">
+<td>Chicago</td>
+<td>-15.1c [-36.5c, +2.1c] (17)</td>
+<td>-1.0c [-10.9c, +7.0c] (65)</td>
+<td>-0.4c [-7.4c, +6.0c] (196)</td>
+<td>+1.7c [-2.9c, +5.3c] (572)</td>
+</tr>
+</tbody>
+</table>
+<p>Three things stand out. First, the edge does not begin in November
+2025: it is there, at about the same size, in January to October 2025, a
+period this strategy never saw for these cities. Second, 2023 and 2024
+show nothing, on few trades (three of the six series only start in late
+2024 or early 2025). Third, the cities differ: Los Angeles and Miami are
+clearly positive in both 2025 and the holdout year, Denver only in the
+latter, Austin only in the former, Philadelphia in neither (positive,
+but inside its interval), and Chicago is indistinguishable from zero
+throughout.</p>
+<p>The pooled Sharpe ratio of the unit-size strategy since November 2025
+is 4.5 [2.5, 6.7], above the level at which the brief requires a leak
+investigation. Most of that height is arithmetic: about eleven small,
+nearly independent bets a day across six cities with a four-cent edge
+each. The checks used for NYC were repeated on the cities all the same.
+Forecasts shuffled across days lose money (-$19,912 on average) and
+random entries lose money (-$5,612); reading quotes four hours late
+changes the result; and selling at the bid at the next decision time
+instead of holding turns the edge into -4.8c and -1.0c per contract in
+the two periods, so the profit is not a stale quote that corrects within
+hours. With every forecast delayed six more hours and observations a
+full hour, the pooled edge is +3.7c [+1.8c, +5.6c] before November 2025
+and +3.9c [+2.3c, +5.6c] since. Kalshi’s results agree with the official
+climate report on all but 9 of 6,573 days.</p>
+<p>As a forecaster the market again beats the model: pooled holdout log
+loss 0.96 against 1.21 for the GBM, whose CRPS skill is 0.78; and the
+model again carries a positive weight next to the price (0.17 [0.12,
+0.22]). Denver and Philadelphia were first run on their own, where they
+showed +6.3c [+3.0c, +9.8c] since November 2025; their figures here are
+lower because the model and the model-market blend are fit on all cities
+of a run together, and six cities give different fits than two. Finally,
+all seven cities share the same calendar, so this is replication across
+stations much more than across time: the evidence that the edge persists
+is about twenty-two months, not several independent years.</p>
 <h2 id="limitations-and-threats-to-validity">6. Limitations and threats
 to validity</h2>
 <ul>
-<li><strong>One good year.</strong> The positive trading result rests on
-the twelve months from November 2025, in NYC and in two replication
-cities. No earlier period confirms it.</li>
+<li><strong>A short record.</strong> The positive trading result covers
+the twelve months from November 2025 in NYC and about twenty-two months
+(from January 2025) in six replication cities. 2023 and 2024 show no
+edge, on few trades, and all cities share one calendar.</li>
 <li><strong>Quote sizes are unobserved.</strong> Kalshi now allows
 fractional contracts, so a best ask can be a very small order; one
 contract per signal may not always have been available at the quoted
@@ -1510,12 +1607,15 @@ feed. It is not fully efficient with respect to that guidance: the model
 carries a significant weight of about 0.3 next to the price, new model
 bulletins move prices little within four hours, and a model-market blend
 forecasts slightly better than the market alone. Whether that is worth
-money is not settled. Over 2023-25 it was not; over the last year a
-lookahead-free test, repeated on two cities that played no part in any
-choice, shows about 6 cents per contract after fees, at a scale of tens
-of contracts. The scheduled paper trader, which records live asks and
-displayed depth, is the way to find out which period is the better
-guide.</p>
+money is not settled. In NYC over 2023-25 it was not; over the last year
+a lookahead-free test shows about 6 cents per contract after fees.
+Applied unchanged to six other cities, the same strategy shows four to
+five cents per contract both in January-October 2025 and in the year
+since, and nothing in 2023-24. That is what an edge that appeared around
+the start of 2025 would look like; it is about twenty-two months of
+evidence, at a scale of tens of contracts. The scheduled paper trader,
+which records live asks and displayed depth, is the way to find out
+which period is the better guide.</p>
 <h2 id="references">References</h2>
 <ul>
 <li>Bailey, D. H., and López de Prado, M. (2014). The deflated Sharpe

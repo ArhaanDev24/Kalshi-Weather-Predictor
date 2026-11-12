@@ -179,4 +179,4 @@ Each has a default I'll use if you just say "go".
 | M8 | done, with a correction | forward-looking liquidity cap found and corrected (D-023); red-flag investigation (D-024) |
 | M9 | done | committed renders use pandoc + Chromium; the `report` workflow renders the same file with Quarto on GitHub (D-022, D-028) |
 | M10 | done | scheduled on GitHub; two manual runs succeeded and committed logs to `paper-logs` (D-028) |
-| M11 | partial | Denver and Philadelphia replicated with the NYC-frozen strategy; Los Angeles, Miami, Austin and Chicago are configured in `config.cities.yaml` but their Kalshi downloads (about 3 more hours) were not completed |
+| M11 | done | NYC-frozen strategy replicated on Denver, Philadelphia, Los Angeles, Miami, Austin and Chicago (`config.cities.yaml`, `kwe replicate`), with the leak checks repeated on them (D-029). Non-US cities are out of scope (no MOS/NBM guidance) |

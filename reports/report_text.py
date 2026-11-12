@@ -351,32 +351,107 @@ def main() -> None:
         names = json.loads((cities / "cities.json").read_text())
         mkc = csv("scores_vs_market_holdout.csv", cities)
         skc = csv("skill_crps_holdout.csv", cities)
+        encc = js("encompassing_holdout.json", cities)[js("primary_model.json")["primary_model"]][
+            "all"
+        ]["model"]
+        labc = js("label_report.json", cities)
+        per = csv("unit_by_city_period.csv", cities)
+        periods = per.filter(pl.col("city") == "all")["period"].to_list()
+        city_names = dict(zip(json.loads((cities / "city_ids.json").read_text()), names))
+        lines = ["| City | " + " | ".join(periods) + " |", "|---|" + "---|" * len(periods)]
+        for cid in ["all", *city_names]:
+            cells = []
+            for pd_ in periods:
+                r = per.filter((pl.col("city") == cid) & (pl.col("period") == pd_))
+                cells.append(
+                    f"{cci(r.row(0, named=True))} ({r['n_trades'][0]:,})"
+                    if r.height
+                    else "no trades"
+                )
+            label = "**All six**" if cid == "all" else city_names[cid]
+            lines.append(f"| {label} | " + " | ".join(cells) + " |")
+        ptab = "\n".join(lines)
+        nulls = js("backtest_corrected_holdout.json", cities)["trailing_cap_baselines"]
+        exv, exh = js("early_exit_validation.json", cities), js("early_exit_holdout.json", cities)
+        cst = HERE / "tables_cities_stress"
+        if (cst / "backtest_corrected_holdout.json").exists():
+            sv_c = js("backtest_corrected_validation.json", cst)["unit"]
+            sh_c = js("backtest_corrected_holdout.json", cst)["unit"]
+            stress_sentence = (
+                " With every forecast delayed six more hours and observations a full hour, the "
+                f"pooled edge is {cci(sv_c)} before November 2025 and {cci(sh_c)} since."
+            )
+        else:
+            stress_sentence = ""
         v["cities_text"] = (
             f"**Other cities (out-of-sample replication).** The NYC-frozen models, signal and "
-            f"threshold were applied unchanged to {', '.join(names)}; nothing was selected on "
-            "these cities, so both periods are out-of-sample for the strategy. Unit-size edge: "
-            f"{cci(cv_['unit'])} per contract on {cv_['unit']['n_trades']} trades before "
-            f"November 2025 and {cci(ch_['unit'])} on {ch_['unit']['n_trades']} trades since "
-            f"(unit Sharpe {ch_['unit']['sharpe']:.2f} [{ch_['unit']['sharpe_lo']:.2f}, "
-            f"{ch_['unit']['sharpe_hi']:.2f}]). Pooled holdout log loss: market "
-            f"{row(mkc, forecaster='mkt', decision_id='all')['log_loss']:.2f}, GBM "
-            f"{row(mkc, forecaster='gbm', decision_id='all')['log_loss']:.2f}; GBM CRPS skill "
-            f"{row(skc, model='gbm', decision_id='all')['crpss_vs_clim']:.2f}. "
+            f"threshold were applied unchanged to {', '.join(names[:-1])} and {names[-1]}; "
+            "nothing was selected on these cities, so both periods are out-of-sample for the "
+            f"strategy. Pooled unit-size edge: {cci(cv_['unit'])} per contract on "
+            f"{cv_['unit']['n_trades']:,} trades before November 2025 and {cci(ch_['unit'])} on "
+            f"{ch_['unit']['n_trades']:,} trades since.\n\n"
+            f"{ptab}\n\n"
+            ": Replication cities: P&L per contract after fees, one contract per signal, 95% "
+            "block-bootstrap interval, number of trades in parentheses. Periods are calendar "
+            "years, with 2025 split at the holdout boundary.\n\n"
+            "Three things stand out. First, the edge does not begin in November 2025: it is "
+            "there, at about the same size, in January to October 2025, a period this strategy "
+            "never saw for these cities. Second, 2023 and 2024 show nothing, on few trades "
+            "(three of the six series only start in late 2024 or early 2025). Third, the "
+            "cities differ: Los Angeles and Miami are clearly positive in both 2025 and the "
+            "holdout year, Denver only in the latter, Austin only in the former, Philadelphia "
+            "in neither (positive, but inside its interval), and Chicago is indistinguishable "
+            "from zero throughout.\n\n"
+            f"The pooled Sharpe ratio of the unit-size strategy since November 2025 is "
+            f"{ch_['unit']['sharpe']:.1f} [{ch_['unit']['sharpe_lo']:.1f}, "
+            f"{ch_['unit']['sharpe_hi']:.1f}], above the level at which the brief requires a "
+            "leak investigation. Most of that height is arithmetic: about eleven small, nearly "
+            "independent bets a day across six cities with a four-cent edge each. The checks "
+            "used for NYC were repeated on the cities all the same. Forecasts shuffled across "
+            f"days lose money ({money(nulls['shuffled_model_mean_pnl'])} on average) and random "
+            f"entries lose money ({money(nulls['random_entry_mean_pnl'])}); reading quotes four "
+            "hours late changes the result; and selling at the bid at the next decision time "
+            f"instead of holding turns the edge into {c(exv['exit']['pnl_per_contract'])} and "
+            f"{c(exh['exit']['pnl_per_contract'])} per contract in the two periods, so the profit "
+            "is not a stale quote that corrects within hours." + stress_sentence + " "
+            f"Kalshi's results agree with the official climate report on all but "
+            f"{labc['disagreements']} of {labc['cross_checked']:,} days.\n\n"
+            "As a forecaster the market again beats the model: pooled holdout log loss "
+            f"{row(mkc, forecaster='mkt', decision_id='all')['log_loss']:.2f} against "
+            f"{row(mkc, forecaster='gbm', decision_id='all')['log_loss']:.2f} for the GBM, whose "
+            f"CRPS skill is {row(skc, model='gbm', decision_id='all')['crpss_vs_clim']:.2f}; and "
+            f"the model again carries a positive weight next to the price ({encc['coef']:.2f} "
+            f"[{encc['lo']:.2f}, {encc['hi']:.2f}]). "
             + (
                 json.loads((cities / "cities_note.json").read_text())["note"]
                 if (cities / "cities_note.json").exists()
                 else ""
             )
         )
+        city_abs = (
+            "Applied unchanged to six other cities, which played no part in any choice, it "
+            f"earns {cci(cv_['unit'])} before November 2025 (nearly all of those trades are "
+            f"from 2025) and {cci(ch_['unit'])} since. "
+        )
+        city_concl = (
+            "Applied unchanged to six other cities, the same strategy shows four to five cents "
+            "per contract both in January-October 2025 and in the year since, and nothing in "
+            "2023-24. That is what an "
+            "edge that appeared around the start of 2025 would look like; it is about "
+            "twenty-two months of evidence, at a scale of tens of contracts. "
+        )
     else:
+        city_abs = city_concl = ""
         v["cities_text"] = (
             "**Other cities.** The pipeline is multi-city (`config.cities.yaml`, `kwe "
             "replicate`), but the replication had not completed when this report was built."
         )
 
     v["limitations_text"] = (
-        "* **One good year.** The positive trading result rests on the twelve months from "
-        "November 2025, in NYC and in two replication cities. No earlier period confirms it.\n"
+        "* **A short record.** The positive trading result covers the twelve months from "
+        "November 2025 in NYC and about twenty-two months (from January 2025) in six "
+        "replication cities. 2023 and 2024 show no edge, on few trades, and all cities share "
+        "one calendar.\n"
         "* **Quote sizes are unobserved.** Kalshi now allows fractional contracts, so a best ask "
         "can be a very small order; one contract per signal may not always have been "
         "available at the quoted price.\n"
@@ -407,10 +482,10 @@ def main() -> None:
         "that guidance: the model carries a significant weight of about 0.3 next to the price, "
         "new model bulletins move prices little within four hours, and a model-market blend "
         "forecasts slightly better than the market alone. Whether that is worth money is not "
-        "settled. Over 2023-25 it was not; over the last year a lookahead-free test, repeated on "
-        "two cities that played no part in any choice, shows about "
-        f"{uh['pnl_per_contract'] * 100:.0f} cents per contract after fees, at a scale of tens "
-        "of contracts. The scheduled paper trader, which records live asks and displayed depth, "
+        "settled. In NYC over 2023-25 it was not; over the last year a lookahead-free test "
+        f"shows about {uh['pnl_per_contract'] * 100:.0f} cents per contract after fees. "
+        + city_concl
+        + "The scheduled paper trader, which records live asks and displayed depth, "
         "is the way to find out which period is the better guide."
     )
     v["abstract"] = (
@@ -430,9 +505,9 @@ def main() -> None:
         f"{cci(uv)} per contract on validation and {cci(uh)} on the holdout. The first is "
         "indistinguishable from zero; the second is not, survives a leak investigation and a "
         "six-hour latency stress test, and amounts to a few hundred dollars a year at the depth "
-        "the book actually shows. Applied unchanged to Denver and Philadelphia it shows the same "
-        "pattern (no demonstrable edge earlier, about six cents per contract since November "
-        "2025). I also report a flaw I found in my own first evaluation: a "
+        "the book actually shows. "
+        + city_abs
+        + "I also report a flaw I found in my own first evaluation: a "
         "liquidity cap based on post-decision volume, which inflated the original holdout P&L."
     )
     (HERE / "report_values.json").write_text(json.dumps(v, indent=1) + "\n")

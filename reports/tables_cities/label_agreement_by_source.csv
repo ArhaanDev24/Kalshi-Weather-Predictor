@@ -1,9 +1,9 @@
 city,settlement_source,events,disagreements,rate_pct
 aus,NWS,1187,0,0.0
 aus,TWC,90,0,0.0
-chi,NWS,527,1,0.19
+chi,NWS,1568,2,0.13
 chi,TWC,90,0,0.0
-chi,UNKNOWN,1289,1,0.08
+chi,UNKNOWN,248,0,0.0
 den,NWS,632,1,0.16
 den,TWC,90,0,0.0
 lax,NWS,584,2,0.34

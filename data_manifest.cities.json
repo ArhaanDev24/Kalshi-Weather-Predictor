@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-12T16:39:23+00:00",
+  "generated_at": "2026-11-12T17:51:35+00:00",
   "tables": {
     "cli_history": {
       "rows": 49615,
@@ -30,7 +30,7 @@
         "open_time",
         "close_time"
       ],
-      "hash": "8322099783d7e698",
+      "hash": "d04e162cf1c39507",
       "range": {
         "column": "date",
         "min": "2021-08-19",
@@ -46,7 +46,7 @@
         "offset_days",
         "temp_f"
       ],
-      "hash": "470f1b5a57105e52",
+      "hash": "a5ef1c2bfb3d8ad1",
       "range": {
         "column": "valid_ts",
         "min": "2021-07-10 00:00:00+00:00",
@@ -68,7 +68,7 @@
         "spread_f",
         "retrieved_at"
       ],
-      "hash": "64ec46598b8afa71",
+      "hash": "0ea1f11f7a62580b",
       "range": {
         "column": "valid_date",
         "min": "2021-07-01",
@@ -93,7 +93,7 @@
         "settlement_source",
         "known_at"
       ],
-      "hash": "43921052f8f12aa3",
+      "hash": "0eaf686413956e9c",
       "range": {
         "column": "date",
         "min": "2021-08-19",
@@ -119,7 +119,7 @@
         "volume",
         "source"
       ],
-      "hash": "41cc7cfd3a40a3fb",
+      "hash": "c58f7e4fe0f174a5",
       "range": {
         "column": "date",
         "min": "2021-08-19",
@@ -127,7 +127,7 @@
       }
     },
     "obs": {
-      "rows": 220025,
+      "rows": 220031,
       "columns": [
         "city",
         "station",
@@ -136,15 +136,15 @@
         "temp_f",
         "kind"
       ],
-      "hash": "02c38064ae2b590e",
+      "hash": "ea382e10a0d0ae4f",
       "range": {
         "column": "ts",
         "min": "2021-07-01 00:33:00+00:00",
-        "max": "2026-11-12 15:54:00+00:00"
+        "max": "2026-11-12 16:54:00+00:00"
       }
     },
     "prices": {
-      "rows": 1129642,
+      "rows": 1129714,
       "columns": [
         "market_ticker",
         "ts",
@@ -156,11 +156,11 @@
         "open_interest",
         "source"
       ],
-      "hash": "307a8dbbbaea8e03",
+      "hash": "3b0cb8283b3b766e",
       "range": {
         "column": "ts",
         "min": "2021-08-18 17:00:00+00:00",
-        "max": "2026-11-12 17:00:00+00:00"
+        "max": "2026-11-12 18:00:00+00:00"
       }
     }
   }

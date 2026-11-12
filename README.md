@@ -9,7 +9,8 @@ trading only.
 **Short answer (NYC, Aug 2021 to Nov 2026):** the market forecasts better than the model at
 every lead time, but the model still knows something the price does not; whether that is
 worth money is unsettled, with no demonstrable edge over 2023-25 and a small one in the most
-recent year.
+recent year. Six other cities, run with the NYC strategy unchanged, show the same small edge
+from early 2025 onward.
 
 Full write-up: [`reports/report.pdf`](reports/report.pdf) · [`reports/report.html`](reports/report.html) ·
 plain-language summary: [`RESULTS.md`](RESULTS.md) · every methodological choice:
@@ -32,11 +33,24 @@ holdout = 1 Nov 2025 to 10 Nov 2026, locked before any model was fit.
 | **RQ5** Sharpe of that unit-size strategy (deflated Sharpe, 186 variants tried) | 0.37 (DSR 0.27) | 3.14 (DSR 0.99) |
 | **RQ5** Dollar P&L, quarter-Kelly, max 10 contracts per fill, $10k bankroll | $53 [−$107, $192] | $431 [$139, $722] |
 
-**Replication on cities that played no part in any choice** (Denver and Philadelphia, NYC-frozen
-models, signal and threshold applied unchanged): +1.6c [−3.1c, +7.9c] per contract before
-November 2025 (five months of signals) and +6.3c [+3.0c, +9.8c] since, on 1,010 trades, positive
-in both cities. Same pattern as NYC: nothing demonstrable earlier, an edge in the most recent
-year. Three cities share those twelve months, so this replicates across stations, not across time.
+**Replication on six cities that played no part in any choice** (Denver, Philadelphia, Los
+Angeles, Miami, Austin, Chicago; NYC-frozen models, signal and threshold applied unchanged).
+P&L per contract after fees, one contract per signal:
+
+| Period | Trades | Edge per contract [95% CI] |
+|---|---|---|
+| 2023 | 90 | −0.8c [−9.7c, +11.1c] |
+| 2024 | 330 | +1.6c [−2.5c, +6.2c] |
+| January to October 2025 | 2,353 | +4.9c [+2.7c, +7.2c] |
+| November 2025 to November 2026 | 4,167 | +4.0c [+2.2c, +5.7c] |
+
+So the edge is not confined to the last twelve months: it is there at the same size from early
+2025, in cities the strategy was never tuned on, and absent (on few trades) before that. It is
+uneven: Los Angeles and Miami are clearly positive in both periods, Chicago in neither. The
+pooled Sharpe ratio since November 2025 is 4.5 [2.5, 6.7], high enough that I re-ran the leak
+checks on these cities (shuffled forecasts, late quotes, early exit, and every forecast delayed
+six more hours, which leaves +3.7c [+1.8c, +5.6c] and +3.9c [+2.3c, +5.6c]); none found a leak. All seven cities share one calendar, so this is about twenty-two months of
+evidence replicated across stations, not several independent years.
 
 Things to know before quoting any of this:
 
@@ -100,7 +114,8 @@ holdout → corrected → event-study → report` (`corrected` includes the earl
   GitHub workflow renders it with Quarto and uploads both files as an artifact.
 * Other cities: `KWE_CONFIG=config.cities.yaml uv run kwe ingest` then
   `KWE_CONFIG=config.cities.yaml uv run kwe replicate` applies the NYC-frozen strategy
-  unchanged. Latency stress test: `KWE_CONFIG=config.stress.yaml uv run kwe stress`.
+  unchanged. Latency stress test: `KWE_CONFIG=config.stress.yaml uv run kwe stress`
+  (`config.cities_stress.yaml` for the replication cities).
 
 ```bash
 make test lint typecheck
@@ -128,8 +143,8 @@ schedules both and commits the append-only logs to a `paper-logs` branch.
 
 ## Limitations
 
-* One good year: the trading result appears in three cities since November 2025 and in none
-  of them before. It is not confirmed across time.
+* A short record: the trading result covers November 2025 onward in NYC and January 2025
+  onward in six other cities, with nothing in 2023-24. All cities share one calendar.
 * Quote sizes are unobserved historically. Kalshi now allows fractional contracts, so a best
   ask can be a tiny order; the paper trader records displayed depth to measure this.
 * No archive of true ensemble forecasts exists in the sources I could use; the "ensemble" is

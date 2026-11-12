@@ -1114,6 +1114,65 @@ def replicate(cfg: Config, source_tables: Any) -> dict[str, Any]:
         pl.DataFrame(rows, infer_schema_length=None).write_csv(
             tables / "bt_by_city_all_periods.csv"
         )
+    for segment in ("validation", "holdout"):
+        out[f"corrected_{segment}"] = corrected_protocol(cfg, segment)["unit"]
+        timing_leak_check(cfg, segment)
+        early_exit(cfg, segment)
+    unit_by_city_period(cfg)
+    return out
+
+
+def unit_by_city_period(cfg: Config) -> pl.DataFrame:
+    """Unit-size edge per contract by city and calendar period (descriptive, no selection).
+
+    Periods are calendar years, with 2025 split at the holdout boundary. Intervals are
+    block-bootstrap 95% over trading days.
+    """
+    e = cfg.evaluation
+    unit = pl.concat(
+        [
+            pl.read_parquet(cfg.path("results") / f"trades_unit_{s}.parquet")
+            for s in ("validation", "holdout")
+        ],
+        how="diagonal_relaxed",
+    )
+    hs = cfg.splits.holdout_start
+    unit = unit.with_columns(
+        period=pl.when(pl.col("date") >= hs)
+        .then(pl.lit(f"from {hs:%b %Y}"))
+        .when(pl.col("date").dt.year() == hs.year)
+        .then(pl.lit(f"{hs.year} before holdout"))
+        .otherwise(pl.col("date").dt.year().cast(pl.String))
+    )
+    rows: list[dict[str, Any]] = []
+    for city in ["all", *sorted(unit["city"].unique().to_list())]:
+        sub = unit if city == "all" else unit.filter(pl.col("city") == city)
+        for (period,), g in sub.sort("date").group_by(["period"], maintain_order=True):
+            d = g.group_by("date").agg(pnl=pl.col("pnl").sum(), n=pl.len()).sort("date")
+            ci = block_bootstrap(
+                (
+                    d["pnl"].to_numpy().astype(np.float64),
+                    d["n"].to_numpy().astype(np.float64),
+                ),
+                ratio_of_sums,
+                reps=e.bootstrap_reps // 2,
+                block=e.block_days,
+                seed=cfg.seed,
+            )
+            rows.append(
+                {
+                    "city": city,
+                    "period": period,
+                    "n_trades": g.height,
+                    "n_days_traded": d.height,
+                    "pnl_per_contract": ci["estimate"],
+                    "pnl_per_contract_lo": ci["lo"],
+                    "pnl_per_contract_hi": ci["hi"],
+                    "hit_rate": float((g["pnl"].to_numpy() > 0).mean()),
+                }
+            )
+    out = pl.DataFrame(rows, infer_schema_length=None)
+    out.write_csv(cfg.path("tables") / "unit_by_city_period.csv")
     return out
 
 

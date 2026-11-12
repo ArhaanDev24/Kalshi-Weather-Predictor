@@ -254,7 +254,7 @@ own rule means "assume a leak or a bug". Checks made, in order:
 Not verifiable from inside this project: Open-Meteo's exact construction of "previous run"
 values, and the assumed GFS/NAM MOS issuance times (the stress test bounds both).
 
-## D-025 Multi-city replication (M11, partial) and a bug it exposed
+## D-025 Multi-city replication (M11, first two cities) and a bug it exposed
 The NYC-frozen models, signal and threshold were applied unchanged to Denver (`KXHIGHDEN`,
 station CLIDEN) and Philadelphia (`KXHIGHPHIL`, CLIPHL), the stations being the ones named in
 each series' own market rules. Nothing is selected on these cities (`kwe replicate`), and the
@@ -266,9 +266,7 @@ compared with Philadelphia. Fixed (lookup by city and date, with a regression te
 rate is now 2 in 1,442. The climatology model had the same single-city assumption and was
 fixed in the same change. NYC results are unaffected: NYC was always run alone.
 
-Los Angeles, Miami, Austin and Chicago are in `config.cities.yaml` but their Kalshi history
-(roughly 25,000 calls, about three hours at the public rate limit) was not downloaded in
-full, so they are not in the results. Non-US cities are out of scope: they have no MOS/NBM
+Los Angeles, Miami, Austin and Chicago were added later (D-029). Non-US cities are out of scope: they have no MOS/NBM
 guidance and their settlement stations are not NWS stations.
 
 ## D-026 Correction to D-004 (market structure dates)
@@ -300,3 +298,33 @@ further disclosed look with no selection.
   had no bid; an absent bid is now treated as zero, as in the backtest.
 * **Free-text `expiration_value`.** Some markets in other cities carry text in that field
   ("70° to 71°", or a sentence about a report not being final). It is treated as missing.
+
+## D-029 Six-city replication and its red-flag check (2026-11-12)
+Los Angeles, Miami, Austin and Chicago were added to Denver and Philadelphia; `kwe replicate`
+now also runs the lookahead-free protocol (D-023) and writes `unit_by_city_period.csv`.
+Nothing is selected on these cities.
+
+* **Result.** Pooled unit-size edge +4.3c [+2.2c, +6.3c] before November 2025 (2,773 trades,
+  2,353 of them in 2025) and +4.0c [+2.3c, +5.8c] since (4,167 trades). By calendar period:
+  2023 −0.8c (90 trades), 2024 +1.6c (330), January-October 2025 +4.9c [+2.7c, +7.2c],
+  holdout year +4.0c. Chicago is flat in every period.
+* **Red flag.** The pooled holdout Sharpe is 4.5 [2.5, 6.7] and the hit rate 68%. The brief
+  says to assume a leak above Sharpe 3. Checks run on the cities before reporting: forecasts
+  shuffled across days lose money (−$19,912 mean) and random entries lose money; reading
+  quotes four hours late changes the result; selling at the bid at the next decision time
+  gives −4.8c and −1.0c per contract; and with every forecast delayed six more hours and
+  observations sixty minutes (`config.cities_stress.yaml`) the edge is +3.7c [+1.8c, +5.6c]
+  and +3.9c [+2.3c, +5.6c]. No leak found. The Sharpe is high mainly because about eleven
+  small bets a day are spread over six cities; per-contract edge is lower than in NYC.
+* **Denver and Philadelphia moved.** Run alone they showed +6.3c since November 2025; in the
+  six-city run +6.7c and +2.5c. The GBM and the model-market blend are fit on all cities of a
+  run together, so the fits differ. Both numbers are reported; the six-city run is the one
+  in the report.
+* **One date with two events.** Chicago lists `HIGHCHI-24FEB28` and `HIGHCHI-2-24FEB28` for the
+  same day. Choosing one would be a judgement call, so both are excluded and logged in
+  `exclusions_kalshi.csv` (`drop_duplicate_dates`, with a test).
+* **Settlement tags.** Older Chicago rules say "the NWS's Daily Climate Report"; that wording
+  is now recognised as NWS. The 248 Chicago events before 27 April 2022 stay tagged UNKNOWN
+  because their primary rules name no source (the secondary rules mention the NWS); they
+  predate every evaluated period.
+* **Label check.** 9 disagreements with the climate reports in 6,573 cross-checked days.

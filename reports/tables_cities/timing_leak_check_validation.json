@@ -1,0 +1,13 @@
+{
+  "as_of_decision": {
+    "n_trades": 1892.0,
+    "total_pnl": 2202.23,
+    "sharpe": 0.5456597569070468
+  },
+  "quotes_4h_later": {
+    "n_trades": 1079.0,
+    "total_pnl": 447.21999999999935,
+    "sharpe": 0.1250453100237994
+  },
+  "results_differ": true
+}

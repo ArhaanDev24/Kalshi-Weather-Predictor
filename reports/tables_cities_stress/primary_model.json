@@ -1,0 +1,4 @@
+{
+  "primary_model": "gbm",
+  "rule": "lowest pooled bucket log loss on validation among emos and gbm"
+}

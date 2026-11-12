@@ -9,8 +9,7 @@
     "unsettled": 13
   },
   "disagreement_reasons": {
-    "cli_final_differs_from_expiration_value_NWS": 5,
-    "cli_final_differs_from_expiration_value_UNKNOWN": 1,
+    "cli_final_differs_from_expiration_value_NWS": 6,
     "cli_final_outside_kalshi_bucket_NWS": 1,
     "cli_final_outside_kalshi_bucket_TWC": 1,
     "cli_preliminary_differs_from_expiration_value_NWS": 1
@@ -34,9 +33,9 @@
     {
       "city": "chi",
       "settlement_source": "NWS",
-      "events": 527,
-      "disagreements": 1,
-      "rate_pct": 0.19
+      "events": 1568,
+      "disagreements": 2,
+      "rate_pct": 0.13
     },
     {
       "city": "chi",
@@ -48,9 +47,9 @@
     {
       "city": "chi",
       "settlement_source": "UNKNOWN",
-      "events": 1289,
-      "disagreements": 1,
-      "rate_pct": 0.08
+      "events": 248,
+      "disagreements": 0,
+      "rate_pct": 0.0
     },
     {
       "city": "den",
