@@ -1,7 +1,7 @@
 city,source,first_date,last_date,days_in_market_range,missing_pct,note
 den,kalshi events,2024-11-20,2026-11-13,724,0.0,""
 den,kalshi exhaustive ladders,2024-11-20,2026-11-13,724,0.0,6-bucket ladders; earlier events are single threshold markets
-den,kalshi hourly bid/ask candles,2024-11-20,2026-11-12,723,0.14,""
+den,kalshi hourly bid/ask candles,2024-11-20,2026-11-13,724,0.0,""
 den,kalshi 1-min bid/ask candles,"","",0,100.0,ingested from 2100-01-01
 den,label: kalshi result,2024-11-20,2026-11-11,722,0.28,""
 den,label: kalshi expiration_value,2024-11-20,2026-11-11,660,8.84,""
@@ -19,7 +19,7 @@ den,obs: 6-hour max group,2024-09-30,2026-11-12,723,0.14,""
 den,forecast: Open-Meteo ensemble API,last ~92 days only,"",0,NaN,no archive; unusable for backtest
 phl,kalshi events,2024-11-20,2026-11-13,724,0.0,""
 phl,kalshi exhaustive ladders,2024-11-20,2026-11-13,724,0.0,6-bucket ladders; earlier events are single threshold markets
-phl,kalshi hourly bid/ask candles,2024-11-20,2026-11-12,723,0.14,""
+phl,kalshi hourly bid/ask candles,2024-11-20,2026-11-13,724,0.0,""
 phl,kalshi 1-min bid/ask candles,"","",0,100.0,ingested from 2100-01-01
 phl,label: kalshi result,2024-11-20,2026-11-11,722,0.28,""
 phl,label: kalshi expiration_value,2024-11-20,2026-11-11,659,8.98,""
@@ -37,12 +37,12 @@ phl,obs: 6-hour max group,2024-10-01,2026-11-12,723,0.14,""
 phl,forecast: Open-Meteo ensemble API,last ~92 days only,"",0,NaN,no archive; unusable for backtest
 lax,kalshi events,2025-01-05,2026-11-13,678,0.0,""
 lax,kalshi exhaustive ladders,2025-01-05,2026-11-13,678,0.0,6-bucket ladders; earlier events are single threshold markets
-lax,kalshi hourly bid/ask candles,2025-01-05,2026-11-12,677,0.15,""
+lax,kalshi hourly bid/ask candles,2025-01-05,2026-11-13,678,0.0,""
 lax,kalshi 1-min bid/ask candles,"","",0,100.0,ingested from 2100-01-01
-lax,label: kalshi result,2025-01-05,2026-11-10,675,0.44,""
-lax,label: kalshi expiration_value,2025-01-05,2026-11-10,612,9.73,""
+lax,label: kalshi result,2025-01-05,2026-11-11,676,0.29,""
+lax,label: kalshi expiration_value,2025-01-05,2026-11-11,613,9.59,""
 lax,label: NWS CLI (IEM),2025-01-05,2026-11-11,674,0.59,""
-lax,label: integer tmax_f,2025-01-05,2026-11-10,675,0.44,""
+lax,label: integer tmax_f,2025-01-05,2026-11-11,676,0.29,""
 lax,forecast: mos_gfs (IEM),2024-11-01,2026-11-14,678,0.0,""
 lax,forecast: mos_nam (IEM),2024-11-01,2026-11-05,670,1.18,""
 lax,forecast: mos_nbs (IEM),2024-11-01,2026-11-14,678,0.0,""
@@ -53,3 +53,57 @@ lax,forecast: icon_seamless (Open-Meteo previous runs),2024-11-25,2026-11-14,676
 lax,obs: METAR temperature,2024-10-31,2026-11-12,677,0.15,""
 lax,obs: 6-hour max group,2024-10-31,2026-11-12,677,0.15,""
 lax,forecast: Open-Meteo ensemble API,last ~92 days only,"",0,NaN,no archive; unusable for backtest
+mia,kalshi events,2023-05-11,2026-11-13,1282,0.08,""
+mia,kalshi exhaustive ladders,2023-05-11,2026-11-13,1282,0.08,6-bucket ladders; earlier events are single threshold markets
+mia,kalshi hourly bid/ask candles,2023-05-11,2026-11-13,1282,0.08,""
+mia,kalshi 1-min bid/ask candles,"","",0,100.0,ingested from 2100-01-01
+mia,label: kalshi result,2023-05-11,2026-11-11,1279,0.31,""
+mia,label: kalshi expiration_value,2023-05-11,2026-11-11,1205,6.08,""
+mia,label: NWS CLI (IEM),2023-05-11,2026-11-11,1272,0.86,""
+mia,label: integer tmax_f,2023-05-11,2026-11-11,1278,0.39,""
+mia,forecast: mos_gfs (IEM),2023-04-01,2026-11-14,1283,0.0,""
+mia,forecast: mos_nam (IEM),2023-04-01,2026-11-05,1275,0.62,""
+mia,forecast: mos_nbs (IEM),2023-04-01,2026-11-14,1283,0.0,""
+mia,forecast: ecmwf_ifs025 (Open-Meteo previous runs),2024-02-03,2026-11-14,1015,20.89,""
+mia,forecast: gem_seamless (Open-Meteo previous runs),2024-01-19,2026-11-14,1028,19.88,""
+mia,forecast: gfs_seamless (Open-Meteo previous runs),2023-03-31,2026-11-14,1263,1.56,""
+mia,forecast: icon_seamless (Open-Meteo previous runs),2024-01-19,2026-11-14,1027,19.95,""
+mia,obs: METAR temperature,2023-03-31,2026-11-12,1282,0.08,""
+mia,obs: 6-hour max group,2023-04-01,2026-11-12,1282,0.08,""
+mia,forecast: Open-Meteo ensemble API,last ~92 days only,"",0,NaN,no archive; unusable for backtest
+aus,kalshi events,2023-05-11,2026-11-13,1279,0.31,""
+aus,kalshi exhaustive ladders,2023-05-11,2026-11-13,1279,0.31,6-bucket ladders; earlier events are single threshold markets
+aus,kalshi hourly bid/ask candles,2023-05-11,2026-11-13,1279,0.31,""
+aus,kalshi 1-min bid/ask candles,"","",0,100.0,ingested from 2100-01-01
+aus,label: kalshi result,2023-05-11,2026-11-11,1277,0.47,""
+aus,label: kalshi expiration_value,2023-05-11,2026-11-11,1209,5.77,""
+aus,label: NWS CLI (IEM),2023-05-11,2026-11-12,1278,0.39,""
+aus,label: integer tmax_f,2023-05-11,2026-11-11,1277,0.47,""
+aus,forecast: mos_gfs (IEM),2023-04-01,2026-11-14,1283,0.0,""
+aus,forecast: mos_nam (IEM),2023-04-01,2026-11-05,1275,0.62,""
+aus,forecast: mos_nbs (IEM),2023-04-01,2026-11-14,1283,0.0,""
+aus,forecast: ecmwf_ifs025 (Open-Meteo previous runs),2024-02-03,2026-11-14,1015,20.89,""
+aus,forecast: gem_seamless (Open-Meteo previous runs),2024-01-19,2026-11-14,1027,19.95,""
+aus,forecast: gfs_seamless (Open-Meteo previous runs),2023-03-31,2026-11-14,1263,1.56,""
+aus,forecast: icon_seamless (Open-Meteo previous runs),2024-01-19,2026-11-14,1027,19.95,""
+aus,obs: METAR temperature,2023-03-31,2026-11-12,1282,0.08,""
+aus,obs: 6-hour max group,2023-03-31,2026-11-12,1282,0.08,""
+aus,forecast: Open-Meteo ensemble API,last ~92 days only,"",0,NaN,no archive; unusable for backtest
+chi,kalshi events,2021-08-19,2026-11-13,1908,0.26,""
+chi,kalshi exhaustive ladders,2022-04-27,2026-11-13,1650,13.75,6-bucket ladders; earlier events are single threshold markets
+chi,kalshi hourly bid/ask candles,2021-08-19,2026-11-13,1908,0.26,""
+chi,kalshi 1-min bid/ask candles,"","",0,100.0,ingested from 2100-01-01
+chi,label: kalshi result,2021-08-19,2026-11-11,1906,0.37,""
+chi,label: kalshi expiration_value,2021-08-19,2026-11-11,1840,3.82,""
+chi,label: NWS CLI (IEM),2021-08-19,2026-11-11,1906,0.37,""
+chi,label: integer tmax_f,2021-08-19,2026-11-11,1906,0.37,""
+chi,forecast: mos_gfs (IEM),2021-07-01,2026-11-14,1913,0.0,""
+chi,forecast: mos_nam (IEM),2021-07-01,2026-11-05,1905,0.42,""
+chi,forecast: mos_nbs (IEM),2021-07-01,2026-11-14,1913,0.0,""
+chi,forecast: ecmwf_ifs025 (Open-Meteo previous runs),2024-02-03,2026-11-13,1015,46.94,""
+chi,forecast: gem_seamless (Open-Meteo previous runs),2024-01-19,2026-11-13,1030,46.16,""
+chi,forecast: gfs_seamless (Open-Meteo previous runs),2021-07-09,2026-11-13,1893,1.05,""
+chi,forecast: icon_seamless (Open-Meteo previous runs),2024-01-19,2026-11-13,1027,46.31,""
+chi,obs: METAR temperature,2021-06-30,2026-11-12,1912,0.05,""
+chi,obs: 6-hour max group,2021-06-30,2026-11-12,1912,0.05,""
+chi,forecast: Open-Meteo ensemble API,last ~92 days only,"",0,NaN,no archive; unusable for backtest

@@ -1,18 +1,57 @@
 {
-  "events": 2126,
-  "cross_checked": 2117,
-  "disagreements": 4,
-  "disagreement_rate_pct": 0.189,
-  "not_cross_checked": 9,
+  "events": 6595,
+  "cross_checked": 6573,
+  "disagreements": 9,
+  "disagreement_rate_pct": 0.137,
+  "not_cross_checked": 22,
   "not_cross_checked_reasons": {
-    "no_cli_report": 2,
-    "unsettled": 7
+    "no_cli_report": 9,
+    "unsettled": 13
   },
   "disagreement_reasons": {
-    "cli_final_differs_from_expiration_value_NWS": 4
+    "cli_final_differs_from_expiration_value_NWS": 5,
+    "cli_final_differs_from_expiration_value_UNKNOWN": 1,
+    "cli_final_outside_kalshi_bucket_NWS": 1,
+    "cli_final_outside_kalshi_bucket_TWC": 1,
+    "cli_preliminary_differs_from_expiration_value_NWS": 1
   },
-  "with_integer_label": 2119,
+  "with_integer_label": 6581,
   "by_source": [
+    {
+      "city": "aus",
+      "settlement_source": "NWS",
+      "events": 1187,
+      "disagreements": 0,
+      "rate_pct": 0.0
+    },
+    {
+      "city": "aus",
+      "settlement_source": "TWC",
+      "events": 90,
+      "disagreements": 0,
+      "rate_pct": 0.0
+    },
+    {
+      "city": "chi",
+      "settlement_source": "NWS",
+      "events": 527,
+      "disagreements": 1,
+      "rate_pct": 0.19
+    },
+    {
+      "city": "chi",
+      "settlement_source": "TWC",
+      "events": 90,
+      "disagreements": 0,
+      "rate_pct": 0.0
+    },
+    {
+      "city": "chi",
+      "settlement_source": "UNKNOWN",
+      "events": 1289,
+      "disagreements": 1,
+      "rate_pct": 0.08
+    },
     {
       "city": "den",
       "settlement_source": "NWS",
@@ -37,9 +76,23 @@
     {
       "city": "lax",
       "settlement_source": "TWC",
-      "events": 89,
+      "events": 90,
       "disagreements": 0,
       "rate_pct": 0.0
+    },
+    {
+      "city": "mia",
+      "settlement_source": "NWS",
+      "events": 1182,
+      "disagreements": 2,
+      "rate_pct": 0.17
+    },
+    {
+      "city": "mia",
+      "settlement_source": "TWC",
+      "events": 90,
+      "disagreements": 1,
+      "rate_pct": 1.11
     },
     {
       "city": "phl",
