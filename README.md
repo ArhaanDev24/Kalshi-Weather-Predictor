@@ -48,8 +48,8 @@ Things to know before quoting any of this:
   used volume traded *after* each decision, which scaled up the trades that later did well.
   That run showed +$6,287 on the holdout; it is biased upward and is reported only for the
   record. The correction was written down and committed before the holdout was re-examined.
-* **The holdout was therefore looked at three times** (original run, corrected sizing,
-  latency stress), each logged in `reports/tables/holdout_log.json`, with no parameter chosen
+* **The holdout was therefore looked at four times** (original run, corrected sizing,
+  latency stress, early-exit test), each logged in `reports/tables/holdout_log.json`, with no parameter chosen
   on it.
 * **Label quality:** Kalshi's settlement and the NWS climate report disagreed on 1 of 1,917
   cross-checked days (0.05%), a preliminary-vs-final report.
@@ -88,7 +88,7 @@ make all
 ```
 
 `make all` runs `ingest → validate-data → features → train → evaluate → backtest → robustness →
-holdout → corrected → event-study → report`. Notes:
+holdout → corrected → event-study → report` (`corrected` includes the early-exit test). Notes:
 
 * **Ingestion takes hours** on a clean clone: Kalshi's public API sustains about 2 requests
   per second and NYC needs roughly 14,000 calls. Downloads are cached in `data/raw` and
@@ -96,7 +96,8 @@ holdout → corrected → event-study → report`. Notes:
 * `make holdout` refuses to run if any frozen setting has changed since the first holdout
   evaluation; with unchanged settings it logs a reproduction.
 * The report is a Quarto document. With Quarto installed, `make report` renders HTML and PDF;
-  without it the same file is rendered with pandoc and headless Chromium.
+  without it the same file is rendered with pandoc and headless Chromium. The `report`
+  GitHub workflow renders it with Quarto and uploads both files as an artifact.
 * Other cities: `KWE_CONFIG=config.cities.yaml uv run kwe ingest` then
   `KWE_CONFIG=config.cities.yaml uv run kwe replicate` applies the NYC-frozen strategy
   unchanged. Latency stress test: `KWE_CONFIG=config.stress.yaml uv run kwe stress`.
@@ -137,7 +138,9 @@ schedules both and commits the append-only logs to a `paper-logs` branch.
   an assumption.
 * Since 14 Aug 2026 Kalshi settles on The Weather Company's data rather than the NWS report;
   the two have agreed on every day so far.
-* Only hold-to-settlement was tested.
+* Exiting early does not work: selling at the bid at the next decision time gives −6.0c
+  [−8.3c, −4.3c] per contract on validation and −0.6c [−1.9c, +0.7c] on the holdout, so the
+  edge, if real, is only collected at settlement.
 
 ## Layout
 

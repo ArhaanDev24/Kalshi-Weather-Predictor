@@ -1382,6 +1382,13 @@ $660; capping fills at 25 contracts $263. All of these inherit the
 forward-looking cap and are shown only to rank sensitivities: the
 strategy is most sensitive to fees, which at 0.07·P·(1−P) are about 1.7c
 per contract against a predicted edge of 5-6c.</p>
+<p><strong>Early exit</strong> (declared before it was run). Selling
+each one-contract entry at the bid at the next decision time, and paying
+the fee a second time, turns the validation edge of +1.3c into -6.0c
+[-8.3c, -4.3c] and the holdout edge of +5.8c into -0.6c [-1.9c, +0.7c].
+Prices move toward the position too slowly to pay for a second spread
+and fee within hours; whatever edge there is is collected at
+settlement.</p>
 <p><strong>Settlement regime.</strong> In the original holdout run,
 trades in the NWS regime and in the Weather Company regime (from 14 Aug
 2026) were both profitable, and the label cross-check found no
@@ -1488,8 +1495,9 @@ dates; the API has no earlier record for this series.</li>
 <li><strong>Settlement source.</strong> Since August 2026 Kalshi settles
 on The Weather Company’s data. It has matched the NWS report on every
 day so far, but the contract no longer guarantees that.</li>
-<li><strong>Hold to settlement only.</strong> Exiting early at the bid
-was not tested.</li>
+<li><strong>Hold to settlement is required.</strong> Exiting at the next
+decision time loses money, so capital is tied up until settlement and
+the result cannot be realised early.</li>
 <li><strong>Regime dependence.</strong> The market’s microstructure
 changed (spreads from about five cents to one). An edge that appears
 with that change may disappear the same way.</li>

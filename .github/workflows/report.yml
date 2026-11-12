@@ -1,0 +1,33 @@
+# Renders the report with Quarto (HTML + PDF via Typst) from the committed result tables and
+# uploads both as a build artifact. No data is downloaded and no analysis is re-run.
+name: report
+on:
+  push:
+    paths:
+      - "reports/**"
+      - ".github/workflows/report.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --no-dev
+      - uses: quarto-dev/quarto-actions/setup@v2
+      - name: Build report.qmd from tables and render with Quarto
+        run: |
+          uv run python reports/report_text.py
+          uv run python reports/build_report.py
+          ls -la reports/report.html reports/report.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report-quarto
+          path: |
+            reports/report.html
+            reports/report.pdf

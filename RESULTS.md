@@ -43,6 +43,8 @@ fees:
 * holdout: +5.8 cents per contract [+2.5, +9.3], 892 trades, 65% winners.
 
 At a realistic size of ten contracts per trade, the holdout year earned $431 [$139, $722].
+Selling early does not work: exiting at the bid at the next decision time, and paying the fee
+twice, gives −6.0 cents per contract on validation and −0.6 on the holdout.
 
 The holdout result was strong enough (Sharpe above 3) to trip the project's own leak alarm.
 I checked candle timestamps against trade tapes, quote staleness, post-trade price paths and

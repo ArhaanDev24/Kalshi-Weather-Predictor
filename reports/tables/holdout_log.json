@@ -22,5 +22,12 @@
     "frozen_hash": "b2fbbe8d0d3a5ce5",
     "git_commit": "492bfcdac781a9a48f1dedf87ff66233716eb9dd",
     "note": "Frozen signal re-run with all forecast latencies +6h and observations +60min (config.stress.yaml, DECISIONS D-024). Outputs in reports/tables_stress. No selection."
+  },
+  {
+    "evaluated_at": "2026-11-12T13:46:59+00:00",
+    "kind": "early_exit_analysis",
+    "frozen_hash": "b2fbbe8d0d3a5ce5",
+    "git_commit": "466b3e5e1270d6cf6853e722c82ea441ed3f954c",
+    "note": "Same unit-size entries as the corrected protocol, closed at the bid at the next decision time (DECISIONS D-027). No selection."
   }
 ]

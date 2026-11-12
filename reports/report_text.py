@@ -66,6 +66,7 @@ def main() -> None:
     es = js("event_study.json")
     est = csv("event_study.csv")
     leak = js("timing_leak_check_validation.json")
+    ex_v, ex_h = js("early_exit_validation.json"), js("early_exit_holdout.json")
     frozen = js("frozen.json")
     hl = js("holdout_log.json")
     quotes_v, quotes_h = csv("market_quotes_validation.csv"), csv("market_quotes_holdout.csv")
@@ -324,6 +325,14 @@ def main() -> None:
         "forward-looking cap and are shown only to rank sensitivities: the strategy is most "
         "sensitive to fees, which at 0.07·P·(1−P) are about 1.7c per contract against a "
         "predicted edge of 5-6c.\n\n"
+        "**Early exit** (declared before it was run). Selling each one-contract entry at the "
+        "bid at the next decision time, and paying the fee a second time, turns the validation "
+        f"edge of {c(ex_v['hold']['pnl_per_contract'])} into {c(ex_v['exit']['pnl_per_contract'])} "
+        f"[{c(ex_v['exit']['lo'])}, {c(ex_v['exit']['hi'])}] and the holdout edge of "
+        f"{c(ex_h['hold']['pnl_per_contract'])} into {c(ex_h['exit']['pnl_per_contract'])} "
+        f"[{c(ex_h['exit']['lo'])}, {c(ex_h['exit']['hi'])}]. Prices move toward the position "
+        "too slowly to pay for a second spread and fee within hours; whatever edge there is "
+        "is collected at settlement.\n\n"
         "**Settlement regime.** In the original holdout run, trades in the NWS regime and in the "
         "Weather Company regime (from 14 Aug 2026) were both profitable, and the label "
         "cross-check found no disagreement in the new regime."
@@ -386,7 +395,8 @@ def main() -> None:
         "* **Settlement source.** Since August 2026 Kalshi settles on The Weather Company's "
         "data. It has matched the NWS report on every day so far, but the contract no longer "
         "guarantees that.\n"
-        "* **Hold to settlement only.** Exiting early at the bid was not tested.\n"
+        "* **Hold to settlement is required.** Exiting at the next decision time loses money, "
+        "so capital is tied up until settlement and the result cannot be realised early.\n"
         "* **Regime dependence.** The market's microstructure changed (spreads from about five "
         "cents to one). An edge that appears with that change may disappear the same way."
     )
