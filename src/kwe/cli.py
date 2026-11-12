@@ -106,6 +106,24 @@ def corrected(
     _show(f"corrected protocol ({segment})", {k: out[k] for k in ("unit", "trailing_cap", "max10")})
 
 
+@app.command("early-exit")
+def early_exit_cmd(
+    segment: str = typer.Argument("validation", help="validation or holdout"),
+) -> None:
+    """Exit at the bid at the next decision time instead of holding to settlement."""
+    from kwe.pipeline_analysis import early_exit, log_holdout_rerun
+
+    cfg = load_config()
+    if segment == "holdout":
+        log_holdout_rerun(
+            cfg,
+            "early_exit_analysis",
+            "Same unit-size entries as the corrected protocol, closed at the bid at the next "
+            "decision time (DECISIONS D-027). No selection.",
+        )
+    _show(f"early exit ({segment})", early_exit(cfg, segment))
+
+
 @app.command()
 def robustness() -> None:
     """Frozen strategy on validation data under harsher execution assumptions."""

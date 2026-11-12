@@ -274,3 +274,11 @@ guidance and their settlement stations are not NWS stations.
 ## D-026 Correction to D-004 (market structure dates)
 With legacy bracket markets parsed, the eras for NYC are: threshold markets only from
 2021-08-06; four-bucket ladders from 2022-04-27; six-bucket ladders from 2022-12-11.
+
+## D-027 Early exit (declared before it was run)
+The brief lists exiting at a later decision time at the bid as optional. Test: every
+one-contract entry of the lookahead-free run (D-023) is sold at the bid of its side at the
+*next* configured decision time, paying the taker fee a second time; entries with no later
+decision time or no bid are held to settlement. Reported on validation and holdout next to
+hold-to-settlement for the same entries, whatever it shows; the holdout run is logged as a
+further disclosed look with no selection.

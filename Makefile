@@ -62,5 +62,7 @@ typecheck:
 corrected:        ## lookahead-free evaluation of the frozen signal on both segments (D-023)
 	$(RUN) kwe corrected validation
 	$(RUN) kwe corrected holdout
+	$(RUN) kwe early-exit validation
+	$(RUN) kwe early-exit holdout
 
 all: ingest validate-data features train evaluate backtest robustness holdout corrected event-study report

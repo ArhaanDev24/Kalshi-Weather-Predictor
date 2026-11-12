@@ -13,9 +13,11 @@ from typing import Any
 import numpy as np
 import polars as pl
 
+from kwe.backtest.accounting import Fill, exit_pnl
 from kwe.backtest.bootstrap import block_bootstrap, ratio_of_sums
 from kwe.backtest.deflated_sharpe import deflated_sharpe
 from kwe.backtest.engine import BtParams, VariantRegistry, random_entry_baseline, run_backtest
+from kwe.backtest.execution import Quote, exit_price
 from kwe.backtest.metrics import daily_pnl, summarize
 from kwe.config import ROOT, Config
 from kwe.data.storage import read_table
@@ -28,7 +30,7 @@ from kwe.eval.market_compare import (
     murphy_by_group,
 )
 from kwe.log import get_logger
-from kwe.markets.fees import FeeSchedule
+from kwe.markets.fees import FeeSchedule, taker_fee
 from kwe.pipeline_data import load_pit
 from kwe.pipeline_research import (
     MODEL_ORDER,
@@ -921,6 +923,80 @@ def corrected_protocol(cfg: Config, segment: str) -> dict[str, Any]:
                 "shuffled_model_p95": float(np.percentile(shuf, 95)),
             }
     write_json(cfg, f"backtest_corrected_{segment}.json", out)
+    return out
+
+
+def early_exit(cfg: Config, segment: str) -> dict[str, Any]:
+    """Unit-size signals closed at the bid at the next decision time instead of at settlement.
+
+    Each one-contract entry of the lookahead-free run is sold at the standing bid of its side
+    at the next configured decision time (paying the taker fee again). Entries made at the
+    last decision time, or with no bid at the exit time, are held to settlement. Reported
+    next to hold-to-settlement on the same entries.
+    """
+    fees = fee_schedule(cfg)
+    unit = pl.read_parquet(cfg.path("results") / f"trades_unit_{segment}.parquet")
+    panel = pl.read_parquet(panel_path(cfg, segment))
+    order = [d.id for d in cfg.decision_times]
+    nxt = {a: b for a, b in itertools.pairwise(order)}
+    quotes = {
+        (r["market_ticker"], r["decision_id"]): (r["yes_bid"], r["yes_ask"])
+        for r in panel.select("market_ticker", "decision_id", "yes_bid", "yes_ask").iter_rows(
+            named=True
+        )
+    }
+    rows = []
+    for t in unit.iter_rows(named=True):
+        pnl, exited = t["pnl"], False
+        q = quotes.get((t["market_ticker"], nxt.get(t["decision_id"], "")))
+        if q is not None:
+            px = exit_price(Quote(q[0], q[1]), t["side"])
+            if px is not None and 0.0 < px < 1.0:
+                rule = fees.rule(t["event_ticker"].rsplit("-", 1)[0], t["decision_ts"])
+                fee_out = taker_fee(
+                    px,
+                    t["qty"],
+                    multiplier=rule.multiplier,
+                    coefficient=fees.coefficient,
+                    balance_precision=fees.balance_precision,
+                )
+                pnl = exit_pnl(
+                    Fill(t["market_ticker"], t["side"], t["qty"], t["price"], t["fee"]), px, fee_out
+                )
+                exited = True
+        rows.append(
+            {
+                "date": t["date"],
+                "decision_id": t["decision_id"],
+                "hold": t["pnl"],
+                "exit": pnl,
+                "exited": exited,
+            }
+        )
+    d = pl.DataFrame(rows, infer_schema_length=None)
+    e = cfg.evaluation
+    out: dict[str, Any] = {
+        "segment": segment,
+        "n_trades": d.height,
+        "share_exited": fnum(d["exited"].mean()),
+    }
+    for col in ("hold", "exit"):
+        daily = d.group_by("date").agg(s=pl.col(col).sum(), n=pl.len()).sort("date")
+        ci = block_bootstrap(
+            (daily["s"].to_numpy().astype(np.float64), daily["n"].to_numpy().astype(np.float64)),
+            ratio_of_sums,
+            reps=e.bootstrap_reps,
+            block=e.block_days,
+            seed=cfg.seed,
+        )
+        out[col] = {"pnl_per_contract": ci["estimate"], "lo": ci["lo"], "hi": ci["hi"]}
+    sub = d.filter(pl.col("exited"))
+    out["exited_only"] = {
+        "n": sub.height,
+        "hold": fnum(sub["hold"].mean()),
+        "exit": fnum(sub["exit"].mean()),
+    }
+    write_json(cfg, f"early_exit_{segment}.json", out)
     return out
 
 

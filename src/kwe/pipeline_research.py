@@ -78,7 +78,11 @@ def build_feature_table(cfg: Config, pit: PointInTime | None = None) -> pl.DataF
 
 
 def model_factories(cfg: Config) -> dict[str, Callable[[], Model]]:
-    history = pl.read_parquet(cfg.path("clean") / "cli_history.parquet")
+
+    def history() -> pl.DataFrame:
+        # Loaded lazily: only the climatology model needs it (the paper trader does not).
+        return pl.read_parquet(cfg.path("clean") / "cli_history.parquet")
+
     members = member_columns(cfg)
     same_day = {d.id for d in cfg.decision_times if d.day_offset == 0}
     gbm_features = [*members, *[c.replace("f_", "bias_", 1) for c in members], *GBM_EXTRA]
@@ -88,7 +92,7 @@ def model_factories(cfg: Config) -> dict[str, Callable[[], Model]]:
         return model
 
     return {
-        "climatology": lambda: Climatology(cfg, history),
+        "climatology": lambda: Climatology(cfg, history()),
         "mos": lambda: named(SameDayTruncated(MosBaseline(cfg, MOS_POINT_COLS)), "mos"),
         "raw_ensemble": lambda: named(SameDayTruncated(RawEnsemble(cfg, members)), "raw_ensemble"),
         "emos_pure": lambda: named(Emos(cfg, "f_mos_gfs", same_day, use_obs=False), "emos_pure"),
