@@ -221,4 +221,9 @@ def load_config(path: str | None = None) -> Config:
     if not p.is_absolute():
         p = ROOT / p
     with p.open() as f:
-        return Config.model_validate(yaml.safe_load(f))
+        raw = yaml.safe_load(f)
+    # KWE_CITIES="den,phl" restricts a multi-city config to the cities already downloaded.
+    only = [c for c in os.environ.get("KWE_CITIES", "").split(",") if c]
+    if only:
+        raw["cities"] = {k: v for k, v in raw["cities"].items() if k in only}
+    return Config.model_validate(raw)

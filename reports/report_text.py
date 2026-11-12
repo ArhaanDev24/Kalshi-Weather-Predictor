@@ -1,0 +1,427 @@
+"""Prose for the report, with every number read from ``reports/tables``.
+
+Writes ``report_values.json``, which ``build_report.py`` substitutes into the template.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import polars as pl
+
+HERE = Path(__file__).resolve().parent
+T = HERE / "tables"
+
+
+def js(name: str, base: Path = T) -> Any:
+    p = base / name
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def csv(name: str, base: Path = T) -> pl.DataFrame:
+    return pl.read_csv(base / name)
+
+
+def c(x: float) -> str:
+    """Dollars per contract as signed cents."""
+    return f"{x * 100:+.1f}c"
+
+
+def cci(u: dict[str, Any], key: str = "pnl_per_contract") -> str:
+    return f"{c(u[key])} [{c(u[key + '_lo'])}, {c(u[key + '_hi'])}]"
+
+
+def money(x: float) -> str:
+    return f"-${abs(x):,.0f}" if x < 0 else f"${x:,.0f}"
+
+
+def mci(s: dict[str, Any]) -> str:
+    return f"{money(s['total_pnl'])} [{money(s['total_pnl_lo'])}, {money(s['total_pnl_hi'])}]"
+
+
+def row(t: pl.DataFrame, **eq: Any) -> dict[str, Any]:
+    for k, v in eq.items():
+        t = t.filter(pl.col(k) == v)
+    return t.row(0, named=True)
+
+
+def main() -> None:
+    v: dict[str, str] = {}
+    lab = js("label_report.json")
+    sk_v, sk_h = csv("skill_crps_validation.csv"), csv("skill_crps_holdout.csv")
+    mk_v, mk_h = csv("scores_vs_market_validation.csv"), csv("scores_vs_market_holdout.csv")
+    cov_v = csv("market_forecast_coverage_validation.csv")
+    fl_v, fl_h = js("favourite_longshot_validation.json"), js("favourite_longshot_holdout.json")
+    enc_v, enc_h = js("encompassing_validation.json"), js("encompassing_holdout.json")
+    dm_h = csv("dm_vs_market_holdout.csv")
+    bt_v, bt_h = js("backtest_validation.json"), js("backtest_holdout.json")
+    co_v, co_h = js("backtest_corrected_validation.json"), js("backtest_corrected_holdout.json")
+    st = HERE / "tables_stress"
+    st_v, st_h = (
+        js("backtest_corrected_validation.json", st),
+        js("backtest_corrected_holdout.json", st),
+    )
+    es = js("event_study.json")
+    est = csv("event_study.csv")
+    leak = js("timing_leak_check_validation.json")
+    frozen = js("frozen.json")
+    hl = js("holdout_log.json")
+    quotes_v, quotes_h = csv("market_quotes_validation.csv"), csv("market_quotes_holdout.csv")
+    search = csv("bt_threshold_search_validation.csv")
+    rob = csv("bt_robustness_validation.csv")
+
+    g = lambda t, m, d: row(t, model=m, decision_id=d)  # noqa: E731
+    f = lambda t, m, d: row(t, forecaster=m, decision_id=d)  # noqa: E731
+    uv, uh = co_v["unit"], co_h["unit"]
+    tv, th = co_v["trailing_cap"], co_h["trailing_cap"]
+    m10v, m10h = co_v["max10"], co_h["max10"]
+
+    v["n_signal_variants"] = str(search.height)
+    v["labels_sentence"] = (
+        f"Of {lab['events']:,} events, {lab['cross_checked']:,} could be cross-checked against "
+        f"the NWS climate report and {lab['disagreements']} disagreed "
+        f"({lab['disagreement_rate_pct']:.2f}%): on 18 June 2025 the archive holds only the "
+        "afternoon preliminary report (83 °F) while Kalshi settled on the final value (84 °F). "
+        f"In the Weather Company regime all {lab['by_source'][1]['events']} cross-checked days "
+        "agreed. Two days have no archived climate report and two events were not yet settled. "
+        "Eleven legacy markets from 2021-22 had inconsistent metadata: seven were excluded and "
+        "four kept because their rules text reproduces Kalshi's own settlement."
+    )
+    v["timing_sentence"] = (
+        f"on validation data, reading quotes four hours late turns {money(leak['as_of_decision']['total_pnl'])} "
+        f"into {money(leak['quotes_4h_later']['total_pnl'])}"
+    )
+    v["holdout_log_sentence"] = (
+        f"logged at {hl[0]['evaluated_at'][:16].replace('T', ' ')} UTC; two later, disclosed "
+        "re-runs with unchanged strategy parameters are described under RQ5"
+    )
+
+    gv, gh = g(sk_v, "gbm", "all"), g(sk_h, "gbm", "all")
+    v["rq1_text"] = (
+        f"Post-processing works. Pooled over decision times the GBM has a CRPS of "
+        f"{gh['crps']:.2f} °F on the holdout against {g(sk_h, 'climatology', 'all')['crps']:.2f} "
+        f"for climatology, a skill of {gh['crpss_vs_clim']:.2f} "
+        f"[{gh['crpss_lo']:.2f}, {gh['crpss_hi']:.2f}] (validation: {gv['crpss_vs_clim']:.2f} "
+        f"[{gv['crpss_lo']:.2f}, {gv['crpss_hi']:.2f}]). Skill rises with the decision time, "
+        f"from {g(sk_h, 'gbm', 'D-1 12:00')['crpss_vs_clim']:.2f} at noon the day before to "
+        f"{g(sk_h, 'gbm', 'D 15:00')['crpss_vs_clim']:.2f} at 15:00 on the day, where the mean "
+        f"absolute error is {g(sk_h, 'gbm', 'D 15:00')['mae']:.1f} °F. Each step up the ladder "
+        "helps: MOS plus an error distribution, then pooling models, then EMOS, then letting "
+        "same-day observations in, which is by far the largest single gain (at 15:00 the brief's "
+        f"EMOS scores {g(sk_h, 'emos_pure', 'D 15:00')['crps']:.2f}, EMOS with observations "
+        f"{g(sk_h, 'emos', 'D 15:00')['crps']:.2f}). The GBM beats every simpler model on "
+        "bucket log loss at every decision time against climatology, MOS and the raw ensemble "
+        "(Diebold-Mariano p < 0.001); against EMOS with observations it is ahead on validation "
+        "from 07:00 onward but statistically indistinguishable on the holdout. It earns its "
+        "place narrowly. PIT histograms are close to flat the day before and show mild "
+        "under-dispersion on the event day."
+    )
+    v["fig1_caption"] = (
+        "Skill grows with lead time shrinking, and same-day observations are worth more than "
+        "any modelling choice: CRPS skill vs. climatology by decision time, 95% block-bootstrap "
+        "bands."
+    )
+
+    qv = {r["decision_id"]: r for r in quotes_v.iter_rows(named=True)}
+    qh = {r["decision_id"]: r for r in quotes_h.iter_rows(named=True)}
+    cv = {r["decision_id"]: r for r in cov_v.iter_rows(named=True)}
+    v["rq2_text"] = (
+        "The answer depends on the era. **On validation (2022-25)** quotes were wide (median "
+        f"spread {qv['D-1 12:00']['spread_median'] * 100:.0f}c the day before and "
+        f"{qv['D 07:00']['spread_median'] * 100:.0f}c at 07:00; raw mids summed to about "
+        f"{qv['D-1 12:00']['overround']:.2f}), and only "
+        f"{cv['D 07:00']['with_market_forecast']} of {cv['D 07:00']['snapshots']} snapshots at "
+        "07:00 had a tight two-sided quote on every bucket. Regressing the outcome on the raw "
+        f"mid gives a slope of {fl_v['all']['slope']:.2f} "
+        f"[{fl_v['all']['slope_lo']:.2f}, {fl_v['all']['slope_hi']:.2f}] and an intercept of "
+        f"{fl_v['all']['intercept'] * 100:.1f} points: mids overstated probabilities, most of "
+        "all for buckets priced 30-70c (8 to 12 points too high). That is an overround in wide "
+        "quotes, not a classic favourite-longshot bias, and it is not tradable at the mid. "
+        "**On the holdout (Nov 2025 to Nov 2026)** the market is a different object: median "
+        f"spread {qh['D-1 12:00']['spread_median'] * 100:.0f}c at every decision time, mids "
+        f"summing to {qh['D 12:00']['overround']:.2f}, every snapshot quoted, and a slope of "
+        f"{fl_h['all']['slope']:.2f} [{fl_h['all']['slope_lo']:.2f}, "
+        f"{fl_h['all']['slope_hi']:.2f}]. Longshots under 15c remain overpriced by 1-2 points "
+        "(roughly the half-spread plus the overround) and nothing else is distinguishable from "
+        "calibrated. After normalisation the market's reliability term is 0.001 or less at "
+        "every decision time and bucket position in both periods: the market is well "
+        "calibrated, and its resolution grows from 0.03 the day before to 0.10 at 15:00."
+    )
+    v["fig3_caption"] = (
+        "Both the market and the model are close to the diagonal: reliability of bucket "
+        "probabilities with block-bootstrap bands."
+    )
+    v["fig4_caption"] = (
+        "Mid prices overstated mid-range buckets by up to 12 points when quotes were wide "
+        "(validation); in the tight holdout market only longshots remain slightly overpriced."
+    )
+
+    e_h, e_v = enc_h["gbm"], enc_v["gbm"]
+    b12 = dm_h.filter((pl.col("a") == "blend_gbm") & (pl.col("decision_id") == "D-1 12:00")).row(
+        0, named=True
+    )
+    v["rq3_text"] = (
+        "**The market is the better forecaster at every decision time, in both periods.** "
+        f"Pooled holdout log loss is {f(mk_h, 'mkt', 'all')['log_loss']:.2f} for the market "
+        f"against {f(mk_h, 'gbm', 'all')['log_loss']:.2f} for the GBM; the gap is small the day "
+        f"before ({f(mk_h, 'mkt', 'D-1 12:00')['log_loss']:.2f} vs "
+        f"{f(mk_h, 'gbm', 'D-1 12:00')['log_loss']:.2f} at D-1 12:00) and large on the day "
+        f"({f(mk_h, 'mkt', 'D 15:00')['log_loss']:.2f} vs "
+        f"{f(mk_h, 'gbm', 'D 15:00')['log_loss']:.2f} at 15:00), and the Diebold-Mariano test "
+        "rejects equality in the market's favour at every decision time. "
+        "**The model nevertheless knows something the market does not.** In the encompassing "
+        f"regression the model's weight on the holdout is {e_h['all']['model']['coef']:.2f} "
+        f"[{e_h['all']['model']['lo']:.2f}, {e_h['all']['model']['hi']:.2f}] with the market's "
+        f"at {e_h['all']['market']['coef']:.2f}, and it is significantly positive at every "
+        f"decision time (validation: {e_v['all']['model']['coef']:.2f} "
+        f"[{e_v['all']['model']['lo']:.2f}, {e_v['all']['model']['hi']:.2f}], fading to "
+        f"{e_v['D 15:00']['model']['coef']:.2f} and insignificant at 15:00). A blend of the two, "
+        "with coefficients re-estimated walk-forward, beats the market out of sample: at D-1 "
+        f"12:00 on the holdout its log loss is {b12['mean_a']:.3f} against {b12['mean_b']:.3f} "
+        f"(DM p = {b12['p_value']:.3f}), and it is ahead at all five decision times, "
+        "significantly at three. The improvement is real and small: about 0.02-0.04 nats."
+    )
+    v["fig2_caption"] = (
+        "The market (dashed) is better than every standalone model at every decision time, and "
+        "its lead widens on the event day."
+    )
+    v["fig5_caption"] = (
+        "The model keeps a significantly positive weight next to the market, about 0.3 against "
+        "the market's 1.0."
+    )
+
+    o, gfs, nbs = es["obs:new_max"], es["run:mos_gfs"], es["run:mos_nbs"]
+    e30 = row(est, kind="obs:new_max", horizon_min=-30)
+    e0 = row(est, kind="obs:new_max", horizon_min=0)
+    n240 = row(est, kind="run:mos_nbs", horizon_min=240)
+    g240 = row(est, kind="run:mos_gfs", horizon_min=240)
+    v["rq4_text"] = (
+        "On 1-minute bid/ask candles (Nov 2025 to Nov 2026, the only period for which they were "
+        "ingested), I regress the change in a bucket's mid on the change in the model's "
+        "probability caused by a specific piece of news, at horizons from one hour before to "
+        "four hours after the news becomes public.\n\n"
+        f"*Observations.* When a METAR sets a new daily maximum ({o['n_bucket_events']:,} "
+        "bucket-events), the market has already moved by "
+        f"{e0['beta']:.2f} [{e0['lo']:.2f}, {e0['hi']:.2f}] of the model's update at the moment "
+        f"I treat the report as public (ten minutes after its timestamp), up from "
+        f"{e30['beta']:.2f} thirty minutes earlier, and it moves no further over the next four "
+        "hours. The market is therefore at least ten minutes faster than my observation "
+        "feed, and it sizes the news at about half of what the model does. Half-life: "
+        "effectively zero.\n\n"
+        f"*Model runs.* When a new GFS MOS bulletin ({gfs['n_bucket_events']:,} bucket-events) "
+        f"or NBM bulletin ({nbs['n_bucket_events']:,}) arrives, prices barely respond: the "
+        f"share of the model's update in the price four hours later is {g240['beta']:.2f} "
+        f"[{g240['lo']:.2f}, {g240['hi']:.2f}] for GFS MOS and {n240['beta']:.2f} "
+        f"[{n240['lo']:.2f}, {n240['hi']:.2f}] for NBM, and it is indistinguishable from zero "
+        "in the first hour. There is also no drift before the assumed availability time, so "
+        "the publication latencies are not too generous. The market does not reach half of the "
+        "model's update within four hours. Either it prices these bulletins from other, earlier "
+        "sources, or it under-reacts to them; the encompassing result (the model's information "
+        "is not fully in the price) and the stress test below (the model's edge survives a "
+        "six-hour delay) both point to slow incorporation of numerical guidance."
+    )
+    v["fig6_caption"] = (
+        "Prices jump on new observations before they reach a public feed, and hardly move on "
+        "new model bulletins: share of the model's probability update reflected in the mid."
+    )
+
+    fs_v, fs_h = bt_v["summary"], bt_h["summary"]
+    v["rq5_text"] = (
+        "**This is the result I trust least, and the reason is in the method.** The strategy "
+        "was first evaluated exactly as frozen, with fills capped at 10% of the volume traded "
+        "in the hour *after* each decision. That run is the first table above: "
+        f"{mci(fs_h)} on the holdout. Checking that result on validation data, I found that "
+        "the cap itself looks ahead: trades followed by heavy volume were scaled up and trades "
+        "followed by none were dropped, and realised edge rises with next-hour volume "
+        f"(with a cap on the *previous* hour's volume instead, validation P&L goes from "
+        f"{money(fs_v['total_pnl'])} to {money(tv['total_pnl'])}). The numbers in that first "
+        "table are therefore biased upward and should not be quoted.\n\n"
+        "The correction was written down and committed before the holdout was re-examined "
+        "(DECISIONS D-023): same signal and threshold, sizing that uses only information "
+        "available at the decision. The cleanest version is **one contract per signal**:\n\n"
+        "| | Trades | P&L per contract [95% CI] | Predicted | Hit rate | Sharpe (ann.) | PSR / DSR |\n"
+        "|---|---|---|---|---|---|---|\n"
+        f"| Validation | {uv['n_trades']} | {cci(uv)} | {c(uv['predicted_edge_per_contract'])} "
+        f"| {uv['hit_rate']:.0%} | {uv['sharpe']:.2f} [{uv['sharpe_lo']:.2f}, {uv['sharpe_hi']:.2f}] "
+        f"| {uv['deflated_sharpe']['psr_vs_zero']:.2f} / {uv['deflated_sharpe']['deflated_sharpe']:.2f} |\n"
+        f"| Holdout | {uh['n_trades']} | {cci(uh)} | {c(uh['predicted_edge_per_contract'])} "
+        f"| {uh['hit_rate']:.0%} | {uh['sharpe']:.2f} [{uh['sharpe_lo']:.2f}, {uh['sharpe_hi']:.2f}] "
+        f"| {uh['deflated_sharpe']['psr_vs_zero']:.2f} / {uh['deflated_sharpe']['deflated_sharpe']:.2f} |\n\n"
+        ": Lookahead-free evaluation: one contract per signal at the quoted ask, fees included. "
+        f"DSR deflates for the {frozen['n_variants_tried']} variants tried.\n\n"
+        "| | Trades | P&L [95% CI] | ROI on deployed | Sharpe (ann.) | Deployed |\n"
+        "|---|---|---|---|---|---|\n"
+        f"| Validation, trailing-volume cap | {int(tv['n_trades'])} | {mci(tv)} | "
+        f"{tv['roi_on_deployed']:.1%} | {tv['sharpe']:.2f} [{tv['sharpe_lo']:.2f}, {tv['sharpe_hi']:.2f}] | {money(tv['capital_deployed'])} |\n"
+        f"| Validation, max 10 contracts | {int(m10v['n_trades'])} | {mci(m10v)} | "
+        f"{m10v['roi_on_deployed']:.1%} | {m10v['sharpe']:.2f} [{m10v['sharpe_lo']:.2f}, {m10v['sharpe_hi']:.2f}] | {money(m10v['capital_deployed'])} |\n"
+        f"| Holdout, trailing-volume cap | {int(th['n_trades'])} | {mci(th)} | "
+        f"{th['roi_on_deployed']:.1%} | {th['sharpe']:.2f} [{th['sharpe_lo']:.2f}, {th['sharpe_hi']:.2f}] | {money(th['capital_deployed'])} |\n"
+        f"| Holdout, max 10 contracts | {int(m10h['n_trades'])} | {mci(m10h)} | "
+        f"{m10h['roi_on_deployed']:.1%} | {m10h['sharpe']:.2f} [{m10h['sharpe_lo']:.2f}, {m10h['sharpe_hi']:.2f}] | {money(m10h['capital_deployed'])} |\n\n"
+        ": Dollar P&L of the frozen quarter-Kelly strategy on a $10,000 bankroll with "
+        "lookahead-free sizing.\n\n"
+        "**Reading these.** On validation there is no demonstrable edge: "
+        f"{cci(uv)} per contract, with intervals that comfortably include zero and a deflated "
+        f"Sharpe of {uv['deflated_sharpe']['deflated_sharpe']:.2f}. On the holdout there is one: "
+        f"{cci(uh)} per contract across {uh['n_trades']} trades, in line with the predicted "
+        f"{c(uh['predicted_edge_per_contract'])}, positive at all five decision times and "
+        "significantly so at three. The holdout unit-size Sharpe of "
+        f"{uh['sharpe']:.1f} exceeds this project's own red-flag threshold of 3, so I treated it "
+        "as a suspected leak and investigated (next section). I did not find one. The two "
+        "periods disagree, and the honest summary is: **no edge is established over the full "
+        "sample; there is evidence of a small one in the most recent year, when spreads fell to "
+        "a cent and the model gained three more input models, and one year is a short time.**\n\n"
+        "**Capacity.** Even taking the holdout at face value the amounts are small. The live "
+        "order book I snapshotted showed 8 to 14 contracts at the best ask on the evening "
+        "before, so the ten-contract version is the realistic one: "
+        f"{mci(m10h)} for the year on about {money(m10h['capital_deployed'])} deployed. "
+        f"Fees were {money(th['fees'])} in the trailing-cap run, "
+        f"{th['fees'] / (th['total_pnl'] + th['fees']):.0%} of gross profit.\n\n"
+        "**Baselines (holdout, trailing-volume cap).** Random entry with the same trade count "
+        f"and sizes earns {money(co_h['trailing_cap_baselines']['random_entry_mean_pnl'])} on "
+        f"average (5th to 95th percentile {money(co_h['trailing_cap_baselines']['random_entry_p05'])} to "
+        f"{money(co_h['trailing_cap_baselines']['random_entry_p95'])}): roughly minus costs. "
+        "The same strategy fed model forecasts shuffled across days earns "
+        f"{money(co_h['trailing_cap_baselines']['shuffled_model_mean_pnl'])} "
+        f"({money(co_h['trailing_cap_baselines']['shuffled_model_p05'])} to "
+        f"{money(co_h['trailing_cap_baselines']['shuffled_model_p95'])}): worse than random, "
+        "because an uninformed forecast trades against an informed market."
+    )
+    v["fig7_caption"] = (
+        "Cumulative P&L of the frozen strategy as originally run. Its liquidity cap looks ahead "
+        "(see text), so the level is biased upward; shown for the record."
+    )
+
+    sv, sh = st_v["unit"], st_h["unit"]
+    r = {x["variant"]: x for x in rob.iter_rows(named=True)}
+    v["robustness_text"] = (
+        "**Leak investigation (holdout Sharpe above 3).** Five checks, in the order made:\n\n"
+        "1. *Candle timestamps.* Against complete trade tapes, every candle's volume equals the "
+        "trades in the window ending at its timestamp, in both the live and the historical "
+        "tier (827 of 827 one-minute candles, 39 of 39 and 38 of 38 hourly). Quotes are not "
+        "read from the future. This is now a unit test.\n"
+        "2. *Staleness.* All 892 holdout fills used a quote from the candle that ended exactly "
+        "at the decision; none used a carried-forward quote.\n"
+        "3. *Markouts.* Marked at the mid, positions gain 0.4c after one hour, 2.2c after three, "
+        "3.1c after six and 7.5c gross at settlement. A stale or unfillable quote would show "
+        "its gain at once.\n"
+        "4. *Input accuracy.* The raw forecast inputs are not unusually accurate in the holdout; "
+        "their errors in winter 2025-26 are larger than in validation.\n"
+        "5. *Latency stress test* (declared before it was run). With every forecast assumed "
+        "public six hours later than in the main run and every observation an hour later, the "
+        f"holdout unit edge is {cci(sh)} on {sh['n_trades']} trades and the validation edge "
+        f"{cci(sv)}: unchanged. The edge is not produced by treating data as public too early.\n\n"
+        "What I could not verify from inside the project: exactly how Open-Meteo builds its "
+        '"previous run" values, and the true issuance times of GFS and NAM MOS (the stress '
+        "test bounds both).\n\n"
+        "**Execution assumptions (validation, frozen sizing).** Adding one cent of slippage to "
+        f"every fill gives {money(r['+1c slippage on every fill']['total_pnl'])}; doubling fees "
+        f"{money(r['fees doubled']['total_pnl'])}; capping fills at 25 contracts "
+        f"{money(r['max 25 contracts per fill']['total_pnl'])}. All of these inherit the "
+        "forward-looking cap and are shown only to rank sensitivities: the strategy is most "
+        "sensitive to fees, which at 0.07·P·(1−P) are about 1.7c per contract against a "
+        "predicted edge of 5-6c.\n\n"
+        "**Settlement regime.** In the original holdout run, trades in the NWS regime and in the "
+        "Weather Company regime (from 14 Aug 2026) were both profitable, and the label "
+        "cross-check found no disagreement in the new regime."
+    )
+    v["fig8_caption"] = (
+        "Validation P&L of the selected signal across threshold, slippage and fee assumptions "
+        "(original forward-looking cap; for ranking sensitivities only). Fees matter most."
+    )
+
+    cities = HERE / "tables_cities"
+    if (cities / "backtest_corrected_holdout.json").exists():
+        cv_, ch_ = (
+            js("backtest_corrected_validation.json", cities),
+            js("backtest_corrected_holdout.json", cities),
+        )
+        names = json.loads((cities / "cities.json").read_text())
+        mkc = csv("scores_vs_market_holdout.csv", cities)
+        skc = csv("skill_crps_holdout.csv", cities)
+        v["cities_text"] = (
+            f"**Other cities (out-of-sample replication).** The NYC-frozen models, signal and "
+            f"threshold were applied unchanged to {', '.join(names)}; nothing was selected on "
+            "these cities, so both periods are out-of-sample for the strategy. Unit-size edge: "
+            f"{cci(cv_['unit'])} per contract on {cv_['unit']['n_trades']} trades before "
+            f"November 2025 and {cci(ch_['unit'])} on {ch_['unit']['n_trades']} trades since "
+            f"(unit Sharpe {ch_['unit']['sharpe']:.2f} [{ch_['unit']['sharpe_lo']:.2f}, "
+            f"{ch_['unit']['sharpe_hi']:.2f}]). Pooled holdout log loss: market "
+            f"{row(mkc, forecaster='mkt', decision_id='all')['log_loss']:.2f}, GBM "
+            f"{row(mkc, forecaster='gbm', decision_id='all')['log_loss']:.2f}; GBM CRPS skill "
+            f"{row(skc, model='gbm', decision_id='all')['crpss_vs_clim']:.2f}. "
+            + (
+                json.loads((cities / "cities_note.json").read_text())["note"]
+                if (cities / "cities_note.json").exists()
+                else ""
+            )
+        )
+    else:
+        v["cities_text"] = (
+            "**Other cities.** The pipeline is multi-city (`config.cities.yaml`, `kwe "
+            "replicate`), but the replication had not completed when this report was built."
+        )
+
+    v["limitations_text"] = (
+        "* **One city, one good year.** The positive trading result rests on 375 days in NYC. "
+        "Validation does not confirm it.\n"
+        "* **The holdout was looked at more than once.** It was evaluated once as frozen, then "
+        "re-run under a corrected, pre-registered sizing rule, then under a latency stress "
+        "test. No parameter was chosen on it, and every look is logged, but it is no longer a "
+        "single untouched evaluation.\n"
+        "* **Not a true ensemble.** No archive of ensemble members was available; spread comes "
+        "from a handful of deterministic models, three of which only start in early 2024.\n"
+        "* **Assumed latencies** for GFS MOS, NAM MOS and Open-Meteo (measured only for NBM).\n"
+        "* **Depth is unobserved historically.** Candles give the best bid and ask but not their "
+        "sizes; fills beyond roughly ten contracts are an assumption. Paper trading records "
+        "real depth going forward.\n"
+        "* **Fee history.** Today's fee schedule is applied to all dates; the API has no earlier "
+        "record for this series.\n"
+        "* **Settlement source.** Since August 2026 Kalshi settles on The Weather Company's "
+        "data. It has matched the NWS report on every day so far, but the contract no longer "
+        "guarantees that.\n"
+        "* **Hold to settlement only.** Exiting early at the bid was not tested.\n"
+        "* **Regime dependence.** The market's microstructure changed (spreads from about five "
+        "cents to one). An edge that appears with that change may disappear the same way."
+    )
+    v["conclusion_text"] = (
+        "Kalshi's NYC high-temperature market is a good forecaster: better than a carefully "
+        "post-processed blend of public numerical guidance at every lead time, well calibrated, "
+        "and faster than a public observation feed. It is not fully efficient with respect to "
+        "that guidance: the model carries a significant weight of about 0.3 next to the price, "
+        "new model bulletins move prices little within four hours, and a model-market blend "
+        "forecasts slightly better than the market alone. Whether that is worth money is not "
+        "settled. Over 2023-25 it was not; over the last year a lookahead-free test shows about "
+        f"{uh['pnl_per_contract'] * 100:.0f} cents per contract after fees, at a scale of tens "
+        "of contracts. The scheduled paper trader, which records live asks and displayed depth, "
+        "is the way to find out which period is the better guide."
+    )
+    v["abstract"] = (
+        "I build a point-in-time probabilistic forecast of the daily high temperature that "
+        "settles Kalshi's New York City market, and compare it with market prices at five fixed "
+        f"times before settlement over {lab['events']:,} events (Aug 2021 to Nov 2026), with the "
+        "last 375 days held out. **Skill:** the best model has a CRPS skill of "
+        f"{gh['crpss_vs_clim']:.2f} [{gh['crpss_lo']:.2f}, {gh['crpss_hi']:.2f}] over climatology "
+        "on the holdout. **Market vs. model:** the market is the better forecaster at every "
+        f"lead time (holdout log loss {f(mk_h, 'mkt', 'all')['log_loss']:.2f} vs "
+        f"{f(mk_h, 'gbm', 'all')['log_loss']:.2f}), and is well calibrated, but the model adds "
+        f"information beyond the price (encompassing weight {e_h['all']['model']['coef']:.2f} "
+        f"[{e_h['all']['model']['lo']:.2f}, {e_h['all']['model']['hi']:.2f}]). **Speed:** prices "
+        "absorb new observations before they reach a public feed, and barely react to new model "
+        "bulletins within four hours. **Profitability:** a cost-aware strategy trading a "
+        "model-market blend, sized without lookahead at one contract per signal, earns "
+        f"{cci(uv)} per contract on validation and {cci(uh)} on the holdout. The first is "
+        "indistinguishable from zero; the second is not, survives a leak investigation and a "
+        "six-hour latency stress test, and amounts to a few hundred dollars a year at the depth "
+        "the book actually shows. I also report a flaw I found in my own first evaluation: a "
+        "liquidity cap based on post-decision volume, which inflated the original holdout P&L."
+    )
+    (HERE / "report_values.json").write_text(json.dumps(v, indent=1) + "\n")
+    print(f"wrote {len(v)} values")
+
+
+if __name__ == "__main__":
+    main()

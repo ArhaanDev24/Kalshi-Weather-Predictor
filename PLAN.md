@@ -1,6 +1,8 @@
 # PLAN — Kalshi Weather Edge
 
-Status: **awaiting go-ahead.** No code, data or config exists yet; this file is the only artifact.
+Status: **executed.** This is the original plan, kept as written. What actually happened, including
+every place reality differed from it, is in `DECISIONS.md`; results are in `RESULTS.md` and
+`reports/report.pdf`. Milestone status is at the end of this file.
 
 Question the project answers: are Kalshi daily high-temperature markets efficiently priced, and if
 not, where, when and by how much after realistic costs?
@@ -161,3 +163,20 @@ Each has a default I'll use if you just say "go".
 - Generate, simulate or hand-type data to make a stage run.
 - Evaluate on the holdout more than once, or tune anything after seeing it.
 - Weaken a failing test, or drop a day without a logged reason.
+
+## 7. Milestone status (2026-11-12)
+
+| # | Status | Notes |
+|---|---|---|
+| M0 | done | `uv`, pinned lockfile, ruff, mypy --strict, pytest, CI workflow |
+| M1 | done | fixtures in `tests/fixtures`, coverage table, holdout locked (D-011) |
+| M2 | done | 1 disagreement in 1,917 cross-checked days (D-012) |
+| M3 | done | 9,909 markets, 3.5M candles with bid/ask, both tiers stitched (D-009) |
+| M4 | done | latencies in config with evidence (D-007, D-008); leak test 1 |
+| M5 | done | climatology, raw ensemble, MOS baseline |
+| M6 | done | EMOS, GBM (kept: beats EMOS on validation from 07:00 on), soft same-day floor (D-013) |
+| M7 | done | calibration, encompassing, Diebold-Mariano, event study |
+| M8 | done, with a correction | forward-looking liquidity cap found and corrected (D-023); red-flag investigation (D-024) |
+| M9 | done | report rendered with pandoc + Chromium because Quarto could not be installed in the sandbox (D-022) |
+| M10 | built and run once live | scheduled workflow is committed but has not yet run on GitHub |
+| M11 | partial | see the report's robustness section for which cities were replicated |

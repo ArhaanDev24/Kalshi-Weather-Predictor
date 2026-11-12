@@ -1,0 +1,93 @@
+# RESULTS
+
+Plain-language summary of what the project found for Kalshi's New York City daily
+high-temperature market, August 2021 to November 2026. Numbers in brackets are 95% confidence
+intervals. "Validation" is December 2022 to October 2025; "holdout" is the most recent 375
+days, set aside before any model was built.
+
+## What I found
+
+**1. A post-processed forecast is good, and same-day observations matter most.**
+The best model (gradient-boosted quantiles on top of seven sources of numerical guidance)
+has an average error of about 1.7 °F at noon the day before and 0.9 °F at 3 PM on the day.
+Its CRPS skill over climatology is 0.79 [0.76, 0.82] on the holdout. Adding the highest
+temperature observed so far cuts the 3 PM error by almost half; no modelling choice matters
+as much.
+
+**2. The market is well calibrated, and it got much tighter.**
+Through 2025 quotes were wide (typically 5 cents, 16 cents early in the morning) and mid
+prices overstated mid-range buckets by 8 to 12 points. Since late 2025 the typical spread is
+one cent and prices are close to calibrated (slope of outcome on price 1.03 [1.00, 1.07]);
+only longshots under 15 cents remain overpriced, by one to two points.
+
+**3. The market forecasts better than the model, at every lead time.**
+Holdout log loss is 0.94 for the market against 1.10 for the model. The gap is small the day
+before and large on the day itself.
+
+**4. The model still knows something the price does not.**
+In a regression of outcomes on both forecasts, the model keeps a weight of 0.28 [0.12, 0.43]
+next to the market's 1.00, and a blend of the two beats the market alone at all five decision
+times on the holdout (significantly at three). The improvement is small.
+
+**5. Prices react instantly to observations and hardly at all to new model runs.**
+When a station report sets a new daily maximum, about half of the model's reaction is already
+in the price before the report reaches a public feed. When a new NBM or GFS-MOS bulletin
+comes out, the price has taken on only 13% [1%, 27%] and 7% [−2%, 15%] of the model's update
+four hours later.
+
+**6. Whether this makes money is not settled.**
+Buying one contract whenever the model-market blend beat the ask by more than 3 cents after
+fees:
+
+* validation: +1.3 cents per contract [−3.1, +4.3], 662 trades. No demonstrable edge.
+* holdout: +5.8 cents per contract [+2.5, +9.3], 892 trades, 65% winners.
+
+At a realistic size of ten contracts per trade, the holdout year earned $431 [$139, $722].
+
+The holdout result was strong enough (Sharpe above 3) to trip the project's own leak alarm.
+I checked candle timestamps against trade tapes, quote staleness, post-trade price paths and
+input accuracy, and re-ran everything with every forecast delayed six more hours; the edge
+stayed (+6.1 cents [+2.2, +9.7]) and I found no leak. It is still one year in one city, and
+the three years before it do not show the same thing.
+
+**7. I caught a flaw in my own first backtest.**
+The first version capped trade size at a share of the volume traded in the hour *after* each
+decision. That quietly made the profitable trades bigger. It reported +$6,287 on the holdout;
+the corrected, lookahead-free versions above are the ones to use. The correction was
+committed before I looked at the holdout again.
+
+## Data quality notes
+
+* Kalshi's settlement matched the NWS climate report on 1,916 of 1,917 cross-checked days.
+  The one exception was a preliminary report standing in for a missing final one.
+* Kalshi changed the settlement source from the NWS report to The Weather Company on
+  14 August 2026. All 89 days since then still match the NWS report.
+* The official high settled below the highest hourly-report temperature on 0.6% of days, so
+  the "temperature so far" is treated as a soft floor, not a hard one.
+* No archive of true ensemble forecasts was available; the model uses seven deterministic
+  sources instead.
+
+## Resume bullet
+
+> Built a point-in-time research pipeline (Python, Polars, DuckDB, LightGBM) testing the
+> efficiency of Kalshi's NYC temperature markets over 1,921 events and 3.5M bid/ask quotes:
+> showed the market out-forecasts a post-processed NWP model at every lead time (log loss 0.94
+> vs. 1.10) yet omits model information (encompassing weight 0.28, 95% CI [0.12, 0.43]); found
+> and corrected a sizing lookahead in my own backtest, replacing an inflated +$6,287 holdout
+> P&L with a lookahead-free +5.8¢ per contract [2.5¢, 9.3¢] that validation does not confirm.
+
+## Project summary (three bullets)
+
+* **Forecasting:** EMOS and gradient-boosted quantile models on seven guidance sources, with
+  strict walk-forward training and an as-of join layer that enforces publication latency;
+  CRPS skill 0.79 [0.76, 0.82] over climatology on a locked 375-day holdout, with same-day
+  observations cutting 3 PM error to 0.9 °F.
+* **Market analysis:** scored the market as a forecaster on identical events and timestamps;
+  it beats the model at all five lead times and is calibrated (slope 1.03 [1.00, 1.07]), but
+  absorbs new model bulletins slowly (13% of a model update priced in after four hours)
+  while pricing new observations before they reach a public feed.
+* **Backtest honesty:** fills at the actual ask with dated fees and event-level Kelly sizing;
+  186 variants counted in a Deflated Sharpe Ratio; block-bootstrap intervals; three leak
+  tests; a pre-registered correction of a forward-looking liquidity cap; result of +1.3¢
+  [−3.1¢, +4.3¢] per contract on validation and +5.8¢ [+2.5¢, +9.3¢] on the holdout, which
+  survived a five-part leak investigation but is not confirmed across periods.

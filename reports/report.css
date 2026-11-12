@@ -6,8 +6,9 @@ h1 { font-size: 1.7rem; line-height: 1.25; margin-bottom: .2rem; }
 h2 { font-size: 1.2rem; margin-top: 2.2rem; border-bottom: 1px solid var(--rule); padding-bottom: .25rem; }
 h3 { font-size: 1.02rem; margin-top: 1.5rem; }
 p.subtitle, .author, .date { color: var(--ink2); margin: .1rem 0; }
-table { border-collapse: collapse; font-size: 12.5px; margin: .8rem 0 1.1rem; display: block; overflow-x: auto; }
-th, td { padding: 4px 9px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; font-size: 12.5px; margin: .8rem 0 1.1rem; max-width: 100%; }
+caption { caption-side: top; text-align: left; color: var(--ink2); font-size: 13px; padding-bottom: 4px; }
+th, td { padding: 4px 9px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; vertical-align: top; }
 th:first-child, td:first-child { text-align: left; }
 th { color: var(--ink2); font-weight: 600; }
 img { max-width: 100%; }
@@ -17,4 +18,4 @@ code { font-size: 12.5px; background: #f1f0ec; padding: 1px 4px; border-radius: 
 blockquote { border-left: 3px solid var(--rule); margin-left: 0; padding-left: 14px; color: var(--ink2); }
 nav#TOC { font-size: 13px; color: var(--ink2); }
 nav#TOC a { color: var(--ink2); text-decoration: none; }
-@media print { body { font-size: 11px; max-width: none; margin: 0; } h2 { break-after: avoid; } figure, table { break-inside: avoid; } }
+@media print { body { font-size: 11px; max-width: none; margin: 0; } table { font-size: 9px; } th, td { padding: 3px 5px; } h2 { break-after: avoid; } figure, table { break-inside: avoid; } }

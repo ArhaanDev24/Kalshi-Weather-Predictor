@@ -23,9 +23,14 @@ HERE = Path(__file__).resolve().parent
 TABLES = HERE / "tables"
 LEADS = ["D-1 12:00", "D-1 20:00", "D 07:00", "D 12:00", "D 15:00"]
 NAMES = {
-    "climatology": "Climatology", "mos": "MOS baseline", "raw_ensemble": "Raw ensemble",
-    "emos_pure": "EMOS (brief spec)", "emos": "EMOS + obs", "gbm": "GBM quantile",
-    "mkt": "**Kalshi market**", "blend_gbm": "GBM+market blend",
+    "climatology": "Climatology",
+    "mos": "MOS baseline",
+    "raw_ensemble": "Raw ensemble",
+    "emos_pure": "EMOS (brief spec)",
+    "emos": "EMOS + obs",
+    "gbm": "GBM quantile",
+    "mkt": "**Kalshi market**",
+    "blend_gbm": "GBM+market blend",
     "blend_emos": "EMOS+market blend",
 }
 
@@ -82,8 +87,11 @@ def market_table(seg: str, metric: str = "log_loss") -> str:
         r = [NAMES[m]]
         for d in [*LEADS, "all"]:
             g = t.filter((pl.col("forecaster") == m) & (pl.col("decision_id") == d))
-            r.append("-" if g.is_empty() else
-                     ci(g[metric][0], g[f"{metric}_lo"][0], g[f"{metric}_hi"][0], "{:.2f}"))
+            r.append(
+                "-"
+                if g.is_empty()
+                else ci(g[metric][0], g[f"{metric}_lo"][0], g[f"{metric}_hi"][0], "{:.2f}")
+            )
         rows.append(r)
     n = ["n events"]
     for d in [*LEADS, "all"]:
@@ -103,9 +111,17 @@ def dm_table(seg: str, model: str) -> str:
         g = t.filter(pl.col("decision_id") == d)
         if g.is_empty():
             continue
-        rows.append([d, f"{g['mean_a'][0]:.3f}", f"{g['mean_b'][0]:.3f}",
-                     f"{g['mean_diff'][0]:+.3f}", f"{g['stat'][0]:+.2f}",
-                     f"{g['p_value'][0]:.3f}", f"{int(g['n'][0])}"])
+        rows.append(
+            [
+                d,
+                f"{g['mean_a'][0]:.3f}",
+                f"{g['mean_b'][0]:.3f}",
+                f"{g['mean_diff'][0]:+.3f}",
+                f"{g['stat'][0]:+.2f}",
+                f"{g['p_value'][0]:.3f}",
+                f"{int(g['n'][0])}",
+            ]
+        )
     return md_table(["Decision time", "Model", "Market", "Diff", "DM stat", "p", "days"], rows)
 
 
@@ -118,12 +134,25 @@ def enc_table(seg: str, model: str) -> str:
         v = e[model].get(d)
         if not v:
             continue
-        rows.append([d, ci(v["model"]["coef"], v["model"]["lo"], v["model"]["hi"], "{:.2f}"),
-                     f"{v['model']['p_value']:.3f}",
-                     ci(v["market"]["coef"], v["market"]["lo"], v["market"]["hi"], "{:.2f}"),
-                     str(v["n_clusters"])])
-    return md_table(["Decision time", "Weight on model [95% CI]", "p (model)",
-                     "Weight on market [95% CI]", "events"], rows)
+        rows.append(
+            [
+                d,
+                ci(v["model"]["coef"], v["model"]["lo"], v["model"]["hi"], "{:.2f}"),
+                f"{v['model']['p_value']:.3f}",
+                ci(v["market"]["coef"], v["market"]["lo"], v["market"]["hi"], "{:.2f}"),
+                str(v["n_clusters"]),
+            ]
+        )
+    return md_table(
+        [
+            "Decision time",
+            "Weight on model [95% CI]",
+            "p (model)",
+            "Weight on market [95% CI]",
+            "events",
+        ],
+        rows,
+    )
 
 
 def bt_table() -> str:
@@ -133,18 +162,36 @@ def bt_table() -> str:
         if not b:
             continue
         s = b["summary"]
-        rows.append([
-            seg, f"{int(s['n_trades'])}",
-            f"{money(s['total_pnl'])} [{money(s['total_pnl_lo'])}, {money(s['total_pnl_hi'])}]",
-            ci(s["roi_on_deployed"] * 100, s["roi_on_deployed_lo"] * 100,
-               s["roi_on_deployed_hi"] * 100, "{:.1f}%"),
-            ci(s["hit_rate"] * 100, s["hit_rate_lo"] * 100, s["hit_rate_hi"] * 100, "{:.0f}%"),
-            ci(s["sharpe"], s["sharpe_lo"], s["sharpe_hi"], "{:.2f}"),
-            money(s["max_drawdown"]),
-            f"{s['avg_predicted_edge'] * 100:.1f}c / {s['avg_realized_edge'] * 100:.1f}c",
-        ])
-    return md_table(["Segment", "Trades", "P&L [95% CI]", "ROI on deployed", "Hit rate",
-                     "Sharpe (ann.)", "Max DD", "Edge/contract pred. / real."], rows)
+        rows.append(
+            [
+                seg,
+                f"{int(s['n_trades'])}",
+                f"{money(s['total_pnl'])} [{money(s['total_pnl_lo'])}, {money(s['total_pnl_hi'])}]",
+                ci(
+                    s["roi_on_deployed"] * 100,
+                    s["roi_on_deployed_lo"] * 100,
+                    s["roi_on_deployed_hi"] * 100,
+                    "{:.1f}%",
+                ),
+                ci(s["hit_rate"] * 100, s["hit_rate_lo"] * 100, s["hit_rate_hi"] * 100, "{:.0f}%"),
+                ci(s["sharpe"], s["sharpe_lo"], s["sharpe_hi"], "{:.2f}"),
+                money(s["max_drawdown"]),
+                f"{s['avg_predicted_edge'] * 100:.1f}c / {s['avg_realized_edge'] * 100:.1f}c",
+            ]
+        )
+    return md_table(
+        [
+            "Segment",
+            "Trades",
+            "P&L [95% CI]",
+            "ROI on deployed",
+            "Hit rate",
+            "Sharpe (ann.)",
+            "Max DD",
+            "Edge/contract pred. / real.",
+        ],
+        rows,
+    )
 
 
 def bt_by_lead(seg: str) -> str:
@@ -157,10 +204,15 @@ def bt_by_lead(seg: str) -> str:
         if not s or not s["n_trades"]:
             rows.append([d, "0", "-", "-", "-"])
             continue
-        rows.append([d, f"{int(s['n_trades'])}",
-                     f"{money(s['total_pnl'])} [{money(s['total_pnl_lo'])}, "
-                     f"{money(s['total_pnl_hi'])}]",
-                     f"{s['roi_on_deployed'] * 100:.1f}%", f"{s['hit_rate'] * 100:.0f}%"])
+        rows.append(
+            [
+                d,
+                f"{int(s['n_trades'])}",
+                f"{money(s['total_pnl'])} [{money(s['total_pnl_lo'])}, {money(s['total_pnl_hi'])}]",
+                f"{s['roi_on_deployed'] * 100:.1f}%",
+                f"{s['hit_rate'] * 100:.0f}%",
+            ]
+        )
     return md_table(["Decision time", "Trades", "P&L [95% CI]", "ROI", "Hit rate"], rows)
 
 
@@ -190,23 +242,58 @@ def context() -> dict[str, str]:
         c[f"dm_table_{seg}"] = dm_table(seg, primary)
         c[f"enc_table_{seg}"] = enc_table(seg, primary)
     c["bt_table"] = bt_table()
-    c["coverage_table"] = simple_csv_table("coverage.csv", {
-        "source": ("Source", "{}"), "first_date": ("First", "{}"), "last_date": ("Last", "{}"),
-        "days_in_market_range": ("Days", "{}"), "missing_pct": ("Missing %", "{}")})
-    c["bt_position_holdout"] = simple_csv_table("bt_by_position_holdout.csv", {
-        "position": ("Bucket", "{}"), "n_trades": ("Trades", "{}"), "pnl": ("P&L $", "{:,.0f}"),
-        "roi": ("ROI", "{:.1%}"), "hit_rate": ("Hit rate", "{:.0%}")})
-    c["bt_side_holdout"] = simple_csv_table("bt_by_side_holdout.csv", {
-        "side": ("Side", "{}"), "n_trades": ("Trades", "{}"), "pnl": ("P&L $", "{:,.0f}"),
-        "roi": ("ROI", "{:.1%}"), "hit_rate": ("Hit rate", "{:.0%}")})
-    c["edge_cal_holdout"] = simple_csv_table("bt_edge_calibration_holdout.csv", {
-        "edge_bin": ("Predicted-edge bin", "{}"), "n_trades": ("Trades", "{}"),
-        "pred_edge": ("Predicted", "{:+.3f}"), "real_edge": ("Realised", "{:+.3f}")})
-    c["fl_bins_validation"] = simple_csv_table("favourite_longshot_bins_validation.csv", {
-        "bin_lo": ("Price from", "{:.2f}"), "bin_hi": ("to", "{:.2f}"), "n": ("n", "{}"),
-        "mean_price": ("Mean price", "{:.3f}"), "mean_outcome": ("Outcome freq.", "{:.3f}"),
-        "outcome_minus_price": ("Diff", "{:+.3f}"), "lo": ("lo", "{:+.3f}"),
-        "hi": ("hi", "{:+.3f}")})
+    c["coverage_table"] = simple_csv_table(
+        "coverage.csv",
+        {
+            "source": ("Source", "{}"),
+            "first_date": ("First", "{}"),
+            "last_date": ("Last", "{}"),
+            "days_in_market_range": ("Days", "{}"),
+            "missing_pct": ("Missing %", "{}"),
+        },
+    )
+    c["bt_position_holdout"] = simple_csv_table(
+        "bt_by_position_holdout.csv",
+        {
+            "position": ("Bucket", "{}"),
+            "n_trades": ("Trades", "{}"),
+            "pnl": ("P&L $", "{:,.0f}"),
+            "roi": ("ROI", "{:.1%}"),
+            "hit_rate": ("Hit rate", "{:.0%}"),
+        },
+    )
+    c["bt_side_holdout"] = simple_csv_table(
+        "bt_by_side_holdout.csv",
+        {
+            "side": ("Side", "{}"),
+            "n_trades": ("Trades", "{}"),
+            "pnl": ("P&L $", "{:,.0f}"),
+            "roi": ("ROI", "{:.1%}"),
+            "hit_rate": ("Hit rate", "{:.0%}"),
+        },
+    )
+    c["edge_cal_holdout"] = simple_csv_table(
+        "bt_edge_calibration_holdout.csv",
+        {
+            "edge_bin": ("Predicted-edge bin", "{}"),
+            "n_trades": ("Trades", "{}"),
+            "pred_edge": ("Predicted", "{:+.3f}"),
+            "real_edge": ("Realised", "{:+.3f}"),
+        },
+    )
+    c["fl_bins_validation"] = simple_csv_table(
+        "favourite_longshot_bins_validation.csv",
+        {
+            "bin_lo": ("Price from", "{:.2f}"),
+            "bin_hi": ("to", "{:.2f}"),
+            "n": ("n", "{}"),
+            "mean_price": ("Mean price", "{:.3f}"),
+            "mean_outcome": ("Outcome freq.", "{:.3f}"),
+            "outcome_minus_price": ("Diff", "{:+.3f}"),
+            "lo": ("lo", "{:+.3f}"),
+            "hi": ("hi", "{:+.3f}"),
+        },
+    )
     extra = HERE / "report_values.json"
     if extra.exists():
         c |= {k: str(v) for k, v in json.loads(extra.read_text()).items()}
@@ -234,10 +321,25 @@ def render(path: Path) -> None:
         print("Neither quarto nor pandoc found: report.qmd written but not rendered.")
         return
     subprocess.run(
-        ["pandoc", str(path), "-f", "markdown", "-t", "html5", "--standalone", "--toc",
-         "--embed-resources", "--metadata", "pagetitle=Kalshi Weather Edge",
-         "--css", str(HERE / "report.css"), "-o", str(html)],
-        check=True, cwd=HERE,
+        [
+            "pandoc",
+            str(path),
+            "-f",
+            "markdown",
+            "-t",
+            "html5",
+            "--standalone",
+            "--toc",
+            "--embed-resources",
+            "--metadata",
+            "pagetitle=Kalshi Weather Edge",
+            "--css",
+            str(HERE / "report.css"),
+            "-o",
+            str(html),
+        ],
+        check=True,
+        cwd=HERE,
     )
     try:
         from playwright.sync_api import sync_playwright
@@ -249,8 +351,11 @@ def render(path: Path) -> None:
             "margin:{top:'18mm',bottom:'18mm',left:'16mm',right:'16mm'}});await b.close();})()"
         )
         if shutil.which("node"):
-            subprocess.run(["node", "-e", script, str(html), str(path.with_suffix(".pdf"))],
-                           check=False, cwd=HERE)
+            subprocess.run(
+                ["node", "-e", script, str(html), str(path.with_suffix(".pdf"))],
+                check=False,
+                cwd=HERE,
+            )
         return
     with sync_playwright() as pw:
         browser = pw.chromium.launch()

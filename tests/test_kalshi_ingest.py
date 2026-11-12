@@ -115,11 +115,14 @@ def test_candle_timestamp_is_the_end_of_its_period():
     starting there. This is what makes "last candle at or before the decision" lookahead-free.
     """
     tape = load_fixture("kalshi/trades_full_KXHIGHNY-26NOV10-B61.5.json")["trades"]
-    trades = [(dt.datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp(), float(q))
-              for t, q, _ in tape]
+    trades = [
+        (dt.datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp(), float(q))
+        for t, q, _ in tape
+    ]
     for name, width in (("candles_live_1.json", 60), ("candles_live_60.json", 3600)):
-        candles = [c for c in load_fixture(f"kalshi/{name}")["candlesticks"]
-                   if float(c["volume_fp"]) > 0]
+        candles = [
+            c for c in load_fixture(f"kalshi/{name}")["candlesticks"] if float(c["volume_fp"]) > 0
+        ]
         assert len(candles) > 30
         ends = starts = 0
         for c in candles:

@@ -54,7 +54,7 @@ global-model forecasts from Open-Meteo's Previous Runs API.
 
 {{coverage_table}}
 
-: Data coverage for NYC relative to the 1,925-day span of Kalshi events. {#tbl-coverage}
+: Data coverage for NYC relative to the 1,925-day span of Kalshi events.
 
 **Labels.** The label is Kalshi's own settled result. {{labels_sentence}}
 
@@ -115,11 +115,11 @@ temperature on 0.6% of days, so 1% of the mass is kept below the floor.
 
 {{skill_table_validation}}
 
-: Validation: CRPS in °F (skill vs. climatology in parentheses), by decision time. {#tbl-skill-val}
+: Validation: CRPS in °F (skill vs. climatology in parentheses), by decision time.
 
 {{skill_table_holdout}}
 
-: Holdout: same table, evaluated once. {#tbl-skill-hold}
+: Holdout: same table, evaluated once.
 
 {{rq1_text}}
 
@@ -131,7 +131,7 @@ temperature on 0.6% of days, so 1% of the mass is kept below the floor.
 
 {{fl_bins_validation}}
 
-: Validation: outcome frequency minus mid price by price bin, with block-bootstrap 95% intervals. {#tbl-fl}
+: Validation: outcome frequency minus mid price by price bin, with block-bootstrap 95% intervals.
 
 ![{{fig3_caption}}](figures/fig3_reliability.png)
 
@@ -145,19 +145,19 @@ wider than 30 cents count as a market forecast).
 
 {{market_table_validation}}
 
-: Validation: multi-category log loss [95% CI], lower is better. {#tbl-mkt-val}
+: Validation: multi-category log loss [95% CI], lower is better.
 
 {{market_table_holdout}}
 
-: Holdout: same table. {#tbl-mkt-hold}
+: Holdout: same table.
 
 {{dm_table_holdout}}
 
-: Holdout: Diebold-Mariano test of the primary model ({{primary}}) against the market on daily mean log loss, HAC standard errors. Negative difference favours the model. {#tbl-dm}
+: Holdout: Diebold-Mariano test of the primary model ({{primary}}) against the market on daily mean log loss, HAC standard errors. Negative difference favours the model.
 
 {{enc_table_holdout}}
 
-: Holdout: encompassing regression of the bucket outcome on logit(model) and logit(market), event-clustered. {#tbl-enc}
+: Holdout: encompassing regression of the bucket outcome on logit(model) and logit(market), event-clustered.
 
 {{rq3_text}}
 
@@ -186,11 +186,11 @@ with a {{threshold}}-cent threshold.
 
 {{bt_table}}
 
-: The frozen strategy. Intervals are block-bootstrap 95% (7-day blocks). {#tbl-bt}
+: The frozen strategy. Intervals are block-bootstrap 95% (7-day blocks).
 
 {{bt_by_lead_holdout}}
 
-: Holdout, by the decision time that opened the trade. {#tbl-bt-lead}
+: Holdout, by the decision time that opened the trade.
 
 {{rq5_text}}
 
@@ -204,7 +204,7 @@ with a {{threshold}}-cent threshold.
 
 {{edge_cal_holdout}}
 
-: Holdout: predicted vs. realised edge per contract, by predicted-edge bin. {#tbl-edge}
+: Holdout: predicted vs. realised edge per contract, by predicted-edge bin.
 
 {{cities_text}}
 
