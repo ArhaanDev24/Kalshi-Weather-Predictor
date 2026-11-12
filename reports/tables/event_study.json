@@ -1,31 +1,31 @@
 {
-  "model": "emos",
+  "model": "gbm",
   "window": [
     "2025-11-01",
     "2026-11-10"
   ],
   "obs:new_max": {
-    "n_bucket_events": 868,
-    "beta_before_availability": 0.4116267191487697,
-    "beta_final": 0.25441953844652526,
+    "n_bucket_events": 1407,
+    "beta_before_availability": 0.47191875152119855,
+    "beta_final": 0.49439985887773885,
     "final_horizon_min": 240,
     "half_life_min": 0,
-    "mean_abs_model_update": 0.10364734786919835
+    "mean_abs_model_update": 0.17216756003324082
   },
   "run:mos_gfs": {
-    "n_bucket_events": 684,
-    "beta_before_availability": 0.019798701699557383,
-    "beta_final": 0.0770119925043503,
+    "n_bucket_events": 1886,
+    "beta_before_availability": 0.006067263337017813,
+    "beta_final": 0.06632222174167605,
     "final_horizon_min": 240,
-    "half_life_min": 240,
-    "mean_abs_model_update": 0.08275134096132712
+    "half_life_min": 120,
+    "mean_abs_model_update": 0.07738552804685848
   },
   "run:mos_nbs": {
-    "n_bucket_events": 197,
-    "beta_before_availability": 0.03218323091385458,
-    "beta_final": 0.35210397207690164,
+    "n_bucket_events": 1321,
+    "beta_before_availability": 0.02127173683602317,
+    "beta_final": 0.13102810646356527,
     "final_horizon_min": 240,
     "half_life_min": 180,
-    "mean_abs_model_update": 0.04925185546215291
+    "mean_abs_model_update": 0.06032123208325249
   }
 }

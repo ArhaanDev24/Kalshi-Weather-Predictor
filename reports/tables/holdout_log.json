@@ -15,5 +15,12 @@
     "frozen_hash": "b2fbbe8d0d3a5ce5",
     "git_commit": "db459b38a4af9f0c3e7fbd39ba2a77d5633e4433",
     "note": "Same frozen signal and threshold; sizing uses only pre-decision information (DECISIONS D-023). No selection."
+  },
+  {
+    "evaluated_at": "2026-11-12T08:53:14+00:00",
+    "kind": "leak_diagnosis_latency_stress",
+    "frozen_hash": "b2fbbe8d0d3a5ce5",
+    "git_commit": "492bfcdac781a9a48f1dedf87ff66233716eb9dd",
+    "note": "Frozen signal re-run with all forecast latencies +6h and observations +60min (config.stress.yaml, DECISIONS D-024). Outputs in reports/tables_stress. No selection."
   }
 ]
