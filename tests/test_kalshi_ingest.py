@@ -92,6 +92,15 @@ def test_settlement_source_regimes():
         settlement_source("... at New York City (CLINYC) ... according to The Weather Company ...")
         == "TWC"
     )
+    # Real wording of older Chicago markets (HIGHCHI-24FEB27-T78).
+    assert (
+        settlement_source(
+            "If the highest temperature recorded at Chicago Midway, IL for February 27, 2024, "
+            "is greater than 78° according to the NWS's Daily Climate Report, then the market "
+            "resolves to Yes."
+        )
+        == "NWS"
+    )
     assert settlement_source("something else") == "UNKNOWN"
 
 
@@ -140,3 +149,30 @@ def test_non_numeric_expiration_value_is_treated_as_missing():
         row = market_row({**m, "expiration_value": text}, "nyc", "historical")
         assert row["expiration_value"] is None
         assert row["result"] in ("yes", "no")
+
+
+def test_dates_with_two_events_are_excluded_and_logged():
+    import datetime as dt
+
+    from kwe.ingest.kalshi import drop_duplicate_dates
+
+    d1, d2 = dt.date(2024, 2, 27), dt.date(2024, 2, 28)
+    events = pl.DataFrame(
+        {"event_ticker": ["E-A", "E-B", "E-2-B"], "date": [d1, d2, d2]},
+    )
+    markets = pl.DataFrame(
+        {
+            "market_ticker": ["E-A-T1", "E-B-T1", "E-2-B-T1"],
+            "event_ticker": ["E-A", "E-B", "E-2-B"],
+        }
+    )
+    prices = pl.DataFrame({"market_ticker": ["E-A-T1", "E-B-T1", "E-2-B-T1"], "yes_bid": [1, 2, 3]})
+    m, e, p, notes = drop_duplicate_dates(markets, events, prices)
+    assert e["event_ticker"].to_list() == ["E-A"]
+    assert m["market_ticker"].to_list() == ["E-A-T1"]
+    assert p["market_ticker"].to_list() == ["E-A-T1"]
+    assert sorted(n["event_ticker"] for n in notes) == ["E-2-B", "E-B"]
+    assert all("more than one event" in n["reason"] for n in notes)
+    # nothing changes when every date has one event
+    m2, e2, p2, n2 = drop_duplicate_dates(m, e, p)
+    assert (e2.height, m2.height, p2.height, n2) == (1, 1, 1, [])

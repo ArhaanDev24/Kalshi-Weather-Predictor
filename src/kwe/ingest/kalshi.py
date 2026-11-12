@@ -63,7 +63,12 @@ def settlement_source(rules_primary: str) -> str:
     text = rules_primary.lower()
     if "weather company" in text:
         return "TWC"
-    if "national weather service" in text or "central park" in text:
+    if (
+        "national weather service" in text
+        or "central park" in text
+        or "nws" in text
+        or "daily climate report" in text
+    ):
         return "NWS"
     return "UNKNOWN"
 
@@ -306,6 +311,36 @@ def market_row(m: dict[str, Any], city: str, source: str) -> dict[str, Any]:
     }
 
 
+def drop_duplicate_dates(
+    markets: pl.DataFrame, events: pl.DataFrame, prices: pl.DataFrame
+) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, list[dict[str, str]]]:
+    """Exclude every event on a date that has more than one event for the city.
+
+    Kalshi occasionally relists a day's ladder under a second event ticker (seen once:
+    HIGHCHI-24FEB28 and HIGHCHI-2-24FEB28). The data model has one event per city and date,
+    and choosing between the two after the fact would be a judgement call, so the whole date
+    is dropped and logged.
+    """
+    counts = events.group_by("date").len().filter(pl.col("len") > 1)
+    if counts.height == 0:
+        return markets, events, prices, []
+    dup = events.filter(pl.col("date").is_in(counts["date"].to_list()))
+    tickers = dup["event_ticker"].to_list()
+    notes = [
+        {
+            "event_ticker": r["event_ticker"],
+            "reason": f"excluded: more than one event listed for {r['date']}",
+        }
+        for r in dup.iter_rows(named=True)
+    ]
+    dropped = markets.filter(pl.col("event_ticker").is_in(tickers))["market_ticker"].to_list()
+    markets = markets.filter(~pl.col("event_ticker").is_in(tickers))
+    events = events.filter(~pl.col("event_ticker").is_in(tickers))
+    if prices.height:
+        prices = prices.filter(~pl.col("market_ticker").is_in(dropped))
+    return markets, events, prices, notes
+
+
 def ingest_city(
     cfg: Config, city_id: str, city: City, *, fine: bool = True, offline: bool = False
 ) -> dict[str, pl.DataFrame]:
@@ -432,6 +467,8 @@ def ingest_city(
         "source",
     ]
     prices = prices.select(cols) if prices.height else pl.DataFrame(schema=dict.fromkeys(cols))
+    markets, events_df, prices, dup_notes = drop_duplicate_dates(markets, events_df, prices)
+    notes = notes + dup_notes
     client.http.close()
     log.info(
         "kalshi.done",
