@@ -232,3 +232,24 @@ The re-run on the holdout is logged in `reports/tables/holdout_log.json` as a
 `protocol_correction_rerun`. It is a second look at the holdout and I report it as one; it
 involves no selection, and the alternative (leaving a number I know to be contaminated as the
 headline) would be worse.
+
+## D-024 Red flag on the holdout and the leak investigation
+Under the corrected protocol the holdout unit-size Sharpe is above 3, which by the project's
+own rule means "assume a leak or a bug". Checks made, in order:
+
+1. Candle timestamps: verified against complete trade tapes that a candle stamped `t`
+   aggregates trades in `(t - interval, t]`, in both the live and the historical tier
+   (now a unit test). Quotes are not read from the future.
+2. Quote staleness: all 892 holdout fills used a quote from the candle ending exactly at the
+   decision; none relied on a carried-forward quote.
+3. Markouts: the position's mark moves gradually (+0.4c after 1 h, +2.2c after 3 h, +3.1c
+   after 6 h, +7.5c gross at settlement). A stale or unfillable quote would show an immediate
+   jump instead.
+4. Input errors by period: the raw forecast inputs are not suspiciously accurate in the
+   holdout (their errors are larger in winter 2025-26 than in validation).
+5. Latency stress test (declared here before it was run): all forecast latencies +6 h,
+   observations +60 min (`config.stress.yaml`, `kwe stress`), frozen signal re-run on both
+   segments. Results are reported whatever they show.
+
+Not verifiable from inside this project: Open-Meteo's exact construction of "previous run"
+values, and the assumed GFS/NAM MOS issuance times (the stress test bounds both).

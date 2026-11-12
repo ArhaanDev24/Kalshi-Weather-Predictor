@@ -155,6 +155,17 @@ def replicate(
     _show("replicate", run(load_config(), ROOT / source_tables))
 
 
+@app.command()
+def stress(
+    source_tables: str = typer.Option("reports/tables", help="Tables holding the frozen strategy."),
+) -> None:
+    """Leak diagnosis: frozen signal under this config's harsher latencies (config.stress.yaml)."""
+    from kwe.config import ROOT
+    from kwe.pipeline_analysis import stress as run
+
+    _show("stress", run(load_config(), ROOT / source_tables))
+
+
 @app.command("event-study")
 def event_study() -> None:
     """RQ4: speed at which prices incorporate new model runs and observations."""

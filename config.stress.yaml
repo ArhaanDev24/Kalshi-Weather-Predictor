@@ -1,0 +1,170 @@
+# Latency stress test (leak diagnosis, DECISIONS D-024). Identical to config.yaml except that
+# every forecast is assumed to be published 6 hours LATER than in the main run and every
+# observation 60 minutes after its timestamp, and outputs go to separate directories.
+seed: 20261111
+paths:
+  raw: data/raw
+  clean: data/clean
+  features: data/stress/features
+  results: data/stress/results
+  paper: data/paper
+  tables: reports/tables_stress
+  figures: reports/figures_stress
+kalshi:
+  base_url: https://external-api.kalshi.com/trade-api/v2
+  fallback_base_url: https://api.elections.kalshi.com/trade-api/v2
+  category: Climate and Weather
+  requests_per_second: 2.0
+  page_limit: 200
+  candle_interval_minutes: 60
+  fine_candle_interval_minutes: 1
+  fine_candles_from: '2025-11-01'
+http:
+  timeout_seconds: 60
+  max_attempts: 8
+  backoff_initial_seconds: 1.0
+  backoff_max_seconds: 60.0
+  user_agent: kwe-research/0.1 (read-only public data)
+iem:
+  base_url: https://mesonet.agron.iastate.edu
+  requests_per_second: 1.0
+openmeteo:
+  previous_runs_url: https://previous-runs-api.open-meteo.com/v1/forecast
+  ensemble_url: https://ensemble-api.open-meteo.com/v1/ensemble
+  requests_per_second: 1.0
+  chunk_days: 31
+  models:
+  - gfs_seamless
+  - ecmwf_ifs025
+  - icon_seamless
+  - gem_seamless
+  max_previous_days: 3
+  ensemble_models:
+  - gfs025
+  - ecmwf_ifs025
+latency_hours:
+  mos_gfs: 11.0
+  mos_nam: 10.0
+  mos_nbs: 8.0
+  openmeteo:
+    gfs_seamless: 12.0
+    ecmwf_ifs025: 15.0
+    icon_seamless: 12.0
+    gem_seamless: 14.0
+  obs_minutes: 60
+  cli_minutes: 0
+cities:
+  nyc:
+    name: New York City
+    series:
+    - KXHIGHNY
+    timezone: America/New_York
+    lst_utc_offset_hours: -5
+    station_icao: KNYC
+    station_iem: NYC
+    cli_pil: CLINYC
+    latitude: 40.7789
+    longitude: -73.9692
+decision_times:
+- id: D-1 12:00
+  day_offset: -1
+  time: '12:00'
+- id: D-1 20:00
+  day_offset: -1
+  time: '20:00'
+- id: D 07:00
+  day_offset: 0
+  time: 07:00
+- id: D 12:00
+  day_offset: 0
+  time: '12:00'
+- id: D 15:00
+  day_offset: 0
+  time: '15:00'
+splits:
+  start: '2021-08-06'
+  validation_start: '2022-12-22'
+  holdout_start: '2025-11-01'
+  holdout_end: '2026-11-10'
+models:
+  climatology:
+    window_days: 15
+    smoothing_sd_f: 1.5
+    pmf_min_f: -30
+    pmf_max_f: 130
+  error_dist:
+    min_train: 60
+    half_life_days: 180
+    kde_bandwidth_f: 0.75
+  emos:
+    train_days: 730
+    min_train: 120
+  gbm:
+    quantiles:
+    - 0.05
+    - 0.1
+    - 0.15
+    - 0.2
+    - 0.25
+    - 0.3
+    - 0.35
+    - 0.4
+    - 0.45
+    - 0.5
+    - 0.55
+    - 0.6
+    - 0.65
+    - 0.7
+    - 0.75
+    - 0.8
+    - 0.85
+    - 0.9
+    - 0.95
+    num_leaves: 8
+    n_estimators: 150
+    learning_rate: 0.05
+    min_child_samples: 30
+  walk_forward:
+    retrain_every_days: 30
+  same_day:
+    floor_violation_prob: 0.01
+  prob_floor: 0.0001
+evaluation:
+  bootstrap_reps: 2000
+  block_days: 7
+  reliability_bins: 10
+  max_spread_for_implied: 0.3
+backtest:
+  bankroll: 10000.0
+  kelly_fraction: 0.25
+  edge_threshold: 0.03
+  max_event_fraction: 0.05
+  max_day_fraction: 0.1
+  liquidity_fraction: 0.1
+  liquidity_window_hours: 1
+  max_quote_age_hours: 6
+  min_price: 0.02
+  max_price: 0.98
+  grid:
+    edge_threshold:
+    - 0.0
+    - 0.02
+    - 0.03
+    - 0.05
+    - 0.08
+    - 0.12
+    kelly_fraction:
+    - 0.1
+    - 0.25
+    - 0.5
+    extra_slippage:
+    - 0.0
+    - 0.01
+    - 0.02
+    fee_multiplier:
+    - 0.0
+    - 1.0
+    - 2.0
+fees:
+  quadratic_coefficient: 0.07
+  balance_precision: 0.01

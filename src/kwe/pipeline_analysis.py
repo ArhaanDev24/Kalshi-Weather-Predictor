@@ -967,6 +967,32 @@ def timing_leak_check(cfg: Config, segment: str = "validation") -> dict[str, Any
     return out
 
 
+def stress(cfg: Config, source_tables: Any) -> dict[str, Any]:
+    """Re-run the frozen signal under this config's (harsher) latencies; no selection.
+
+    Used with ``config.stress.yaml``: if the measured edge came from forecasts or observations
+    being treated as public too early, it should disappear when they are delayed by hours.
+    """
+    import shutil
+
+    from kwe.pipeline_research import build_feature_table, train
+
+    tables = cfg.path("tables")
+    tables.mkdir(parents=True, exist_ok=True)
+    for name in ("frozen.json", "primary_model.json", "variant_registry.jsonl"):
+        shutil.copy(source_tables / name, tables / name)
+    frozen = json.loads((tables / "frozen.json").read_text())
+    model = frozen["signal"].removeprefix("blend_")
+    build_feature_table(cfg)
+    out: dict[str, Any] = {}
+    for segment in ("validation", "holdout"):
+        train(cfg, segment, models=[model])
+        make_panel(cfg, segment)
+        res = corrected_protocol(cfg, segment)
+        out[segment] = {k: res[k] for k in ("unit", "trailing_cap")}
+    return out
+
+
 def replicate(cfg: Config, source_tables: Any) -> dict[str, Any]:
     """Apply the frozen models and strategy from another run (NYC) to this config's cities.
 
