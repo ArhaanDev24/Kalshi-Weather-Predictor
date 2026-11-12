@@ -113,6 +113,19 @@ def holdout() -> None:
     _show("holdout summary", backtest_final(cfg, "holdout")["summary"])
 
 
+@app.command()
+def replicate(
+    source_tables: str = typer.Option(
+        "reports/tables", help="Tables of the run that froze the strategy."
+    ),
+) -> None:
+    """M11: apply the frozen NYC models and strategy, unchanged, to this config's cities."""
+    from kwe.config import ROOT
+    from kwe.pipeline_analysis import replicate as run
+
+    _show("replicate", run(load_config(), ROOT / source_tables))
+
+
 @app.command("event-study")
 def event_study() -> None:
     """RQ4: speed at which prices incorporate new model runs and observations."""

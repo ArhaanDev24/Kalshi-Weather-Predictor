@@ -12,6 +12,7 @@ stitches them, de-duplicating on the natural key.
 from __future__ import annotations
 
 import datetime as dt
+import os
 from collections.abc import Iterator
 from typing import Any
 
@@ -68,7 +69,8 @@ class KalshiClient:
         # Both hosts serve the same API (docs: "API Environments"). Cache entries are keyed by
         # the canonical URL so a mirror download is reused by the main ingest.
         self.canonical = cfg.kalshi.base_url
-        self.base = cfg.kalshi.fallback_base_url if use_fallback_host else cfg.kalshi.base_url
+        mirror = use_fallback_host or os.environ.get("KWE_KALSHI_MIRROR") == "1"
+        self.base = cfg.kalshi.fallback_base_url if mirror else cfg.kalshi.base_url
 
     def get(
         self,

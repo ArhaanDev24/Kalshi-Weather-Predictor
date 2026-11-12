@@ -757,6 +757,54 @@ def timing_leak_check(cfg: Config, segment: str = "validation") -> dict[str, Any
     return out
 
 
+def replicate(cfg: Config, source_tables: Any) -> dict[str, Any]:
+    """Apply the frozen models and strategy from another run (NYC) to this config's cities.
+
+    Nothing is selected or tuned here: the primary model, signal, threshold and variant
+    registry are copied from ``source_tables`` and used unchanged on both date segments.
+    """
+    import shutil
+
+    from kwe.pipeline_research import build_feature_table, train
+
+    tables = cfg.path("tables")
+    tables.mkdir(parents=True, exist_ok=True)
+    for name in ("frozen.json", "primary_model.json", "variant_registry.jsonl"):
+        shutil.copy(source_tables / name, tables / name)
+    primary = json.loads((tables / "primary_model.json").read_text())["primary_model"]
+    build_feature_table(cfg)
+    out: dict[str, Any] = {}
+    for segment in ("validation", "holdout"):
+        train(cfg, segment)
+        make_panel(cfg, segment)
+        evaluate_skill(cfg, segment)
+        evaluate_market(cfg, segment, primary=primary)
+        res = backtest_final(cfg, segment)
+        out[segment] = res["summary"]
+    # Per-city breakdown of the frozen strategy over the whole period.
+    trades = pl.concat([pl.read_parquet(trades_path(cfg, s)) for s in ("validation", "holdout")])
+    if trades.height:
+        e = cfg.evaluation
+        rows = []
+        cal = calendar(cfg, "validation") + calendar(cfg, "holdout")
+        for (city,), g in trades.group_by(["city"], maintain_order=True):
+            first = g["date"].min()
+            ccal = [d for d in cal if d >= first]  # type: ignore[operator]
+            sm = summarize(
+                g,
+                ccal,
+                bankroll=cfg.backtest.bankroll,
+                reps=e.bootstrap_reps // 2,
+                block=e.block_days,
+                seed=cfg.seed,
+            )
+            rows.append({"city": city, **sm})
+        pl.DataFrame(rows, infer_schema_length=None).write_csv(
+            tables / "bt_by_city_all_periods.csv"
+        )
+    return out
+
+
 __all__ = [
     "backtest_final",
     "backtest_validation",

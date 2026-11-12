@@ -1,0 +1,229 @@
+---
+title: "Kalshi Weather Edge: Probabilistic Temperature Forecasts vs. Prediction-Market Prices"
+subtitle: "Are Kalshi's daily high-temperature markets efficiently priced?"
+author: "Arhaan Khan"
+date: "November 2026"
+format:
+  html:
+    toc: true
+    embed-resources: true
+    css: report.css
+  typst:
+    toc: true
+    papersize: us-letter
+execute:
+  enabled: false
+---
+
+## Abstract
+
+{{abstract}}
+
+## 1. Market and settlement mechanics
+
+Kalshi lists one **event** per city per day ("Highest temperature in NYC on Nov 10, 2026?").
+Since late 2022 an event is a ladder of six mutually exclusive, exhaustive **markets**: two
+open tails ("60° or below", "69° or above") and four two-degree buckets. Each contract pays
+$1 if the settlement value falls in its bucket. Settlement is an integer °F, so the bucket
+"61-62°" corresponds to a continuous temperature in [60.5, 62.5).
+
+Three facts about the mechanics differ from the usual description of these markets, and all
+three are encoded in the code and its tests:
+
+1. **The ladder is recent.** From August 2021 to April 2022 a day had only one or two
+   "greater than X" threshold markets; four-bucket ladders ran from April to December 2022
+   and six-bucket ladders since.
+2. **The settlement source changed.** Until 13 August 2026 the rules named the NWS Daily
+   Climate Report for Central Park. From 14 August 2026 they name The Weather Company
+   (still for the station CLINYC), with the NWS second in the hierarchy. Each event is
+   tagged with its regime, and results are reported for both.
+3. **The climate day is not the calendar day.** NWS climate days run midnight to midnight
+   *standard* time: 1 AM to 1 AM local during daylight saving.
+
+Markets open at 10:00 local on the previous day and close at the end of the event day.
+A taker pays a fee of 0.07 · P · (1 − P) per contract, rounded up to the cent on the total;
+there is no fee history for this series in Kalshi's API, so today's schedule is applied
+throughout and varied in sensitivity tests.
+
+## 2. Data and point-in-time methodology
+
+**Sources.** Kalshi's public, unauthenticated API (events, markets, results, and hourly and
+1-minute candlesticks, read from both the live and the historical tier and stitched); NWS
+climate reports, METAR observations and MOS/NBM guidance from the Iowa Environmental Mesonet;
+global-model forecasts from Open-Meteo's Previous Runs API.
+
+{{coverage_table}}
+
+: Data coverage for NYC relative to the 1,925-day span of Kalshi events. {#tbl-coverage}
+
+**Labels.** The label is Kalshi's own settled result. {{labels_sentence}}
+
+**Prices.** Candlesticks carry bid and ask as well as trades, so every simulated fill uses
+the actual ask that stood at the decision time; no trade-price proxy was needed.
+
+**No lookahead.** One module is the only route from stored data to a model input, and every
+function in it filters on `available_at <= as_of`:
+
+* a forecast becomes available at its cycle time plus a per-source publication latency
+  (NBM: 2 h, measured from archive timestamps at 0.9-1.6 h; GFS MOS: 5 h; NAM MOS: 4 h;
+  Open-Meteo models: 6-9 h; the last three are documented assumptions on the slow side);
+* Open-Meteo's "previous run" values have no cycle time, so each hourly value is treated as
+  coming from the latest run that could have produced it, plus latency;
+* an observation is available ten minutes after its timestamp;
+* a quote is the close of the last candle that *ended* at or before the decision;
+* a label is known only once Kalshi has settled the event.
+
+Three leak tests guard this: a forecast stamped one second after the decision must be
+excluded; a model whose forecasts are shuffled across days must lose money; and reading
+quotes one interval late must change the results ({{timing_sentence}}).
+
+**Decision times.** Five per event, in local time: 12:00 and 20:00 on the day before
+(D-1), and 07:00, 12:00 and 15:00 on the event day (D). Everything is reported per decision
+time.
+
+**Sample split.** Locked before any model was fit: training warm-up to 21 Dec 2022;
+validation 22 Dec 2022 to 31 Oct 2025 (all selection and tuning); holdout 1 Nov 2025 to
+10 Nov 2026 (375 days, 19.5% of dates), evaluated once ({{holdout_log_sentence}}).
+
+## 3. Models
+
+Every model outputs a probability mass function over integer temperatures, from which bucket
+probabilities are summed. All are refit every 30 days on data whose labels were public before
+the first prediction of the fold (strict walk-forward).
+
+| Model | Description |
+|---|---|
+| Climatology | Smoothed empirical distribution of past highs within ±15 days of the date, prior years only |
+| MOS baseline | GFS MOS point forecast plus the empirical error distribution by decision time and season |
+| Raw ensemble | Bias-corrected members, Gaussian kernel density, bandwidth by training likelihood |
+| EMOS (brief spec) | N(a + b·ens_mean + c·MOS, exp(d + e·log ens_var)), minimum-CRPS fit (Gneiting et al. 2005) |
+| EMOS + obs | The same, with the running observed maximum as a predictor on same-day decisions and a soft floor at that maximum |
+| GBM quantile | LightGBM, 19 quantiles of the residual from the ensemble mean, sorted and interpolated to a CDF, with the same soft floor |
+
+No historical ensemble archive was available (Open-Meteo's ensemble API keeps about three
+months), so the "ensemble" is a multi-model one: GFS MOS, NAM MOS, NBM, and from early 2024
+the ECMWF, ICON and GEM global models alongside GFS. This is a weaker spread signal than a
+true ensemble and is the main modelling limitation.
+
+The running maximum of same-day observations is a floor on the settlement value, but not a
+perfectly hard one: before the holdout the official high settled below the highest METAR
+temperature on 0.6% of days, so 1% of the mass is kept below the floor.
+
+## 4. Results
+
+### RQ1: How skilful is a post-processed forecast?
+
+{{skill_table_validation}}
+
+: Validation: CRPS in °F (skill vs. climatology in parentheses), by decision time. {#tbl-skill-val}
+
+{{skill_table_holdout}}
+
+: Holdout: same table, evaluated once. {#tbl-skill-hold}
+
+{{rq1_text}}
+
+![{{fig1_caption}}](figures/fig1_skill.png)
+
+### RQ2: How well calibrated is the market?
+
+{{rq2_text}}
+
+{{fl_bins_validation}}
+
+: Validation: outcome frequency minus mid price by price bin, with block-bootstrap 95% intervals. {#tbl-fl}
+
+![{{fig3_caption}}](figures/fig3_reliability.png)
+
+![{{fig4_caption}}](figures/fig4_favourite_longshot.png)
+
+### RQ3: Who knows what?
+
+The market is scored as a forecaster with the same metrics, on the same events and at the
+same timestamps as the models (only snapshots where every bucket has a two-sided quote no
+wider than 30 cents count as a market forecast).
+
+{{market_table_validation}}
+
+: Validation: multi-category log loss [95% CI], lower is better. {#tbl-mkt-val}
+
+{{market_table_holdout}}
+
+: Holdout: same table. {#tbl-mkt-hold}
+
+{{dm_table_holdout}}
+
+: Holdout: Diebold-Mariano test of the primary model ({{primary}}) against the market on daily mean log loss, HAC standard errors. Negative difference favours the model. {#tbl-dm}
+
+{{enc_table_holdout}}
+
+: Holdout: encompassing regression of the bucket outcome on logit(model) and logit(market), event-clustered. {#tbl-enc}
+
+{{rq3_text}}
+
+![{{fig2_caption}}](figures/fig2_model_vs_market.png)
+
+![{{fig5_caption}}](figures/fig5_encompassing.png)
+
+### RQ4: How fast do prices absorb new information?
+
+{{rq4_text}}
+
+![{{fig6_caption}}](figures/fig6_event_study.png)
+
+### RQ5: Is there money in it after costs?
+
+The strategy buys YES at the ask or NO at one minus the bid when the signal's probability
+exceeds the all-in cost (price plus fee) by a threshold. Positions are sized by quarter-Kelly
+solved jointly over the event's mutually exclusive buckets, capped at 5% of a fixed $10,000
+bankroll per event and 10% per day, filled only up to 10% of the contracts that traded in the
+following hour, and held to settlement.
+
+Signal and threshold were chosen on validation data only, among {{n_signal_variants}}
+signal-threshold combinations; including the sensitivity grid, {{n_variants}} variants were
+run in total and all are counted below. The frozen strategy trades the **{{signal}}** signal
+with a {{threshold}}-cent threshold.
+
+{{bt_table}}
+
+: The frozen strategy. Intervals are block-bootstrap 95% (7-day blocks). {#tbl-bt}
+
+{{bt_by_lead_holdout}}
+
+: Holdout, by the decision time that opened the trade. {#tbl-bt-lead}
+
+{{rq5_text}}
+
+![{{fig7_caption}}](figures/fig7_equity.png)
+
+## 5. Robustness
+
+{{robustness_text}}
+
+![{{fig8_caption}}](figures/fig8_sensitivity.png)
+
+{{edge_cal_holdout}}
+
+: Holdout: predicted vs. realised edge per contract, by predicted-edge bin. {#tbl-edge}
+
+{{cities_text}}
+
+## 6. Limitations and threats to validity
+
+{{limitations_text}}
+
+## 7. Conclusion
+
+{{conclusion_text}}
+
+## References
+
+* Bailey, D. H., and López de Prado, M. (2014). The deflated Sharpe ratio. *Journal of
+  Portfolio Management* 40(5).
+* Diebold, F. X., and Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of
+  Business & Economic Statistics* 13(3).
+* Gneiting, T., Raftery, A. E., Westveld, A. H., and Goldman, T. (2005). Calibrated
+  probabilistic forecasting using ensemble model output statistics and minimum CRPS
+  estimation. *Monthly Weather Review* 133(5).
+* Murphy, A. H. (1973). A new vector partition of the probability score. *Journal of Applied
+  Meteorology* 12(4).

@@ -1,19 +1,19 @@
 city,source,first_date,last_date,days_in_market_range,missing_pct,note
 nyc,kalshi events,2021-08-06,2026-11-12,1921,0.21,""
 nyc,kalshi exhaustive ladders,2022-04-27,2026-11-12,1654,14.08,6-bucket ladders; earlier events are single threshold markets
-nyc,kalshi hourly bid/ask candles,2021-08-06,2026-09-10,833,56.73,""
-nyc,kalshi 1-min bid/ask candles,2026-01-28,2026-09-10,137,92.88,ingested from 2025-11-01
+nyc,kalshi hourly bid/ask candles,2021-08-06,2026-11-12,1921,0.21,""
+nyc,kalshi 1-min bid/ask candles,2025-11-01,2026-11-12,377,80.42,ingested from 2025-11-01
 nyc,label: kalshi result,2021-08-06,2026-11-10,1919,0.31,""
 nyc,label: kalshi expiration_value,2021-08-06,2026-11-10,1849,3.95,""
-nyc,label: NWS CLI (IEM),2021-08-06,2026-11-10,1917,0.42,""
+nyc,label: NWS CLI (IEM),2021-08-06,2026-11-11,1918,0.36,""
 nyc,label: integer tmax_f,2021-08-06,2026-11-10,1919,0.31,""
 nyc,forecast: mos_gfs (IEM),2021-06-01,2026-11-13,1925,0.0,""
 nyc,forecast: mos_nam (IEM),2021-06-01,2026-11-05,1918,0.36,""
-nyc,forecast: mos_nbs (IEM),2021-06-01,2026-11-13,1925,0.0,""
-nyc,forecast: ecmwf_ifs025 (Open-Meteo previous runs),2024-02-03,2026-11-13,1014,47.32,""
-nyc,forecast: gem_seamless (Open-Meteo previous runs),2024-01-19,2026-11-13,1029,46.55,""
-nyc,forecast: gfs_seamless (Open-Meteo previous runs),2021-06-26,2026-11-13,1905,1.04,""
-nyc,forecast: icon_seamless (Open-Meteo previous runs),2024-01-19,2026-11-13,1026,46.7,""
+nyc,forecast: mos_nbs (IEM),2021-06-01,2026-11-14,1925,0.0,""
+nyc,forecast: ecmwf_ifs025 (Open-Meteo previous runs),2024-02-03,2026-11-14,1014,47.32,""
+nyc,forecast: gem_seamless (Open-Meteo previous runs),2024-01-19,2026-11-14,1029,46.55,""
+nyc,forecast: gfs_seamless (Open-Meteo previous runs),2021-06-26,2026-11-14,1905,1.04,""
+nyc,forecast: icon_seamless (Open-Meteo previous runs),2024-01-19,2026-11-14,1026,46.7,""
 nyc,obs: METAR temperature,2021-05-31,2026-11-11,1924,0.05,""
 nyc,obs: 6-hour max group,2021-06-01,2026-11-11,1914,0.57,""
 nyc,forecast: Open-Meteo ensemble API,last ~92 days only,"",0,NaN,no archive; unusable for backtest

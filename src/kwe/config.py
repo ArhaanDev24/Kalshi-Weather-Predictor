@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -215,6 +216,9 @@ class Config(_Model):
 
 @lru_cache(maxsize=4)
 def load_config(path: str | None = None) -> Config:
-    p = Path(path) if path else ROOT / "config.yaml"
+    # KWE_CONFIG selects an alternative config (e.g. config.cities.yaml for the replication).
+    p = Path(path or os.environ.get("KWE_CONFIG") or ROOT / "config.yaml")
+    if not p.is_absolute():
+        p = ROOT / p
     with p.open() as f:
         return Config.model_validate(yaml.safe_load(f))
