@@ -26,6 +26,9 @@ jobs:
           uv run python reports/build_report.py
           ls -la reports/report.html reports/report.pdf
       - uses: actions/upload-artifact@v4
+        # Rendering is the check; the upload is a convenience and must not fail the job when
+        # the account's artifact storage quota is exhausted.
+        continue-on-error: true
         with:
           name: report-quarto
           path: |
