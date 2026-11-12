@@ -34,6 +34,7 @@ from kwe.log import get_logger
 from kwe.markets.buckets import Bucket as _Bucket
 from kwe.markets.buckets import BucketParseError, is_exhaustive
 from kwe.markets.fees import taker_fee
+from kwe.markets.implied_probs import mid_price
 from kwe.models.pmf import Pmf
 
 log = get_logger(__name__)
@@ -261,20 +262,31 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
                         "p_model": pmf.prob(r["lower_f"], r["upper_f"]),
                     }
                 )
-            mids = [
-                None
-                if s["yes_bid"] is None or s["yes_ask"] is None
-                else (s["yes_bid"] + s["yes_ask"]) / 2
-                for s in snap
-            ]
+            # Same market-forecast rule as the backtest: an absent bid is a bid of zero; every
+            # bucket needs a usable quote no wider than the configured maximum spread.
+            max_spread = cfg.evaluation.max_spread_for_implied
+            mids: list[float | None] = []
+            for s in snap:
+                bid = s["yes_bid"] if s["yes_bid"] is not None else 0.0
+                m = mid_price(bid, s["yes_ask"])
+                wide = s["yes_ask"] is None or s["yes_ask"] - bid > max_spread
+                mids.append(None if wide else m)
             p_signal = np.array([s["p_model"] for s in snap])
+            tradable = True
             if signal.startswith("blend_"):
-                if did not in blend_params or any(m is None for m in mids):
-                    notes.append(f"{event_ticker}: blend unavailable (missing quotes/params)")
-                    continue
-                mk = np.array(mids, dtype=np.float64)
-                p_signal = blend(p_signal, mk / mk.sum(), blend_params[did], floor)
-                p_signal = p_signal / p_signal.sum()
+                if did not in blend_params:
+                    notes.append(f"{event_ticker}: no blend coefficients for {did}")
+                    tradable = False
+                elif any(m is None for m in mids):
+                    notes.append(
+                        f"{event_ticker}: no market forecast (a bucket has no quote within "
+                        f"{max_spread:.2f}); book logged, no orders"
+                    )
+                    tradable = False
+                else:
+                    mk = np.array(mids, dtype=np.float64)
+                    p_signal = blend(p_signal, mk / mk.sum(), blend_params[did], floor)
+                    p_signal = p_signal / p_signal.sum()
             for s, p in zip(snap, p_signal, strict=True):
                 s["p_signal"] = float(p)
                 s["exhaustive"] = True
@@ -296,6 +308,8 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
                         "decision_id": did,
                     }
                 )
+            if not tradable:
+                continue
             cands = snapshot_candidates(snap, params, fees, "p_signal")
             if not cands:
                 continue

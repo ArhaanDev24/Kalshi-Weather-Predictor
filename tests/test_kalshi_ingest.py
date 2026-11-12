@@ -131,3 +131,12 @@ def test_candle_timestamp_is_the_end_of_its_period():
             starts += abs(sum(q for ts, q in trades if e <= ts < e + width) - v) < 0.02
         assert ends == len(candles)
         assert starts < 0.05 * len(candles)
+
+
+def test_non_numeric_expiration_value_is_treated_as_missing():
+    """Some markets carry free text in expiration_value; it must not break ingestion."""
+    m = dict(load_fixture("kalshi/historical_markets_KXHIGHNY-26SEP05.json")["markets"][0])
+    for text in ("70° to 71°", "84. Although the Daily Climate Report was not finalized"):
+        row = market_row({**m, "expiration_value": text}, "nyc", "historical")
+        assert row["expiration_value"] is None
+        assert row["result"] in ("yes", "no")
