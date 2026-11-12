@@ -163,6 +163,7 @@ class EvalCfg(_Model):
     bootstrap_reps: int
     block_days: int
     reliability_bins: int
+    max_spread_for_implied: float
 
 
 class BacktestGrid(_Model):

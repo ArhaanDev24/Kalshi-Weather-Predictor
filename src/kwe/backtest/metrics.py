@@ -7,6 +7,7 @@ import polars as pl
 from numpy.typing import NDArray
 
 from kwe.backtest.bootstrap import block_bootstrap
+from kwe.util import fnum
 
 Array = NDArray[np.float64]
 DAYS_PER_YEAR = 365.0
@@ -84,15 +85,14 @@ def summarize(
         "turnover": float(cost.sum() / bankroll),
     }
     if trades.height:
-        out["avg_predicted_edge"] = float(
-            (trades["edge"] * trades["qty"]).sum() / trades["qty"].sum()
-        )
-        out["avg_realized_edge"] = float(trades["pnl"].sum() / trades["qty"].sum())
-        out["fees"] = float(trades["fee"].sum())
-        out["capacity_constrained_share"] = float(
+        qty = fnum(trades["qty"].sum())
+        out["avg_predicted_edge"] = fnum((trades["edge"] * trades["qty"]).sum()) / qty
+        out["avg_realized_edge"] = fnum(trades["pnl"].sum()) / qty
+        out["fees"] = fnum(trades["fee"].sum())
+        out["capacity_constrained_share"] = fnum(
             (trades["qty"] < trades["qty_desired"] - 1e-9).mean()
         )
-        out["filled_share_of_desired"] = float(trades["qty"].sum() / trades["qty_desired"].sum())
+        out["filled_share_of_desired"] = qty / fnum(trades["qty_desired"].sum())
     if d.height > 1:
         kw = {"reps": reps, "block": block, "seed": seed}
         for name, ci in (

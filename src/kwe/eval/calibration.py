@@ -74,5 +74,5 @@ def pit_value(pmf: Pmf, y: int, u: float) -> float:
 
 def pit_histogram(pits: Array, bins: int) -> Array:
     hist, _ = np.histogram(pits, bins=bins, range=(0.0, 1.0))
-    out: Array = hist / max(hist.sum(), 1)
+    out: Array = hist.astype(np.float64) / max(float(hist.sum()), 1.0)
     return out

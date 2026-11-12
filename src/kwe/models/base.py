@@ -46,7 +46,7 @@ def members(features: Features, names: list[str]) -> np.ndarray[Any, np.dtype[np
     return np.array([float(features[n]) for n in names if is_num(features.get(n))])
 
 
-PMF_SCHEMA = {
+PMF_SCHEMA: dict[str, Any] = {
     "model_id": pl.String,
     "city": pl.String,
     "date": pl.Date,

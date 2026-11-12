@@ -151,7 +151,7 @@ def run_backtest(
     trades: list[dict[str, Any]] = []
     event_spend: dict[str, float] = {}
     day_spend: dict[dt.date, float] = {}
-    held: dict[str, list[tuple[int, str, float]]] = {}  # event -> (market idx key, side, qty)
+    held: dict[str, list[tuple[str, str, float]]] = {}  # event -> (market idx key, side, qty)
     bank = params.bankroll
     for (_ts, ev), g in df.group_by(["decision_ts", "event_ticker"], maintain_order=True):
         rows = g.to_dicts()
@@ -180,16 +180,16 @@ def run_backtest(
                 payoff[j, c["i"]] = 0.0
         tickers = [r["market_ticker"] for r in rows]
         base = np.zeros(k)
-        for tkr, side, qty in held.get(str(ev), []):  # type: ignore[misc]
+        for tkr, side, held_qty in held.get(str(ev), []):
             if tkr in tickers:
-                i = tickers.index(tkr)  # type: ignore[arg-type]
+                i = tickers.index(tkr)
                 vec = np.zeros(k)
                 if side == "yes":
                     vec[i] = 1.0
                 else:
                     vec[:] = 1.0
                     vec[i] = 0.0
-                base += vec * qty / bank
+                base += vec * held_qty / bank
         cost = np.array([c["cost"] for c in cands])
         x = kelly_event(probs, payoff, cost, base=base) * params.kelly_fraction
         qty = x * bank
@@ -223,7 +223,7 @@ def run_backtest(
             fill = Fill(r["market_ticker"], c["side"], filled, c["price"], fee)
             event_spend[str(ev)] = event_spend.get(str(ev), 0.0) + fill.cost
             day_spend[date] = day_spend.get(date, 0.0) + fill.cost
-            held.setdefault(str(ev), []).append((r["market_ticker"], c["side"], filled))  # type: ignore[arg-type]
+            held.setdefault(str(ev), []).append((r["market_ticker"], c["side"], filled))
             trades.append(
                 {
                     "strategy_id": params.strategy_id,

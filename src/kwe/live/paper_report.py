@@ -12,6 +12,7 @@ from kwe.backtest.accounting import Fill, settle
 from kwe.config import Config
 from kwe.ingest.kalshi import KalshiClient
 from kwe.live.paper_trader import ORDER_SCHEMA
+from kwe.util import fnum
 
 
 def load_orders(cfg: Config) -> pl.DataFrame:
@@ -54,13 +55,13 @@ def run(cfg: Config) -> dict[str, Any]:
     done = settled.drop_nulls("pnl")
     out |= {"settled_orders": done.height, "open_orders": settled.height - done.height}
     if done.height:
-        qty = done["qty"].sum()
+        qty = fnum(done["qty"].sum())
         live = {
-            "pnl": float(done["pnl"].sum()),
-            "cost": float((done["qty"] * done["price"] + done["fee"]).sum()),
-            "hit_rate": float((done["pnl"] > 0).mean()),
-            "predicted_edge_per_contract": float((done["edge"] * done["qty"]).sum() / qty),
-            "realised_edge_per_contract": float(done["pnl"].sum() / qty),
+            "pnl": fnum(done["pnl"].sum()),
+            "cost": fnum((done["qty"] * done["price"] + done["fee"]).sum()),
+            "hit_rate": fnum((done["pnl"] > 0).mean()),
+            "predicted_edge_per_contract": fnum((done["edge"] * done["qty"]).sum()) / qty,
+            "realised_edge_per_contract": fnum(done["pnl"].sum()) / qty,
         }
         out["live"] = live
         bt_path = cfg.path("tables") / "backtest_holdout.json"
@@ -76,17 +77,26 @@ def run(cfg: Config) -> dict[str, Any]:
                     live["realised_edge_per_contract"] - bt["avg_realized_edge"]
                 )
     (root / "paper_report.json").write_text(json.dumps(out, indent=2, default=str) + "\n")
-    lines = ["# Paper trading vs backtest", "", f"Orders logged: {orders.height}; settled: "
-             f"{out.get('settled_orders', 0)}; still open: {out.get('open_orders', orders.height)}."]
+    lines = [
+        "# Paper trading vs backtest",
+        "",
+        f"Orders logged: {orders.height}; settled: "
+        f"{out.get('settled_orders', 0)}; still open: {out.get('open_orders', orders.height)}.",
+    ]
     if "live" in out:
         lv = out["live"]
-        lines += ["", f"- Live paper P&L: ${lv['pnl']:.2f} on ${lv['cost']:.2f} deployed",
-                  f"- Hit rate: {lv['hit_rate']:.1%}",
-                  f"- Edge per contract: predicted {lv['predicted_edge_per_contract']:+.3f}, "
-                  f"realised {lv['realised_edge_per_contract']:+.3f}"]
+        lines += [
+            "",
+            f"- Live paper P&L: ${lv['pnl']:.2f} on ${lv['cost']:.2f} deployed",
+            f"- Hit rate: {lv['hit_rate']:.1%}",
+            f"- Edge per contract: predicted {lv['predicted_edge_per_contract']:+.3f}, "
+            f"realised {lv['realised_edge_per_contract']:+.3f}",
+        ]
         if "backtest_holdout" in out:
             b = out["backtest_holdout"]
-            lines.append(f"- Backtest (holdout) realised edge per contract: "
-                         f"{b['realised_edge_per_contract']:+.3f}")
+            lines.append(
+                f"- Backtest (holdout) realised edge per contract: "
+                f"{b['realised_edge_per_contract']:+.3f}"
+            )
     (root / "paper_report.md").write_text("\n".join(lines) + "\n")
     return out

@@ -31,28 +31,47 @@ from kwe.features import build_features
 from kwe.ingest import asos, mos, nws_cli, openmeteo
 from kwe.ingest.kalshi import KalshiClient, market_row
 from kwe.log import get_logger
-from kwe.markets.buckets import BucketParseError, is_exhaustive
 from kwe.markets.buckets import Bucket as _Bucket
+from kwe.markets.buckets import BucketParseError, is_exhaustive
 from kwe.markets.fees import taker_fee
 from kwe.models.pmf import Pmf
 
 log = get_logger(__name__)
-DECISION_WINDOW_MIN = 25      # a run counts as "at" a decision time within this many minutes
+DECISION_WINDOW_MIN = 25  # a run counts as "at" a decision time within this many minutes
 WARMUP_DAYS = 60
 
 TS = pl.Datetime("us", "UTC")
 ORDER_SCHEMA: dict[str, Any] = {
-    "run_ts": TS, "city": pl.String, "date": pl.Date, "decision_id": pl.String,
-    "event_ticker": pl.String, "market_ticker": pl.String, "side": pl.String,
-    "qty": pl.Float64, "qty_desired": pl.Float64, "price": pl.Float64, "fee": pl.Float64,
-    "p_model": pl.Float64, "p_signal": pl.Float64, "edge": pl.Float64,
-    "displayed_depth": pl.Float64, "signal": pl.String,
+    "run_ts": TS,
+    "city": pl.String,
+    "date": pl.Date,
+    "decision_id": pl.String,
+    "event_ticker": pl.String,
+    "market_ticker": pl.String,
+    "side": pl.String,
+    "qty": pl.Float64,
+    "qty_desired": pl.Float64,
+    "price": pl.Float64,
+    "fee": pl.Float64,
+    "p_model": pl.Float64,
+    "p_signal": pl.Float64,
+    "edge": pl.Float64,
+    "displayed_depth": pl.Float64,
+    "signal": pl.String,
 }
 BOOK_SCHEMA: dict[str, Any] = {
-    "run_ts": TS, "event_ticker": pl.String, "market_ticker": pl.String,
-    "lower_f": pl.Int32, "upper_f": pl.Int32, "yes_bid": pl.Float64, "yes_ask": pl.Float64,
-    "yes_bid_size": pl.Float64, "yes_ask_size": pl.Float64, "p_model": pl.Float64,
-    "p_signal": pl.Float64, "decision_id": pl.String,
+    "run_ts": TS,
+    "event_ticker": pl.String,
+    "market_ticker": pl.String,
+    "lower_f": pl.Int32,
+    "upper_f": pl.Int32,
+    "yes_bid": pl.Float64,
+    "yes_ask": pl.Float64,
+    "yes_bid_size": pl.Float64,
+    "yes_ask_size": pl.Float64,
+    "p_model": pl.Float64,
+    "p_signal": pl.Float64,
+    "decision_id": pl.String,
 }
 
 
@@ -72,13 +91,16 @@ def best_levels(book: dict[str, Any]) -> dict[str, float | None]:
     yes_p, yes_s = top(book.get("yes_dollars") or book.get("yes"))
     no_p, no_s = top(book.get("no_dollars") or book.get("no"))
     return {
-        "yes_bid": yes_p, "yes_bid_size": yes_s,
-        "yes_ask": None if no_p is None else round(1.0 - no_p, 4), "yes_ask_size": no_s,
+        "yes_bid": yes_p,
+        "yes_bid_size": yes_s,
+        "yes_ask": None if no_p is None else round(1.0 - no_p, 4),
+        "yes_ask_size": no_s,
     }
 
 
-def current_decision(cfg: Config, city: City, date: dt.date, now: dt.datetime,
-                     *, force: bool) -> str | None:
+def current_decision(
+    cfg: Config, city: City, date: dt.date, now: dt.datetime, *, force: bool
+) -> str | None:
     """Decision id whose scheduled time matches ``now`` (or the latest past one if forced)."""
     best: tuple[dt.datetime, str] | None = None
     for d in cfg.decision_times:
@@ -99,15 +121,27 @@ def live_point_in_time(cfg: Config, city_id: str, city: City, now: dt.datetime) 
     obs = asos.fetch_obs(cfg, city_id, city, start, end)
     cli = nws_cli.fetch_cli(cfg, city, start, end)
     labels = cli.select(
-        city=pl.lit(city_id), date="date", tmax_f=pl.col("tmax_f_cli").cast(pl.Int32),
+        city=pl.lit(city_id),
+        date="date",
+        tmax_f=pl.col("tmax_f_cli").cast(pl.Int32),
         known_at=pl.col("cli_issued_at"),
-        kalshi_lower_f=pl.lit(None, pl.Int32), kalshi_upper_f=pl.lit(None, pl.Int32),
+        kalshi_lower_f=pl.lit(None, pl.Int32),
+        kalshi_upper_f=pl.lit(None, pl.Int32),
         settlement_source=pl.lit("CLI"),
     ).filter(pl.col("known_at") <= now)
-    empty_prices = pl.DataFrame(schema={
-        "market_ticker": pl.String, "ts": TS, "interval_min": pl.Int32, "yes_bid": pl.Float64,
-        "yes_ask": pl.Float64, "last": pl.Float64, "volume": pl.Float64,
-        "open_interest": pl.Float64, "source": pl.String})
+    empty_prices = pl.DataFrame(
+        schema={
+            "market_ticker": pl.String,
+            "ts": TS,
+            "interval_min": pl.Int32,
+            "yes_bid": pl.Float64,
+            "yes_ask": pl.Float64,
+            "last": pl.Float64,
+            "volume": pl.Float64,
+            "open_interest": pl.Float64,
+            "source": pl.String,
+        }
+    )
     return PointInTime(cfg, forecasts, hourly, obs, empty_prices, labels)
 
 
@@ -115,11 +149,25 @@ def history_grid(cfg: Config, city_id: str, city: City, pit: PointInTime) -> pl.
     rows = []
     for d in pit.labels["date"].to_list():
         for t in cfg.decision_times:
-            rows.append({"city": city_id, "date": d, "decision_id": t.id,
-                         "decision_ts": t.timestamp(d, city.tz), "event_ticker": ""})
-    return pl.DataFrame(rows, schema={"city": pl.String, "date": pl.Date,
-                                      "decision_id": pl.String, "decision_ts": TS,
-                                      "event_ticker": pl.String})
+            rows.append(
+                {
+                    "city": city_id,
+                    "date": d,
+                    "decision_id": t.id,
+                    "decision_ts": t.timestamp(d, city.tz),
+                    "event_ticker": "",
+                }
+            )
+    return pl.DataFrame(
+        rows,
+        schema={
+            "city": pl.String,
+            "date": pl.Date,
+            "decision_id": pl.String,
+            "decision_ts": TS,
+            "event_ticker": pl.String,
+        },
+    )
 
 
 def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
@@ -143,8 +191,11 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
         todo = []
         for ev in open_events:
             try:
-                rows = [market_row(m, city_id, "live") for m in ev.get("markets", [])
-                        if m.get("status") == "active"]
+                rows = [
+                    market_row(m, city_id, "live")
+                    for m in ev.get("markets", [])
+                    if m.get("status") == "active"
+                ]
             except BucketParseError as exc:
                 notes.append(f"{ev['event_ticker']}: skipped ({exc})")
                 continue
@@ -164,20 +215,32 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
         for event_ticker, rows, did in todo:
             date = rows[0]["date"]
             grid = pl.DataFrame(
-                {"city": [city_id], "date": [date], "decision_id": [did], "decision_ts": [now],
-                 "event_ticker": [event_ticker]},
-                schema={"city": pl.String, "date": pl.Date, "decision_id": pl.String,
-                        "decision_ts": TS, "event_ticker": pl.String})
-            feats = pl.concat([hist, build_features(cfg, pit, city_id, city, grid)],
-                              how="diagonal_relaxed")
+                {
+                    "city": [city_id],
+                    "date": [date],
+                    "decision_id": [did],
+                    "decision_ts": [now],
+                    "event_ticker": [event_ticker],
+                },
+                schema={
+                    "city": pl.String,
+                    "date": pl.Date,
+                    "decision_id": pl.String,
+                    "decision_ts": TS,
+                    "event_ticker": pl.String,
+                },
+            )
+            feats = pl.concat(
+                [hist, build_features(cfg, pit, city_id, city, grid)], how="diagonal_relaxed"
+            )
             # Recompute as-of bias/ensemble stats with history present, then take today's row.
             from kwe.features import add_ensemble_stats, add_recent_bias
 
-            base_cols = [c for c in feats.columns
-                         if not c.startswith(("bias_", "ens_"))]
+            base_cols = [c for c in feats.columns if not c.startswith(("bias_", "ens_"))]
             feats = add_ensemble_stats(cfg, add_recent_bias(cfg, feats.select(base_cols)))
             row = feats.filter((pl.col("date") == date) & (pl.col("decision_ts") == now)).row(
-                0, named=True)
+                0, named=True
+            )
             pmf: Pmf | None = model.predict_pmf(row, now)
             if pmf is None:
                 notes.append(f"{event_ticker}: model inputs unavailable")
@@ -189,10 +252,21 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
             snap = []
             for r in rows:
                 lv = best_levels(client.orderbook(r["market_ticker"]))
-                snap.append({**r, **lv, "decision_ts": now, "decision_id": did,
-                             "p_model": pmf.prob(r["lower_f"], r["upper_f"])})
-            mids = [None if s["yes_bid"] is None or s["yes_ask"] is None
-                    else (s["yes_bid"] + s["yes_ask"]) / 2 for s in snap]
+                snap.append(
+                    {
+                        **r,
+                        **lv,
+                        "decision_ts": now,
+                        "decision_id": did,
+                        "p_model": pmf.prob(r["lower_f"], r["upper_f"]),
+                    }
+                )
+            mids = [
+                None
+                if s["yes_bid"] is None or s["yes_ask"] is None
+                else (s["yes_bid"] + s["yes_ask"]) / 2
+                for s in snap
+            ]
             p_signal = np.array([s["p_model"] for s in snap])
             if signal.startswith("blend_"):
                 if did not in blend_params or any(m is None for m in mids):
@@ -206,12 +280,22 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
                 s["exhaustive"] = True
                 s["yes_bid"] = s["yes_bid"] if s["yes_bid"] is not None else 0.0
                 s["yes_ask"] = s["yes_ask"] if s["yes_ask"] is not None else 1.0
-                books.append({"run_ts": now, "event_ticker": event_ticker,
-                              "market_ticker": s["market_ticker"], "lower_f": s["lower_f"],
-                              "upper_f": s["upper_f"], "yes_bid": s["yes_bid"],
-                              "yes_ask": s["yes_ask"], "yes_bid_size": s["yes_bid_size"],
-                              "yes_ask_size": s["yes_ask_size"], "p_model": s["p_model"],
-                              "p_signal": s["p_signal"], "decision_id": did})
+                books.append(
+                    {
+                        "run_ts": now,
+                        "event_ticker": event_ticker,
+                        "market_ticker": s["market_ticker"],
+                        "lower_f": s["lower_f"],
+                        "upper_f": s["upper_f"],
+                        "yes_bid": s["yes_bid"],
+                        "yes_ask": s["yes_ask"],
+                        "yes_bid_size": s["yes_bid_size"],
+                        "yes_ask_size": s["yes_ask_size"],
+                        "p_model": s["p_model"],
+                        "p_signal": s["p_signal"],
+                        "decision_id": did,
+                    }
+                )
             cands = snapshot_candidates(snap, params, fees, "p_signal")
             if not cands:
                 continue
@@ -237,24 +321,44 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
                 if filled < 1:
                     continue
                 rule = fees.rule(event_ticker.rsplit("-", 1)[0], now)
-                fee = taker_fee(c["price"], filled, multiplier=rule.multiplier,
-                                coefficient=fees.coefficient,
-                                balance_precision=fees.balance_precision)
-                orders.append({
-                    "run_ts": now, "city": city_id, "date": date, "decision_id": did,
-                    "event_ticker": event_ticker, "market_ticker": s["market_ticker"],
-                    "side": c["side"], "qty": filled, "qty_desired": desired,
-                    "price": c["price"], "fee": fee, "p_model": s["p_model"]
-                    if c["side"] == "yes" else 1 - s["p_model"],
-                    "p_signal": c["p_side"], "edge": c["p_side"] - c["price"] - fee / filled,
-                    "displayed_depth": depth, "signal": signal,
-                })
+                fee = taker_fee(
+                    c["price"],
+                    filled,
+                    multiplier=rule.multiplier,
+                    coefficient=fees.coefficient,
+                    balance_precision=fees.balance_precision,
+                )
+                orders.append(
+                    {
+                        "run_ts": now,
+                        "city": city_id,
+                        "date": date,
+                        "decision_id": did,
+                        "event_ticker": event_ticker,
+                        "market_ticker": s["market_ticker"],
+                        "side": c["side"],
+                        "qty": filled,
+                        "qty_desired": desired,
+                        "price": c["price"],
+                        "fee": fee,
+                        "p_model": s["p_model"] if c["side"] == "yes" else 1 - s["p_model"],
+                        "p_signal": c["p_side"],
+                        "edge": c["p_side"] - c["price"] - fee / filled,
+                        "displayed_depth": depth,
+                        "signal": signal,
+                    }
+                )
     client.http.close()
     return write_logs(cfg, now, orders, books, notes)
 
 
-def write_logs(cfg: Config, now: dt.datetime, orders: list[dict[str, Any]],
-               books: list[dict[str, Any]], notes: list[str]) -> dict[str, Any]:
+def write_logs(
+    cfg: Config,
+    now: dt.datetime,
+    orders: list[dict[str, Any]],
+    books: list[dict[str, Any]],
+    notes: list[str],
+) -> dict[str, Any]:
     root = cfg.path("paper")
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
     for name, rows, schema in (("orders", orders, ORDER_SCHEMA), ("books", books, BOOK_SCHEMA)):
@@ -266,18 +370,20 @@ def write_logs(cfg: Config, now: dt.datetime, orders: list[dict[str, Any]],
         pl.DataFrame(rows, schema=schema).write_parquet(path)
     summary = root / "summary" / f"{now:%Y-%m-%d}.md"
     summary.parent.mkdir(parents=True, exist_ok=True)
-    lines = [f"\n## Run {now:%Y-%m-%d %H:%M} UTC\n",
-             f"- events snapshotted: {len({b['event_ticker'] for b in books})}",
-             f"- hypothetical orders: {len(orders)}"]
+    lines = [
+        f"\n## Run {now:%Y-%m-%d %H:%M} UTC\n",
+        f"- events snapshotted: {len({b['event_ticker'] for b in books})}",
+        f"- hypothetical orders: {len(orders)}",
+    ]
     for o in orders:
         lines.append(
             f"  - BUY {o['side'].upper()} {o['qty']:.0f} x {o['market_ticker']} @ "
             f"{o['price']:.2f} (fee ${o['fee']:.2f}, signal p={o['p_signal']:.3f}, "
-            f"edge {o['edge']:+.3f}, depth {o['displayed_depth']:.0f})")
+            f"edge {o['edge']:+.3f}, depth {o['displayed_depth']:.0f})"
+        )
     lines += [f"- note: {n}" for n in notes]
     with summary.open("a") as f:
         if summary.stat().st_size == 0:
             f.write(f"# Paper trading summary {now:%Y-%m-%d}\n\nNo real orders are ever placed.\n")
         f.write("\n".join(lines) + "\n")
-    return {"run_ts": now.isoformat(), "orders": len(orders), "books": len(books),
-            "notes": notes}
+    return {"run_ts": now.isoformat(), "orders": len(orders), "books": len(books), "notes": notes}

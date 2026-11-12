@@ -1,0 +1,8 @@
+{
+  "signal": "gbm",
+  "edge_threshold": 0.08,
+  "kelly_fraction": 0.25,
+  "selected_on": "validation",
+  "selection_rule": "max annualised Sharpe among signals x thresholds with >= 100 trades",
+  "n_variants_tried": 186
+}

@@ -17,7 +17,7 @@ def test_buy_yes_at_ask_and_no_at_one_minus_bid():
     assert entry_price(q, "yes") == pytest.approx(0.44)
     assert entry_price(q, "no") == pytest.approx(0.60)
     mid = 0.42
-    assert entry_price(q, "yes") > mid and entry_price(q, "no") > 1 - mid   # never at mid
+    assert entry_price(q, "yes") > mid and entry_price(q, "no") > 1 - mid  # never at mid
     assert entry_price(q, "yes", extra_slippage=0.01) == pytest.approx(0.45)
     assert exit_price(q, "yes") == pytest.approx(0.40)
     assert exit_price(q, "no") == pytest.approx(0.56)
@@ -25,7 +25,7 @@ def test_buy_yes_at_ask_and_no_at_one_minus_bid():
 
 def test_empty_book_sides_are_untradable():
     assert entry_price(Quote(0.0, 1.0), "yes") is None
-    assert entry_price(Quote(0.0, 0.05), "no") is None        # no YES bid -> cannot buy NO
+    assert entry_price(Quote(0.0, 0.05), "no") is None  # no YES bid -> cannot buy NO
     assert entry_price(Quote(None, None), "yes") is None
     assert entry_price(Quote(0.97, 0.99), "yes", max_price=0.98) is None
     with pytest.raises(ValueError):
@@ -35,10 +35,10 @@ def test_empty_book_sides_are_untradable():
 # ----------------------------------------------------------------- accounting
 def test_pnl_hand_computed_cases():
     win = Fill("M", "yes", qty=10, price=0.40, fee=0.17)
-    assert settle(win, "yes") == pytest.approx(10 * 0.60 - 0.17)      # +5.83
-    assert settle(win, "no") == pytest.approx(-10 * 0.40 - 0.17)      # -4.17
+    assert settle(win, "yes") == pytest.approx(10 * 0.60 - 0.17)  # +5.83
+    assert settle(win, "no") == pytest.approx(-10 * 0.40 - 0.17)  # -4.17
     no = Fill("M", "no", qty=4, price=0.75, fee=0.06)
-    assert settle(no, "no") == pytest.approx(4 * 0.25 - 0.06)         # +0.94
+    assert settle(no, "no") == pytest.approx(4 * 0.25 - 0.06)  # +0.94
     assert settle(no, "yes") == pytest.approx(-3.06)
     assert win.cost == pytest.approx(4.17)
     assert exit_pnl(win, exit_price=0.55, exit_fee=0.18) == pytest.approx(10 * 0.15 - 0.35)
@@ -53,7 +53,7 @@ def test_kelly_single_bet_matches_closed_form():
     f = kelly_single(p, c)
     assert f == pytest.approx(0.2)
     x = kelly_event(np.array([p, 1 - p]), np.array([[1.0, 0.0]]), np.array([c]))
-    assert x[0] * c == pytest.approx(f, abs=1e-4)       # stake fraction = contracts * cost
+    assert x[0] * c == pytest.approx(f, abs=1e-4)  # stake fraction = contracts * cost
 
 
 def test_kelly_no_edge_means_no_bet():
@@ -73,8 +73,8 @@ def test_kelly_mutually_exclusive_outcomes_match_closed_form():
     x = kelly_event(probs, payoff, cost)
     stakes = x * cost
     b = (1 - 0.80) / (1 - 0.60)
-    assert stakes[0] == pytest.approx(0.45 - b * 0.35, abs=1e-4)      # 0.275
-    assert stakes[1] == pytest.approx(0.35 - b * 0.25, abs=1e-4)      # 0.225
+    assert stakes[0] == pytest.approx(0.45 - b * 0.35, abs=1e-4)  # 0.275
+    assert stakes[1] == pytest.approx(0.35 - b * 0.25, abs=1e-4)  # 0.225
     assert stakes[0] > kelly_single(0.45, 0.35) and stakes[1] > kelly_single(0.35, 0.25)
 
     def growth(v):

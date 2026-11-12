@@ -43,12 +43,14 @@ from kwe.pipeline_research import (
     skill_with_ci,
     write_json,
 )
+from kwe.util import fnum
 
 log = get_logger(__name__)
 PIT_BINS = 10
 BLEND_MIN_EVENTS = 150
 BLEND_REFIT_DAYS = 30
 MIN_TRADES_FOR_SELECTION = 100
+SHUFFLE_REPS = 20
 CANDIDATE_SIGNALS = ["emos", "gbm", "blend_emos", "blend_gbm"]
 
 
@@ -56,7 +58,8 @@ def fee_schedule(cfg: Config) -> FeeSchedule:
     path = cfg.path("clean") / "fee_changes.json"
     changes = json.loads(path.read_text()).get("series_fee_change_arr", []) if path.exists() else []
     return FeeSchedule.from_api(
-        changes, coefficient=cfg.fees.quadratic_coefficient,
+        changes,
+        coefficient=cfg.fees.quadratic_coefficient,
         balance_precision=cfg.fees.balance_precision,
     )
 
@@ -87,7 +90,8 @@ def add_walk_forward_blend(
     col = f"p_blend_{model}"
     hist = panel if history is None else pl.concat([history, panel], how="diagonal_relaxed")
     usable = hist.filter(
-        pl.col(f"p_{model}").is_not_null() & pl.col("p_mkt").is_not_null()
+        pl.col(f"p_{model}").is_not_null()
+        & pl.col("p_mkt").is_not_null()
         & pl.col("y").is_not_null()
     )
     out = []
@@ -107,8 +111,12 @@ def add_walk_forward_blend(
                 continue
             try:
                 fit = encompassing_regression(
-                    tr, model_col=f"p_{model}", market_col="p_mkt", y_col="y",
-                    cluster_col="event_ticker", floor=floor,
+                    tr,
+                    model_col=f"p_{model}",
+                    market_col="p_mkt",
+                    y_col="y",
+                    cluster_col="event_ticker",
+                    floor=floor,
                 )
             except Exception:  # singular fits on tiny samples
                 out.append(g.with_columns(pl.lit(None, pl.Float64).alias(col)))
@@ -117,25 +125,30 @@ def add_walk_forward_blend(
             pm = g[f"p_{model}"].fill_null(0.5).to_numpy()
             pk = g["p_mkt"].fill_null(0.5).to_numpy()
             b = blend(pm, pk, fit["params"], floor)
-            out.append(g.with_columns(
-                pl.when(ok).then(pl.Series(b)).otherwise(None).alias(col)
-            ))
+            out.append(g.with_columns(pl.when(ok).then(pl.Series(b)).otherwise(None).alias(col)))
         fold = end + dt.timedelta(days=1)
     res = pl.concat(out, how="diagonal_relaxed")
     # Renormalise within each event snapshot so blended bucket probabilities sum to 1.
-    res = res.with_columns(
-        _s=pl.col(col).sum().over(["event_ticker", "decision_id"]),
-        _k=pl.col(col).is_not_null().sum().over(["event_ticker", "decision_id"]),
-        _n=pl.len().over(["event_ticker", "decision_id"]),
-    ).with_columns(
-        pl.when((pl.col("_k") == pl.col("_n")) & (pl.col("_s") > 0))
-        .then(pl.col(col) / pl.col("_s")).otherwise(None).alias(col)
-    ).drop("_s", "_k", "_n")
+    res = (
+        res.with_columns(
+            _s=pl.col(col).sum().over(["event_ticker", "decision_id"]),
+            _k=pl.col(col).is_not_null().sum().over(["event_ticker", "decision_id"]),
+            _n=pl.len().over(["event_ticker", "decision_id"]),
+        )
+        .with_columns(
+            pl.when((pl.col("_k") == pl.col("_n")) & (pl.col("_s") > 0))
+            .then(pl.col(col) / pl.col("_s"))
+            .otherwise(None)
+            .alias(col)
+        )
+        .drop("_s", "_k", "_n")
+    )
     return res.sort(["decision_ts", "event_ticker", "market_ticker"])
 
 
-def make_panel(cfg: Config, segment: str, *, price_shift_hours: float = 0.0,
-               save: bool = True) -> pl.DataFrame:
+def make_panel(
+    cfg: Config, segment: str, *, price_shift_hours: float = 0.0, save: bool = True
+) -> pl.DataFrame:
     pit = load_pit(cfg)
     first, last = segment_dates(cfg, segment)
     feats = pl.read_parquet(features_path(cfg)).filter(pl.col("date").is_between(first, last))
@@ -173,21 +186,31 @@ def evaluate_skill(cfg: Config, segment: str) -> dict[str, Any]:
                 continue
             ci = mean_with_ci(cfg, g, "crps")
             sk = skill_with_ci(cfg, g, "crps", ref) if m != "climatology" else None
-            rows.append({
-                "segment": segment, "decision_id": did, "model": m, "n": g.height,
-                "crps": ci["estimate"], "crps_lo": ci["lo"], "crps_hi": ci["hi"],
-                "crpss_vs_clim": sk["estimate"] if sk else 0.0,
-                "crpss_lo": sk["lo"] if sk else 0.0, "crpss_hi": sk["hi"] if sk else 0.0,
-                "mae": float(g["abs_err"].mean()), "mean_sd": float(g["sd"].mean()),
-            })
+            rows.append(
+                {
+                    "segment": segment,
+                    "decision_id": did,
+                    "model": m,
+                    "n": g.height,
+                    "crps": ci["estimate"],
+                    "crps_lo": ci["lo"],
+                    "crps_hi": ci["hi"],
+                    "crpss_vs_clim": sk["estimate"] if sk else 0.0,
+                    "crpss_lo": sk["lo"] if sk else 0.0,
+                    "crpss_hi": sk["hi"] if sk else 0.0,
+                    "mae": fnum(g["abs_err"].mean()),
+                    "mean_sd": fnum(g["sd"].mean()),
+                }
+            )
     skill = pl.DataFrame(rows)
     tables = cfg.path("tables")
     skill.write_csv(tables / f"skill_crps_{segment}.csv")
     pit_rows = []
     for (m, did), g in sc.group_by(["model_id", "decision_id"], maintain_order=True):
         h = pit_histogram(g["pit"].to_numpy(), PIT_BINS)
-        pit_rows += [{"model": m, "decision_id": did, "bin": i, "freq": float(v)}
-                     for i, v in enumerate(h)]
+        pit_rows += [
+            {"model": m, "decision_id": did, "bin": i, "freq": float(v)} for i, v in enumerate(h)
+        ]
     pl.DataFrame(pit_rows).write_csv(tables / f"pit_{segment}.csv")
     sc.write_parquet(cfg.path("results") / f"pmf_scores_{segment}.parquet")
     return {"rows": skill.height}
@@ -229,12 +252,20 @@ def evaluate_market(cfg: Config, segment: str, primary: str | None = None) -> di
             g = sub.filter(pl.col("forecaster") == f)
             if g.is_empty():
                 continue
-            row: dict[str, Any] = {"segment": segment, "decision_id": did, "forecaster": f,
-                                   "n_events": g.height}
+            row: dict[str, Any] = {
+                "segment": segment,
+                "decision_id": did,
+                "forecaster": f,
+                "n_events": g.height,
+            }
             for metric in ("log_loss", "rps", "brier"):
                 ci = mean_with_ci(cfg, g, metric)
                 row |= {metric: ci["estimate"], f"{metric}_lo": ci["lo"], f"{metric}_hi": ci["hi"]}
-            sk = skill_with_ci(cfg, g, "log_loss", ref) if f != "climatology" and ref.height else None
+            sk = (
+                skill_with_ci(cfg, g, "log_loss", ref)
+                if f != "climatology" and ref.height
+                else None
+            )
             row["log_loss_skill_vs_clim"] = sk["estimate"] if sk else 0.0
             row["log_loss_skill_lo"] = sk["lo"] if sk else 0.0
             row["log_loss_skill_hi"] = sk["hi"] if sk else 0.0
@@ -244,12 +275,17 @@ def evaluate_market(cfg: Config, segment: str, primary: str | None = None) -> di
 
     if primary is None:
         # Model selection on validation only: lowest pooled bucket log loss among the models.
-        pooled = table.filter((pl.col("decision_id") == "all")
-                              & pl.col("forecaster").is_in(["emos", "gbm"]))
+        pooled = table.filter(
+            (pl.col("decision_id") == "all") & pl.col("forecaster").is_in(["emos", "gbm"])
+        )
         primary = str(pooled.sort("log_loss")["forecaster"][0])
 
-    dm_frames = [dm_by_lead(common, m, "mkt", metric)
-                 for m in core if m != "mkt" for metric in ("log_loss", "rps")]
+    dm_frames = [
+        dm_by_lead(common, m, "mkt", metric)
+        for m in core
+        if m != "mkt"
+        for metric in ("log_loss", "rps")
+    ]
     for bc in blend_cols:
         name = bc.removeprefix("p_")
         sub = common_sample(scores, "forecaster", [name, "mkt"], ["event_ticker", "decision_id"])
@@ -259,19 +295,32 @@ def evaluate_market(cfg: Config, segment: str, primary: str | None = None) -> di
     # RQ2: market calibration.
     quoted = panel.filter(pl.col("mid").is_not_null() & pl.col("y").is_not_null())
     murphy_by_group(quoted, "p_mkt", ["decision_id"], e.reliability_bins).write_csv(
-        tables / f"market_murphy_by_lead_{segment}.csv")
+        tables / f"market_murphy_by_lead_{segment}.csv"
+    )
     murphy_by_group(quoted, "p_mkt", ["position"], e.reliability_bins).write_csv(
-        tables / f"market_murphy_by_position_{segment}.csv")
+        tables / f"market_murphy_by_position_{segment}.csv"
+    )
     rel_frames = []
-    for label, sub in [("all", quoted)] + [
-        (d.id, quoted.filter(pl.col("decision_id") == d.id)) for d in cfg.decision_times
-    ] + [(p, quoted.filter(pl.col("position") == p))
-         for p in ("lower_tail", "middle", "upper_tail")]:
+    for label, sub in (
+        [("all", quoted)]
+        + [(d.id, quoted.filter(pl.col("decision_id") == d.id)) for d in cfg.decision_times]
+        + [
+            (p, quoted.filter(pl.col("position") == p))
+            for p in ("lower_tail", "middle", "upper_tail")
+        ]
+    ):
         if sub.drop_nulls("p_mkt").height < 50:
             continue
         for fc in ["p_mkt", f"p_{primary}"]:
-            r = reliability_curve(sub, fc, "y", bins=e.reliability_bins, reps=e.bootstrap_reps // 4,
-                                  block=e.block_days, seed=cfg.seed)
+            r = reliability_curve(
+                sub,
+                fc,
+                "y",
+                bins=e.reliability_bins,
+                reps=e.bootstrap_reps // 4,
+                block=e.block_days,
+                seed=cfg.seed,
+            )
             rel_frames.append(r.with_columns(group=pl.lit(label), forecaster=pl.lit(fc)))
     pl.concat(rel_frames).write_csv(tables / f"reliability_{segment}.csv")
     fl: dict[str, Any] = {"all": favourite_longshot_regression(quoted, "mid")}
@@ -280,12 +329,19 @@ def evaluate_market(cfg: Config, segment: str, primary: str | None = None) -> di
         if sub.height > 100:
             fl[d.id] = favourite_longshot_regression(sub, "mid")
     write_json(cfg, f"favourite_longshot_{segment}.json", fl)
-    favourite_longshot_bins(quoted, "mid", reps=e.bootstrap_reps, block=e.block_days,
-                            seed=cfg.seed).write_csv(tables / f"favourite_longshot_bins_{segment}.csv")
-    over = quoted.group_by("decision_id").agg(
-        overround=pl.col("overround").mean(), spread=pl.col("spread").mean(),
-        spread_median=pl.col("spread").median(), n=pl.len(),
-    ).sort("decision_id")
+    favourite_longshot_bins(
+        quoted, "mid", reps=e.bootstrap_reps, block=e.block_days, seed=cfg.seed
+    ).write_csv(tables / f"favourite_longshot_bins_{segment}.csv")
+    over = (
+        quoted.group_by("decision_id")
+        .agg(
+            overround=pl.col("overround").mean(),
+            spread=pl.col("spread").mean(),
+            spread_median=pl.col("spread").median(),
+            n=pl.len(),
+        )
+        .sort("decision_id")
+    )
     over.write_csv(tables / f"market_quotes_{segment}.csv")
 
     # RQ3: encompassing.
@@ -300,11 +356,38 @@ def evaluate_market(cfg: Config, segment: str, primary: str | None = None) -> di
             sub = sub.drop_nulls(f"p_{m}")
             if sub["event_ticker"].n_unique() < 50:
                 continue
-            fit = encompassing_regression(sub, model_col=f"p_{m}", market_col="p_mkt", y_col="y",
-                                          cluster_col="event_ticker", floor=floor)
+            fit = encompassing_regression(
+                sub,
+                model_col=f"p_{m}",
+                market_col="p_mkt",
+                y_col="y",
+                cluster_col="event_ticker",
+                floor=floor,
+            )
             fit.pop("params")
             enc[m][did] = fit
     write_json(cfg, f"encompassing_{segment}.json", enc)
+    if segment == "validation":
+        write_json(
+            cfg,
+            "primary_model.json",
+            {
+                "primary_model": primary,
+                "rule": "lowest pooled bucket log loss on validation among emos and gbm",
+            },
+        )
+    cover = (
+        panel.filter(pl.col("exhaustive"))
+        .group_by("decision_id")
+        .agg(
+            snapshots=pl.col("event_ticker").n_unique(),
+            with_market_forecast=pl.col("event_ticker")
+            .filter(pl.col("p_mkt").is_not_null())
+            .n_unique(),
+        )
+        .sort("decision_id")
+    )
+    cover.write_csv(tables / f"market_forecast_coverage_{segment}.csv")
     return {"primary_model": primary, "n_snapshots": int(scores["event_ticker"].n_unique())}
 
 
@@ -315,16 +398,27 @@ def calendar(cfg: Config, segment: str) -> list[object]:
 
 
 def run_variant(
-    cfg: Config, panel: pl.DataFrame, fees: FeeSchedule, signal: str, segment: str,
-    registry: VariantRegistry | None, **overrides: Any,
+    cfg: Config,
+    panel: pl.DataFrame,
+    fees: FeeSchedule,
+    signal: str,
+    segment: str,
+    registry: VariantRegistry | None,
+    **overrides: Any,
 ) -> tuple[pl.DataFrame, dict[str, float], BtParams]:
     tag = ",".join(f"{k}={v}" for k, v in sorted(overrides.items()))
     params = BtParams.from_config(cfg, f"{signal}|{tag}" if tag else signal, **overrides)
     trades = run_backtest(panel, fees, params, prob_col=f"p_{signal}")
     e = cfg.evaluation
     cal = calendar(cfg, segment)
-    summary = summarize(trades, cal, bankroll=params.bankroll, reps=e.bootstrap_reps // 4,
-                        block=e.block_days, seed=cfg.seed)
+    summary = summarize(
+        trades,
+        cal,
+        bankroll=params.bankroll,
+        reps=e.bootstrap_reps // 4,
+        block=e.block_days,
+        seed=cfg.seed,
+    )
     if registry is not None:
         d = daily_pnl(trades, cal)["pnl"].to_numpy() / params.bankroll
         sd = d.std(ddof=1)
@@ -336,51 +430,104 @@ def breakdowns(cfg: Config, trades: pl.DataFrame, segment: str) -> None:
     tables = cfg.path("tables")
     t = trades.with_columns(month=pl.col("date").dt.strftime("%Y-%m"))
     for by in ("city", "decision_id", "position", "side", "month"):
-        g = t.group_by(by).agg(
-            n_trades=pl.len(), pnl=pl.col("pnl").sum(), cost=pl.col("cost").sum(),
-            fees=pl.col("fee").sum(), hit_rate=(pl.col("pnl") > 0).mean(),
-            pred_edge=(pl.col("edge") * pl.col("qty")).sum() / pl.col("qty").sum(),
-            real_edge=pl.col("pnl").sum() / pl.col("qty").sum(),
-        ).with_columns(roi=pl.col("pnl") / pl.col("cost")).sort(by)
+        g = (
+            t.group_by(by)
+            .agg(
+                n_trades=pl.len(),
+                pnl=pl.col("pnl").sum(),
+                cost=pl.col("cost").sum(),
+                fees=pl.col("fee").sum(),
+                hit_rate=(pl.col("pnl") > 0).mean(),
+                pred_edge=(pl.col("edge") * pl.col("qty")).sum() / pl.col("qty").sum(),
+                real_edge=pl.col("pnl").sum() / pl.col("qty").sum(),
+            )
+            .with_columns(roi=pl.col("pnl") / pl.col("cost"))
+            .sort(by)
+        )
         g.write_csv(tables / f"bt_by_{by}_{segment}.csv")
     # Calibration of edge: predicted vs realised edge per contract, by predicted-edge bin.
     edges = [0.0, 0.03, 0.05, 0.08, 0.12, 0.2, 1.0]
     t = t.with_columns(edge_bin=pl.col("edge").cut(edges[1:-1]).cast(pl.String))
     t.group_by("edge_bin").agg(
-        n_trades=pl.len(), pred_edge=(pl.col("edge") * pl.col("qty")).sum() / pl.col("qty").sum(),
+        n_trades=pl.len(),
+        pred_edge=(pl.col("edge") * pl.col("qty")).sum() / pl.col("qty").sum(),
         real_edge=pl.col("pnl").sum() / pl.col("qty").sum(),
     ).sort("pred_edge").write_csv(tables / f"bt_edge_calibration_{segment}.csv")
 
 
-def shuffled_outcome_pnl(
-    cfg: Config, panel: pl.DataFrame, trades: pl.DataFrame, reps: int
+def shuffled_model_pnl(
+    cfg: Config,
+    segment: str,
+    panel: pl.DataFrame,
+    fees: FeeSchedule,
+    params: BtParams,
+    signal: str,
+    blend_params: dict[str, list[float]],
+    reps: int,
 ) -> np.ndarray[Any, np.dtype[np.float64]]:
-    """P&L of the realised trades when settlement temperatures are permuted across dates.
+    """Total P&L of the frozen strategy when the model's forecasts are shuffled across days.
 
-    Each trade keeps its market, side, size and price; only the outcome is replaced by what
-    the bucket would have paid under another date's settlement temperature. If the edge is
-    real this destroys it; if profits survive, they did not come from forecasting skill.
+    Predictive pmfs are permuted among dates within each decision time, which is what a model
+    trained on shuffled labels amounts to: the right climatology but no day-specific
+    information. The market and the outcomes are untouched. A strategy whose profit comes from
+    forecasting skill should then earn about minus its trading costs.
     """
-    labels = read_table(cfg, "labels").drop_nulls("tmax_f")
-    lab = dict(zip(labels["date"].to_list(), labels["tmax_f"].to_list(), strict=True))
-    bounds = {r["market_ticker"]: (r["lower_f"], r["upper_f"])
-              for r in panel.select("market_ticker", "lower_f", "upper_f").unique().iter_rows(named=True)}
-    t = trades.filter(pl.col("date").is_in(list(lab)))
-    dates = sorted(set(t["date"].to_list()))
+    model = signal.removeprefix("blend_")
+    pmfs = pl.read_parquet(pmf_path(cfg, segment)).filter(pl.col("model_id") == model)
+    markets = read_table(cfg, "markets")
     rng = np.random.default_rng(cfg.seed)
-    rows = t.select("date", "market_ticker", "side", "qty", "price", "fee").to_dicts()
+    keep = [c for c in panel.columns if c != f"p_{signal}"]
     out = np.zeros(reps)
-    temps = np.array([lab[d] for d in dates])
+    floor = cfg.models.prob_floor
     for r in range(reps):
-        perm = dict(zip(dates, rng.permutation(temps), strict=True))
-        total = 0.0
-        for row in rows:
-            lo, hi = bounds[row["market_ticker"]]
-            temp = perm[row["date"]]
-            yes = (lo is None or temp >= lo) and (hi is None or temp <= hi)
-            win = yes if row["side"] == "yes" else not yes
-            total += row["qty"] * ((1.0 if win else 0.0) - row["price"]) - row["fee"]
-        out[r] = total
+        parts = []
+        for (_did,), g in pmfs.group_by(["decision_id"], maintain_order=True):
+            idx = rng.permutation(g.height)
+            parts.append(g.with_columns(pmf=g["pmf"].gather(idx), pmf_lo=g["pmf_lo"].gather(idx)))
+        probs = bucket_probabilities(pl.concat(parts), markets).select(
+            "city",
+            "date",
+            "decision_id",
+            "decision_ts",
+            pl.col("bucket_ticker").alias("market_ticker"),
+            pl.col("prob").alias("_p"),
+        )
+        p = panel.select(keep).join(
+            probs, on=["city", "date", "decision_id", "decision_ts", "market_ticker"], how="left"
+        )
+        if signal.startswith("blend_"):
+            frames = []
+            for (did,), g in p.group_by(["decision_id"], maintain_order=True):
+                prm = blend_params.get(str(did))
+                ok = g["_p"].is_not_null() & g["p_mkt"].is_not_null()
+                if prm is None:
+                    frames.append(g.with_columns(pl.lit(None, pl.Float64).alias("_p")))
+                    continue
+                b = blend(
+                    g["_p"].fill_null(0.5).to_numpy(),
+                    g["p_mkt"].fill_null(0.5).to_numpy(),
+                    prm,
+                    floor,
+                )
+                frames.append(
+                    g.with_columns(pl.when(ok).then(pl.Series(b)).otherwise(None).alias("_p"))
+                )
+            p = (
+                pl.concat(frames)
+                .with_columns(
+                    _s=pl.col("_p").sum().over(["event_ticker", "decision_id"]),
+                    _k=pl.col("_p").is_not_null().sum().over(["event_ticker", "decision_id"]),
+                    _n=pl.len().over(["event_ticker", "decision_id"]),
+                )
+                .with_columns(
+                    _p=pl.when((pl.col("_k") == pl.col("_n")) & (pl.col("_s") > 0))
+                    .then(pl.col("_p") / pl.col("_s"))
+                    .otherwise(None)
+                )
+                .drop("_s", "_k", "_n")
+            )
+        trades = run_backtest(p, fees, params, prob_col="_p")
+        out[r] = float(trades["pnl"].sum())
     return out
 
 
@@ -395,8 +542,7 @@ def backtest_validation(cfg: Config) -> dict[str, Any]:
     rows = []
     signals = [s for s in CANDIDATE_SIGNALS if f"p_{s}" in panel.columns]
     for signal, thr in itertools.product(signals, grid.edge_threshold):
-        _, summary, _ = run_variant(cfg, panel, fees, signal, segment, registry,
-                                    edge_threshold=thr)
+        _, summary, _ = run_variant(cfg, panel, fees, signal, segment, registry, edge_threshold=thr)
         rows.append({"signal": signal, "edge_threshold": thr, **summary})
     search = pl.DataFrame(rows, infer_schema_length=None)
     search.write_csv(cfg.path("tables") / "bt_threshold_search_validation.csv")
@@ -406,22 +552,63 @@ def backtest_validation(cfg: Config) -> dict[str, Any]:
 
     # Sensitivity grid around the selected signal (all counted as variants tried).
     sens = []
-    for t, k, s, f in itertools.product(grid.edge_threshold, grid.kelly_fraction,
-                                        grid.extra_slippage, grid.fee_multiplier):
-        _, summary, _ = run_variant(cfg, panel, fees, signal, segment, registry,
-                                    edge_threshold=t, kelly_fraction=k, extra_slippage=s,
-                                    fee_multiplier=f)
-        sens.append({"edge_threshold": t, "kelly_fraction": k, "extra_slippage": s,
-                     "fee_multiplier": f, "n_trades": summary["n_trades"],
-                     "total_pnl": summary["total_pnl"], "sharpe": summary["sharpe"],
-                     "roi_on_deployed": summary["roi_on_deployed"]})
+    for t, k, s, f in itertools.product(
+        grid.edge_threshold, grid.kelly_fraction, grid.extra_slippage, grid.fee_multiplier
+    ):
+        _, summary, _ = run_variant(
+            cfg,
+            panel,
+            fees,
+            signal,
+            segment,
+            registry,
+            edge_threshold=t,
+            kelly_fraction=k,
+            extra_slippage=s,
+            fee_multiplier=f,
+        )
+        sens.append(
+            {
+                "edge_threshold": t,
+                "kelly_fraction": k,
+                "extra_slippage": s,
+                "fee_multiplier": f,
+                "n_trades": summary["n_trades"],
+                "total_pnl": summary["total_pnl"],
+                "sharpe": summary["sharpe"],
+                "roi_on_deployed": summary["roi_on_deployed"],
+            }
+        )
     pl.DataFrame(sens, infer_schema_length=None).write_csv(
-        cfg.path("tables") / "bt_sensitivity_validation.csv")
+        cfg.path("tables") / "bt_sensitivity_validation.csv"
+    )
 
+    primary = json.loads((cfg.path("tables") / "primary_model.json").read_text())["primary_model"]
+    base_model = signal.removeprefix("blend_")
+    blend_params: dict[str, list[float]] = {}
+    both = panel.filter(pl.col("p_mkt").is_not_null() & pl.col("y").is_not_null()).drop_nulls(
+        f"p_{base_model}"
+    )
+    for d in cfg.decision_times:
+        sub = both.filter(pl.col("decision_id") == d.id)
+        if sub["event_ticker"].n_unique() >= BLEND_MIN_EVENTS:
+            blend_params[d.id] = encompassing_regression(
+                sub,
+                model_col=f"p_{base_model}",
+                market_col="p_mkt",
+                y_col="y",
+                cluster_col="event_ticker",
+                floor=cfg.models.prob_floor,
+            )["params"]
     frozen = {
-        "signal": signal, "edge_threshold": thr, "kelly_fraction": cfg.backtest.kelly_fraction,
-        "selected_on": "validation", "selection_rule":
-        f"max annualised Sharpe among signals x thresholds with >= {MIN_TRADES_FOR_SELECTION} trades",
+        "primary_model": primary,
+        "blend_params": blend_params,
+        "signal": signal,
+        "edge_threshold": thr,
+        "kelly_fraction": cfg.backtest.kelly_fraction,
+        "selected_on": "validation",
+        "selection_rule": "max annualised Sharpe among signals x thresholds with >= "
+        f"{MIN_TRADES_FOR_SELECTION} trades",
         "n_variants_tried": len(registry.load()),
     }
     write_json(cfg, "frozen.json", frozen)
@@ -440,35 +627,54 @@ def backtest_final(cfg: Config, segment: str) -> dict[str, Any]:
     trades = run_backtest(panel, fees, params, prob_col=f"p_{signal}")
     trades.write_parquet(trades_path(cfg, segment))
     cal = calendar(cfg, segment)
-    summary = summarize(trades, cal, bankroll=params.bankroll, reps=e.bootstrap_reps,
-                        block=e.block_days, seed=cfg.seed)
+    summary = summarize(
+        trades,
+        cal,
+        bankroll=params.bankroll,
+        reps=e.bootstrap_reps,
+        block=e.block_days,
+        seed=cfg.seed,
+    )
     by_lead = {}
     for d in cfg.decision_times:
         # Same trades, split by the decision time that opened them (not separate variants).
         sub = trades.filter(pl.col("decision_id") == d.id)
-        by_lead[d.id] = summarize(sub, cal, bankroll=params.bankroll, reps=e.bootstrap_reps // 2,
-                                  block=e.block_days, seed=cfg.seed)
+        by_lead[d.id] = summarize(
+            sub,
+            cal,
+            bankroll=params.bankroll,
+            reps=e.bootstrap_reps // 2,
+            block=e.block_days,
+            seed=cfg.seed,
+        )
     if trades.height:
         breakdowns(cfg, trades, segment)
     daily = daily_pnl(trades, cal)
     daily.write_csv(cfg.path("tables") / f"bt_daily_{segment}.csv")
     registry = VariantRegistry(cfg.path("tables") / "variant_registry.jsonl")
-    trial = np.array([v["sharpe_per_period"] for v in registry.load()
-                      if v["sharpe_per_period"] is not None])
+    trial = np.array(
+        [v["sharpe_per_period"] for v in registry.load() if v["sharpe_per_period"] is not None]
+    )
     dsr = deflated_sharpe(daily["pnl"].to_numpy() / params.bankroll, trial)
     rand = random_entry_baseline(panel, trades, fees, params, reps=200, seed=cfg.seed)
-    shuf = shuffled_outcome_pnl(cfg, panel, trades, reps=500) if trades.height else np.zeros(1)
+    shuf = shuffled_model_pnl(
+        cfg, segment, panel, fees, params, signal, frozen.get("blend_params", {}), reps=SHUFFLE_REPS
+    )
     out = {
-        "segment": segment, "signal": signal, "edge_threshold": thr, "summary": summary,
-        "by_decision_time": by_lead, "deflated_sharpe": dsr,
+        "segment": segment,
+        "signal": signal,
+        "edge_threshold": thr,
+        "summary": summary,
+        "by_decision_time": by_lead,
+        "deflated_sharpe": dsr,
         "baselines": {
             "random_entry_mean_pnl": float(rand.mean()),
             "random_entry_p05": float(np.percentile(rand, 5)),
             "random_entry_p95": float(np.percentile(rand, 95)),
             "share_random_beating_strategy": float((rand >= summary["total_pnl"]).mean()),
-            "shuffled_outcome_mean_pnl": float(shuf.mean()),
-            "shuffled_outcome_p05": float(np.percentile(shuf, 5)),
-            "shuffled_outcome_p95": float(np.percentile(shuf, 95)),
+            "shuffled_model_mean_pnl": float(shuf.mean()),
+            "shuffled_model_p05": float(np.percentile(shuf, 5)),
+            "shuffled_model_p95": float(np.percentile(shuf, 95)),
             "share_shuffled_beating_strategy": float((shuf >= summary["total_pnl"]).mean()),
         },
     }
@@ -492,8 +698,9 @@ def frozen_hash(cfg: Config) -> str:
 
 def _git_commit() -> str:
     try:
-        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
     except Exception:
         return "unknown"
 
@@ -514,11 +721,15 @@ def holdout_guard(cfg: Config) -> str:
             "allowed. Restore the frozen configuration to reproduce."
         )
     kind = "reproduction" if log_entries else "first_and_only_evaluation"
-    log_entries.append({
-        "evaluated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        "kind": kind, "frozen_hash": h, "git_commit": _git_commit(),
-        "holdout": [str(cfg.splits.holdout_start), str(cfg.splits.holdout_end)],
-    })
+    log_entries.append(
+        {
+            "evaluated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+            "kind": kind,
+            "frozen_hash": h,
+            "git_commit": _git_commit(),
+            "holdout": [str(cfg.splits.holdout_start), str(cfg.splits.holdout_end)],
+        }
+    )
     path.write_text(json.dumps(log_entries, indent=2) + "\n")
     return kind
 
@@ -529,10 +740,17 @@ def timing_leak_check(cfg: Config, segment: str = "validation") -> dict[str, Any
     fees = fee_schedule(cfg)
     base = pl.read_parquet(panel_path(cfg, segment))
     shifted = make_panel(cfg, segment, price_shift_hours=4.0, save=False)
-    out = {}
+    out: dict[str, Any] = {}
     for name, panel in (("as_of_decision", base), ("quotes_4h_later", shifted)):
-        _, summary, _ = run_variant(cfg, panel, fees, frozen["signal"], segment, None,
-                                    edge_threshold=frozen["edge_threshold"])
+        _, summary, _ = run_variant(
+            cfg,
+            panel,
+            fees,
+            frozen["signal"],
+            segment,
+            None,
+            edge_threshold=frozen["edge_threshold"],
+        )
         out[name] = {k: summary[k] for k in ("n_trades", "total_pnl", "sharpe")}
     out["results_differ"] = out["as_of_decision"] != out["quotes_4h_later"]
     write_json(cfg, f"timing_leak_check_{segment}.json", out)
@@ -540,6 +758,12 @@ def timing_leak_check(cfg: Config, segment: str = "validation") -> dict[str, Any
 
 
 __all__ = [
-    "backtest_final", "backtest_validation", "evaluate_market", "evaluate_skill",
-    "holdout_guard", "make_panel", "replace", "timing_leak_check",
+    "backtest_final",
+    "backtest_validation",
+    "evaluate_market",
+    "evaluate_skill",
+    "holdout_guard",
+    "make_panel",
+    "replace",
+    "timing_leak_check",
 ]

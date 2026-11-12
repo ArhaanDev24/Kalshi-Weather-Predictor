@@ -25,8 +25,13 @@ def test_every_fixture_market_parses(fixture_markets):
 
 
 def test_between_bucket_bounds():
-    m = {"ticker": "KXHIGHNY-26NOV10-B61.5", "strike_type": "between", "floor_strike": 61,
-         "cap_strike": 62, "yes_sub_title": "61° to 62°"}
+    m = {
+        "ticker": "KXHIGHNY-26NOV10-B61.5",
+        "strike_type": "between",
+        "floor_strike": 61,
+        "cap_strike": 62,
+        "yes_sub_title": "61° to 62°",
+    }
     b = parse_bucket(m)
     assert (b.lower_f, b.upper_f) == (61, 62)
     assert b.continuous_interval == (60.5, 62.5)
@@ -34,28 +39,48 @@ def test_between_bucket_bounds():
 
 
 def test_tails_are_strict_inequalities():
-    less = parse_bucket({"ticker": "KXHIGHNY-26NOV10-T61", "strike_type": "less",
-                         "cap_strike": 61, "yes_sub_title": "60° or below"})
+    less = parse_bucket(
+        {
+            "ticker": "KXHIGHNY-26NOV10-T61",
+            "strike_type": "less",
+            "cap_strike": 61,
+            "yes_sub_title": "60° or below",
+        }
+    )
     assert (less.lower_f, less.upper_f) == (None, 60)
     assert less.continuous_interval == (-math.inf, 60.5)
-    more = parse_bucket({"ticker": "KXHIGHNY-26NOV10-T68", "strike_type": "greater",
-                         "floor_strike": 68, "yes_sub_title": "69° or above"})
+    more = parse_bucket(
+        {
+            "ticker": "KXHIGHNY-26NOV10-T68",
+            "strike_type": "greater",
+            "floor_strike": 68,
+            "yes_sub_title": "69° or above",
+        }
+    )
     assert (more.lower_f, more.upper_f) == (69, None)
     assert more.continuous_interval == (68.5, math.inf)
     assert less.position == "lower_tail" and more.position == "upper_tail"
 
 
 def test_legacy_market_without_structured_fields():
-    m = {"ticker": "HIGHNY-21AUG06-T86", "subtitle": ">86°",
-         "rules_primary": "If the highest temperature recorded in Central Park, New York on "
-                          "August 6, 2021 is strictly greater than 86°F, then ..."}
+    m = {
+        "ticker": "HIGHNY-21AUG06-T86",
+        "subtitle": ">86°",
+        "rules_primary": "If the highest temperature recorded in Central Park, New York on "
+        "August 6, 2021 is strictly greater than 86°F, then ...",
+    }
     b = parse_bucket(m)
     assert (b.lower_f, b.upper_f) == (87, None)
 
 
 def test_subtitle_cross_check_catches_disagreement():
-    m = {"ticker": "X-26NOV10-B61.5", "strike_type": "between", "floor_strike": 61,
-         "cap_strike": 62, "yes_sub_title": "63° to 64°"}
+    m = {
+        "ticker": "X-26NOV10-B61.5",
+        "strike_type": "between",
+        "floor_strike": 61,
+        "cap_strike": 62,
+        "yes_sub_title": "63° to 64°",
+    }
     with pytest.raises(BucketParseError):
         parse_bucket(m)
 
@@ -67,8 +92,14 @@ def test_unknown_strike_type_raises():
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("61° to 62°", (61, 62)), ("60° or below", (None, 60)), ("69° or above", (69, None)),
-     ("23° or higher", (23, None)), (">86°", (87, None)), ("nonsense", None)],
+    [
+        ("61° to 62°", (61, 62)),
+        ("60° or below", (None, 60)),
+        ("69° or above", (69, None)),
+        ("23° or higher", (23, None)),
+        (">86°", (87, None)),
+        ("nonsense", None),
+    ],
 )
 def test_subtitle_parser(text, expected):
     b = bucket_from_subtitle(text)

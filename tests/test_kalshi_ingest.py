@@ -20,8 +20,8 @@ from tests.conftest import load_fixture
 def test_candles_carry_bid_and_ask_in_both_tiers():
     live = load_fixture("kalshi/candles_live_60.json")["candlesticks"]
     hist = load_fixture("kalshi/hist_candles_KXHIGHNY-25JAN15-B31.5_60.json")["candlesticks"]
-    a = normalize_candle(live[5])          # live tier: "*_dollars" / "*_fp" field names
-    b = normalize_candle(hist[len(hist) // 2])   # historical tier: bare field names
+    a = normalize_candle(live[5])  # live tier: "*_dollars" / "*_fp" field names
+    b = normalize_candle(hist[len(hist) // 2])  # historical tier: bare field names
     for row in (a, b):
         assert row["yes_bid"] is not None and row["yes_ask"] is not None
         assert 0 <= row["yes_bid"] <= row["yes_ask"] <= 1
@@ -46,12 +46,12 @@ def test_stitch_candles_across_cutoff_has_no_gaps_or_duplicates():
     older, newer = hist[: k + 1], hist[k - 1 :]
     stitched = stitch_candles(live=newer, historical=older)
     ts = [r["ts"] for r in stitched]
-    assert len(ts) == len(set(ts)) == len(hist)                      # no duplicates, no gaps
+    assert len(ts) == len(set(ts)) == len(hist)  # no duplicates, no gaps
     assert ts == sorted(ts)
     expected = [dt.datetime.fromtimestamp(c["end_period_ts"], dt.UTC) for c in hist]
     assert ts == expected
     by_ts = {r["ts"]: r for r in stitched}
-    assert by_ts[expected[k]]["source"] == "historical"              # archive wins overlaps
+    assert by_ts[expected[k]]["source"] == "historical"  # archive wins overlaps
     assert by_ts[expected[-1]]["source"] == "live"
 
 
@@ -62,7 +62,7 @@ def test_stitch_markets_dedupes_and_detects_conflicts():
     assert len(stitched) == len(hist)
     assert all(src == "historical" for _, src in stitched)
     extra = dict(hist[0], ticker="KXHIGHNY-26SEP06-B79.5")
-    assert ("live" in [s for _, s in stitch_markets([extra], hist)])
+    assert "live" in [s for _, s in stitch_markets([extra], hist)]
     bad = dict(hist[0], result="yes" if hist[0]["result"] == "no" else "no")
     with pytest.raises(ValueError):
         stitch_markets([bad], hist)
@@ -75,16 +75,23 @@ def test_market_rows_validate_against_schema(fixture_markets):
     assert out.height == df.height
     assert set(out["settlement_source"].unique()) == {"NWS", "TWC"}
     with pytest.raises(SchemaError):
-        validate("markets", pl.concat([df, df.head(1)]))             # duplicate primary key
+        validate("markets", pl.concat([df, df.head(1)]))  # duplicate primary key
     with pytest.raises(SchemaError):
         validate("markets", df.drop("result"))
 
 
 def test_settlement_source_regimes():
-    assert settlement_source("... recorded in Central Park, New York ... National Weather "
-                             "Service's Daily Climate Report ...") == "NWS"
-    assert settlement_source("... at New York City (CLINYC) ... according to The Weather "
-                             "Company ...") == "TWC"
+    assert (
+        settlement_source(
+            "... recorded in Central Park, New York ... National Weather "
+            "Service's Daily Climate Report ..."
+        )
+        == "NWS"
+    )
+    assert (
+        settlement_source("... at New York City (CLINYC) ... according to The Weather Company ...")
+        == "TWC"
+    )
     assert settlement_source("something else") == "UNKNOWN"
 
 

@@ -1,0 +1,59 @@
+# Scheduled paper trading. READ-ONLY: this job never authenticates with Kalshi and never
+# places orders. It logs the orders the frozen strategy would have sent at the live ask.
+#
+# Cron is in UTC. Decision times are local wall-clock (America/New_York), so each one is
+# scheduled twice (EDT = UTC-4, EST = UTC-5); `kwe paper-trade` exits without trading unless
+# the current local time is within 25 minutes of a configured decision time.
+#
+#   local 07:00 -> 11:02 / 12:02 UTC     local 15:00 -> 19:02 / 20:02 UTC
+#   local 12:00 -> 16:02 / 17:02 UTC     local 20:00 -> 00:02 / 01:02 UTC
+name: paper-trade
+on:
+  schedule:
+    - cron: "2 11,12 * * *"
+    - cron: "2 16,17 * * *"
+    - cron: "2 19,20 * * *"
+    - cron: "2 0,1 * * *"
+    - cron: "32 14 * * *"     # daily settlement + paper-report
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run even if now is not a configured decision time"
+        type: boolean
+        default: false
+permissions:
+  contents: write      # only to push append-only logs to the paper-logs branch
+concurrency:
+  group: paper-trade
+  cancel-in-progress: false
+jobs:
+  paper-trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the paper-logs branch into data/paper
+        run: |
+          git fetch origin paper-logs:paper-logs 2>/dev/null || true
+          if git show-ref --verify --quiet refs/heads/paper-logs; then
+            git worktree add data/paper paper-logs
+          else
+            git worktree add --orphan -b paper-logs data/paper
+          fi
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --no-dev
+      - name: Paper trade (hypothetical orders only)
+        if: github.event.schedule != '32 14 * * *'
+        run: uv run kwe paper-trade ${{ inputs.force && '--force' || '' }}
+      - name: Settle and report
+        run: uv run kwe paper-report
+      - name: Commit logs to paper-logs
+        working-directory: data/paper
+        run: |
+          git config user.name "paper-trader"
+          git config user.email "paper-trader@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "paper: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin paper-logs

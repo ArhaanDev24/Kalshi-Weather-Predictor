@@ -19,8 +19,14 @@ def test_documented_rounding_example():
 
 @pytest.mark.parametrize(
     ("price", "qty", "expected"),
-    [(0.50, 100, 1.75), (0.50, 1, 0.02), (0.10, 10, 0.07), (0.99, 1, 0.01), (0.37, 23, 0.38),
-     (0.01, 1, 0.01)],
+    [
+        (0.50, 100, 1.75),
+        (0.50, 1, 0.02),
+        (0.10, 10, 0.07),
+        (0.99, 1, 0.01),
+        (0.37, 23, 0.38),
+        (0.01, 1, 0.01),
+    ],
 )
 def test_taker_fee_table(price, qty, expected):
     # 0.07 * C * P * (1 - P), then rounded up to the next cent of total cost.
@@ -43,14 +49,20 @@ def test_multiplier_scales_fee():
 def test_schedule_applies_rule_in_force_on_each_date():
     sched = FeeSchedule(
         FeeRule(dt.datetime.min.replace(tzinfo=UTC), "quadratic", 1.0),
-        {"KXTEST": [FeeRule(dt.datetime(2025, 6, 1, tzinfo=UTC), "quadratic", 0.5),
-                    FeeRule(dt.datetime(2026, 1, 1, tzinfo=UTC), "quadratic", 2.0)]},
+        {
+            "KXTEST": [
+                FeeRule(dt.datetime(2025, 6, 1, tzinfo=UTC), "quadratic", 0.5),
+                FeeRule(dt.datetime(2026, 1, 1, tzinfo=UTC), "quadratic", 2.0),
+            ]
+        },
     )
     assert sched.rule("KXTEST", dt.datetime(2025, 1, 1, tzinfo=UTC)).multiplier == 1.0
     assert sched.rule("KXTEST", dt.datetime(2025, 6, 1, tzinfo=UTC)).multiplier == 0.5
     assert sched.rule("KXTEST", dt.datetime(2026, 3, 1, tzinfo=UTC)).multiplier == 2.0
     assert sched.rule("OTHER", dt.datetime(2026, 3, 1, tzinfo=UTC)).multiplier == 1.0
-    assert sched.taker_fee("KXTEST", dt.datetime(2026, 3, 1, tzinfo=UTC), 0.5, 100) == pytest.approx(3.5)
+    assert sched.taker_fee(
+        "KXTEST", dt.datetime(2026, 3, 1, tzinfo=UTC), 0.5, 100
+    ) == pytest.approx(3.5)
 
 
 def test_schedule_from_recorded_api_response():
@@ -59,8 +71,14 @@ def test_schedule_from_recorded_api_response():
     one = changes[0]
     at = dt.datetime.fromisoformat(one["scheduled_ts"].replace("Z", "+00:00"))
     latest = max(
-        (c for c in changes if c["series_ticker"] == one["series_ticker"]
-         and c["scheduled_ts"] <= one["scheduled_ts"]), key=lambda c: c["scheduled_ts"])
+        (
+            c
+            for c in changes
+            if c["series_ticker"] == one["series_ticker"]
+            and c["scheduled_ts"] <= one["scheduled_ts"]
+        ),
+        key=lambda c: c["scheduled_ts"],
+    )
     assert sched.rule(one["series_ticker"], at).multiplier == latest["fee_multiplier"]
     # No recorded change for the NYC series: the series default (quadratic x1) applies.
     assert sched.rule("KXHIGHNY", dt.datetime(2024, 1, 1, tzinfo=UTC)).multiplier == 1.0

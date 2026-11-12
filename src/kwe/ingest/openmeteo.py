@@ -21,7 +21,7 @@ import polars as pl
 from kwe.config import City, Config
 from kwe.ingest.http import CachedClient
 
-HOURLY_SCHEMA = {
+HOURLY_SCHEMA: dict[str, Any] = {
     "model": pl.String,
     "city": pl.String,
     "valid_ts": pl.Datetime("us", "UTC"),

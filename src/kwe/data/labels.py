@@ -16,7 +16,6 @@ from typing import Any
 
 import polars as pl
 
-
 SEARCH_LO, SEARCH_HI = -100, 200
 
 
@@ -83,7 +82,7 @@ def build_labels(markets: pl.DataFrame, cli: pl.DataFrame) -> pl.DataFrame:
             agree = in_bucket and (tmax_k is None or tmax_k == tmax_c)
             if not agree and reason == "ok":
                 src = ms[0]["settlement_source"]
-                kind = c["cli_report_type"]
+                kind = c["cli_report_type"] if c else "none"
                 if not in_bucket:
                     reason = f"cli_{kind}_outside_kalshi_bucket_{src}"
                 else:

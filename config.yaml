@@ -113,6 +113,9 @@ evaluation:
   bootstrap_reps: 2000
   block_days: 7
   reliability_bins: 10
+  # A snapshot counts as a market forecast only if every bucket is quoted two-sided with a
+  # spread no wider than this (mids of very wide quotes are not beliefs). DECISIONS D-014.
+  max_spread_for_implied: 0.30
 
 backtest:
   bankroll: 10000.0

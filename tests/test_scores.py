@@ -23,7 +23,7 @@ def test_crps_normal_reference_value():
 
 def test_crps_pmf_known_cases():
     assert crps_pmf(Pmf(5, np.array([1.0])), 5) == 0.0
-    assert crps_pmf(Pmf(5, np.array([1.0])), 8) == pytest.approx(3.0)   # |x - y| for a point mass
+    assert crps_pmf(Pmf(5, np.array([1.0])), 8) == pytest.approx(3.0)  # |x - y| for a point mass
     assert crps_pmf(Pmf(5, np.array([1.0])), 1) == pytest.approx(4.0)
     assert crps_pmf(Pmf(0, np.array([0.5, 0.5])), 0) == pytest.approx(0.25)
 
@@ -59,7 +59,8 @@ def test_murphy_decomposition_identity():
     y = (rng.random(5000) < p).astype(float)
     m = murphy_decomposition(p, y, 10)
     assert m["brier_binned"] == pytest.approx(
-        m["reliability"] - m["resolution"] + m["uncertainty"], abs=1e-12)
-    assert m["reliability"] < 0.002           # forecasts are calibrated by construction
+        m["reliability"] - m["resolution"] + m["uncertainty"], abs=1e-12
+    )
+    assert m["reliability"] < 0.002  # forecasts are calibrated by construction
     assert m["brier"] == pytest.approx(brier(p, y))
     assert skill_score(0.5, 1.0) == 0.5

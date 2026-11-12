@@ -9,6 +9,7 @@ kernel bandwidth is the one maximising training log-likelihood.
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 import numpy as np
 import polars as pl
@@ -30,7 +31,7 @@ class RawEnsemble(Model):
         self.bias: dict[tuple[str, str], float] = {}
         self.bandwidth: dict[str, float] = {}
 
-    def _members(self, features: Features) -> np.ndarray:  # type: ignore[type-arg]
+    def _members(self, features: Features) -> np.ndarray[Any, np.dtype[np.float64]]:
         did = features["decision_id"]
         vals = [
             float(features[c]) - self.bias[(did, c)]

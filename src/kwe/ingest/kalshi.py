@@ -64,9 +64,7 @@ class KalshiClient:
         self, cfg: Config, *, use_fallback_host: bool = False, offline: bool = False
     ) -> None:
         self.cfg = cfg
-        self.http = CachedClient(
-            cfg, "kalshi", cfg.kalshi.requests_per_second, offline=offline
-        )
+        self.http = CachedClient(cfg, "kalshi", cfg.kalshi.requests_per_second, offline=offline)
         # Both hosts serve the same API (docs: "API Environments"). Cache entries are keyed by
         # the canonical URL so a mirror download is reused by the main ingest.
         self.canonical = cfg.kalshi.base_url
@@ -306,7 +304,7 @@ def ingest_city(
     ``offline=True`` rebuilds the tables from the raw cache without any network access.
     """
     client = KalshiClient(cfg, offline=offline)
-    cutoff = client.cutoff()["market_settled_ts"]
+    log.info("kalshi.cutoff", market_settled_ts=str(client.cutoff().get("market_settled_ts")))
     raw_markets: list[tuple[dict[str, Any], str, str]] = []
     exclusions: list[dict[str, str]] = []
     notes: list[dict[str, str]] = []
@@ -342,15 +340,26 @@ def ingest_city(
             continue
         market_rows.append(row)
         if subtitle_mismatches(m, Bucket(row["lower_f"], row["upper_f"], row["strike_type"])):
-            notes.append({"event_ticker": m["event_ticker"],
-                          "reason": f"kept {m['ticker']}: subtitle contradicts rules; rules-derived "
-                                    "bounds reproduce Kalshi's settlement"})
-        if consistent_with_settlement(
-            m, Bucket(row["lower_f"], row["upper_f"], row["strike_type"])
-        ) is False:
-            notes.append({"event_ticker": m["event_ticker"],
-                          "reason": f"warning {m['ticker']}: result inconsistent with "
-                                    "expiration_value under parsed bounds"})
+            notes.append(
+                {
+                    "event_ticker": m["event_ticker"],
+                    "reason": f"kept {m['ticker']}: subtitle contradicts rules; rules-derived "
+                    "bounds reproduce Kalshi's settlement",
+                }
+            )
+        if (
+            consistent_with_settlement(
+                m, Bucket(row["lower_f"], row["upper_f"], row["strike_type"])
+            )
+            is False
+        ):
+            notes.append(
+                {
+                    "event_ticker": m["event_ticker"],
+                    "reason": f"warning {m['ticker']}: result inconsistent with "
+                    "expiration_value under parsed bounds",
+                }
+            )
         final = m.get("status") in FINAL_STATUSES
         intervals = [cfg.kalshi.candle_interval_minutes]
         if fine and row["date"] >= cfg.kalshi.fine_candles_from:
@@ -402,15 +411,30 @@ def ingest_city(
     events_df = pl.DataFrame(ev_rows, infer_schema_length=None)
     prices = pl.concat(price_frames, how="diagonal_relaxed") if price_frames else pl.DataFrame()
     cols = [
-        "market_ticker", "ts", "interval_min", "yes_bid", "yes_ask", "last", "volume",
-        "open_interest", "source",
+        "market_ticker",
+        "ts",
+        "interval_min",
+        "yes_bid",
+        "yes_ask",
+        "last",
+        "volume",
+        "open_interest",
+        "source",
     ]
     prices = prices.select(cols) if prices.height else pl.DataFrame(schema=dict.fromkeys(cols))
     client.http.close()
-    log.info("kalshi.done", city=city_id, markets=markets.height, prices=prices.height,
-             network=client.http.network_calls, cached=client.http.cache_hits)
+    log.info(
+        "kalshi.done",
+        city=city_id,
+        markets=markets.height,
+        prices=prices.height,
+        network=client.http.network_calls,
+        cached=client.http.cache_hits,
+    )
     return {
-        "markets": markets, "events": events_df, "prices": prices,
+        "markets": markets,
+        "events": events_df,
+        "prices": prices,
         "exclusions": pl.DataFrame(
             exclusions + notes, schema={"event_ticker": pl.String, "reason": pl.String}
         ),

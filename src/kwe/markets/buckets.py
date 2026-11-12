@@ -9,6 +9,7 @@ Legacy 2021-22 markets have no structured fields and are parsed from ticker + ru
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import math
 import re
 from dataclasses import dataclass
@@ -160,7 +161,7 @@ def consistent_with_settlement(market: dict[str, Any], bucket: Bucket) -> bool |
     v = float(value)
     if abs(v - round(v)) > 1e-6:
         return None
-    return bucket.contains(round(v)) == (result == "yes")
+    return bool(bucket.contains(round(v)) == (result == "yes"))
 
 
 def parse_bucket(market: dict[str, Any], *, strict: bool = True) -> Bucket:
@@ -195,7 +196,7 @@ def is_exhaustive(buckets: list[Bucket]) -> bool:
     bs = sorted(buckets, key=lambda b: -math.inf if b.lower_f is None else b.lower_f)
     if not bs or bs[0].lower_f is not None or bs[-1].upper_f is not None:
         return False
-    for a, b in zip(bs[:-1], bs[1:], strict=True):
+    for a, b in itertools.pairwise(bs):
         if a.upper_f is None or b.lower_f is None or b.lower_f != a.upper_f + 1:
             return False
     return True

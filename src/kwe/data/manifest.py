@@ -33,10 +33,10 @@ def table_entry(df: pl.DataFrame) -> dict[str, Any]:
 
 def write_manifest(cfg: Config) -> dict[str, Any]:
     clean = cfg.path("clean")
-    tables = {
-        p.stem: table_entry(pl.read_parquet(p)) for p in sorted(clean.glob("*.parquet"))
+    tables = {p.stem: table_entry(pl.read_parquet(p)) for p in sorted(clean.glob("*.parquet"))}
+    manifest = {
+        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "tables": tables,
     }
-    manifest = {"generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-                "tables": tables}
     (ROOT / "data_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest

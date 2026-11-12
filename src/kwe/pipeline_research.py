@@ -34,8 +34,17 @@ log = get_logger(__name__)
 # Ordered from simplest to most complex; each model is compared with all simpler ones.
 MODEL_ORDER = ["climatology", "mos", "raw_ensemble", "emos_pure", "emos", "gbm"]
 MOS_POINT_COLS = ["f_mos_gfs", "f_mos_nam"]
-GBM_EXTRA = ["nbs_spread", "gfs_age_h", "obs_max", "obs_last", "obs_n", "doy_sin", "doy_cos",
-             "lead_h", "ens_n"]
+GBM_EXTRA = [
+    "nbs_spread",
+    "gfs_age_h",
+    "obs_max",
+    "obs_last",
+    "obs_n",
+    "doy_sin",
+    "doy_cos",
+    "lead_h",
+    "ens_n",
+]
 
 
 def segment_dates(cfg: Config, segment: str) -> tuple[dt.date, dt.date]:
@@ -81,12 +90,8 @@ def model_factories(cfg: Config) -> dict[str, Callable[[], Model]]:
     return {
         "climatology": lambda: Climatology(cfg, history),
         "mos": lambda: named(SameDayTruncated(MosBaseline(cfg, MOS_POINT_COLS)), "mos"),
-        "raw_ensemble": lambda: named(
-            SameDayTruncated(RawEnsemble(cfg, members)), "raw_ensemble"
-        ),
-        "emos_pure": lambda: named(
-            Emos(cfg, "f_mos_gfs", same_day, use_obs=False), "emos_pure"
-        ),
+        "raw_ensemble": lambda: named(SameDayTruncated(RawEnsemble(cfg, members)), "raw_ensemble"),
+        "emos_pure": lambda: named(Emos(cfg, "f_mos_gfs", same_day, use_obs=False), "emos_pure"),
         "emos": lambda: named(SameDayTruncated(Emos(cfg, "f_mos_gfs", same_day)), "emos"),
         "gbm": lambda: named(SameDayTruncated(GbmQuantile(cfg, gbm_features)), "gbm"),
     }
@@ -97,8 +102,13 @@ def pmf_path(cfg: Config, segment: str) -> Any:
 
 
 def train(
-    cfg: Config, segment: str, *, features: pl.DataFrame | None = None,
-    models: list[str] | None = None, extra: pl.DataFrame | None = None, save: bool = True,
+    cfg: Config,
+    segment: str,
+    *,
+    features: pl.DataFrame | None = None,
+    models: list[str] | None = None,
+    extra: pl.DataFrame | None = None,
+    save: bool = True,
 ) -> pl.DataFrame:
     """Walk-forward pmfs for ``segment``. Single-city models: fit per city."""
     df = features if features is not None else pl.read_parquet(features_path(cfg))
@@ -111,8 +121,9 @@ def train(
             ex = extra.filter(pl.col("city") == city_id) if extra is not None else None
             if sub.is_empty():
                 continue
-            out.append(walk_forward(cfg, sub, factories[name], first_date=first, last_date=last,
-                                    extra=ex))
+            out.append(
+                walk_forward(cfg, sub, factories[name], first_date=first, last_date=last, extra=ex)
+            )
     pmfs = pl.concat(out)
     if save:
         path = pmf_path(cfg, segment)
@@ -132,19 +143,39 @@ def bucket_probabilities(pmfs: pl.DataFrame, markets: pl.DataFrame) -> pl.DataFr
     for r in pmfs.iter_rows(named=True):
         pmf = Pmf(r["pmf_lo"], np.asarray(r["pmf"], dtype=np.float64))
         for ticker, lo, hi in by_event.get((r["city"], r["date"]), []):
-            rows.append((r["model_id"], r["city"], r["date"], r["decision_id"], r["decision_ts"],
-                         ticker, pmf.prob(lo, hi)))
+            rows.append(
+                (
+                    r["model_id"],
+                    r["city"],
+                    r["date"],
+                    r["decision_id"],
+                    r["decision_ts"],
+                    ticker,
+                    pmf.prob(lo, hi),
+                )
+            )
     return pl.DataFrame(
-        rows, orient="row",
-        schema={"model_id": pl.String, "city": pl.String, "date": pl.Date,
-                "decision_id": pl.String, "decision_ts": pl.Datetime("us", "UTC"),
-                "bucket_ticker": pl.String, "prob": pl.Float64},
+        rows,
+        orient="row",
+        schema={
+            "model_id": pl.String,
+            "city": pl.String,
+            "date": pl.Date,
+            "decision_id": pl.String,
+            "decision_ts": pl.Datetime("us", "UTC"),
+            "bucket_ticker": pl.String,
+            "prob": pl.Float64,
+        },
     )
 
 
 def build_panel(
-    cfg: Config, pit: PointInTime, decisions: pl.DataFrame, predictions: pl.DataFrame,
-    *, price_shift_hours: float = 0.0,
+    cfg: Config,
+    pit: PointInTime,
+    decisions: pl.DataFrame,
+    predictions: pl.DataFrame,
+    *,
+    price_shift_hours: float = 0.0,
 ) -> pl.DataFrame:
     """One row per (decision, market): quote as-of the decision, model probabilities, outcome.
 
@@ -153,34 +184,52 @@ def build_panel(
     """
     markets = read_table(cfg, "markets")
     events = read_table(cfg, "events").select("event_ticker", "exhaustive", "n_markets")
-    base = decisions.select([*DECISION_KEYS, "event_ticker"]).join(
-        markets.select("event_ticker", "market_ticker", "lower_f", "upper_f", "result",
-                       "settlement_source"),
-        on="event_ticker",
-    ).join(events, on="event_ticker")
+    base = (
+        decisions.select([*DECISION_KEYS, "event_ticker"])
+        .join(
+            markets.select(
+                "event_ticker", "market_ticker", "lower_f", "upper_f", "result", "settlement_source"
+            ),
+            on="event_ticker",
+        )
+        .join(events, on="event_ticker")
+    )
     b = cfg.backtest
     q = base.with_columns(
         _real_ts=pl.col("decision_ts"),
         decision_ts=pl.col("decision_ts") + pl.duration(minutes=int(price_shift_hours * 60)),
     )
-    q = pit.prices_asof(q, interval_min=cfg.kalshi.candle_interval_minutes,
-                        max_age_hours=b.max_quote_age_hours)
-    q = pit.volume_window(q, interval_min=cfg.kalshi.candle_interval_minutes,
-                          hours=b.liquidity_window_hours)
-    q = q.with_columns(decision_ts=pl.col("_real_ts")).drop("_real_ts")
-    q = add_implied(q, ["event_ticker", "decision_id"])
-    wide = predictions.pivot(
-        "model_id", index=[*DECISION_KEYS, "bucket_ticker"], values="prob"
+    q = pit.prices_asof(
+        q, interval_min=cfg.kalshi.candle_interval_minutes, max_age_hours=b.max_quote_age_hours
     )
-    wide = wide.rename({c: f"p_{c}" for c in wide.columns
-                        if c not in (*DECISION_KEYS, "bucket_ticker")})
-    q = q.join(wide.rename({"bucket_ticker": "market_ticker"}),
-               on=[*DECISION_KEYS, "market_ticker"], how="left")
+    q = pit.volume_window(
+        q, interval_min=cfg.kalshi.candle_interval_minutes, hours=b.liquidity_window_hours
+    )
+    q = q.with_columns(decision_ts=pl.col("_real_ts")).drop("_real_ts")
+    q = add_implied(
+        q,
+        ["event_ticker", "decision_id"],
+        max_spread=cfg.evaluation.max_spread_for_implied,
+    )
+    wide = predictions.pivot("model_id", index=[*DECISION_KEYS, "bucket_ticker"], values="prob")
+    wide = wide.rename(
+        {c: f"p_{c}" for c in wide.columns if c not in (*DECISION_KEYS, "bucket_ticker")}
+    )
+    q = q.join(
+        wide.rename({"bucket_ticker": "market_ticker"}),
+        on=[*DECISION_KEYS, "market_ticker"],
+        how="left",
+    )
     return q.with_columns(
-        y=pl.when(pl.col("result") == "yes").then(1.0)
-        .when(pl.col("result") == "no").then(0.0).otherwise(None),
-        position=pl.when(pl.col("lower_f").is_null()).then(pl.lit("lower_tail"))
-        .when(pl.col("upper_f").is_null()).then(pl.lit("upper_tail"))
+        y=pl.when(pl.col("result") == "yes")
+        .then(1.0)
+        .when(pl.col("result") == "no")
+        .then(0.0)
+        .otherwise(None),
+        position=pl.when(pl.col("lower_f").is_null())
+        .then(pl.lit("lower_tail"))
+        .when(pl.col("upper_f").is_null())
+        .then(pl.lit("upper_tail"))
         .otherwise(pl.lit("middle")),
         spread=pl.col("yes_ask") - pl.col("yes_bid"),
     ).sort(["decision_ts", "event_ticker", "market_ticker"])
@@ -203,8 +252,13 @@ def event_scores(panel: pl.DataFrame, prob_cols: list[str], floor: float) -> pl.
         if y.sum() != 1:
             continue
         k = int(np.argmax(y))
-        base = {"city": g["city"][0], "date": g["date"][0], "decision_id": g["decision_id"][0],
-                "event_ticker": ev, "n_buckets": g.height}
+        base = {
+            "city": g["city"][0],
+            "date": g["date"][0],
+            "decision_id": g["decision_id"][0],
+            "event_ticker": ev,
+            "n_buckets": g.height,
+        }
         for c in prob_cols:
             if g[c].null_count():
                 continue
@@ -212,16 +266,24 @@ def event_scores(panel: pl.DataFrame, prob_cols: list[str], floor: float) -> pl.
             p = p / p.sum()
             cdf = np.cumsum(p)[:-1]
             obs = (np.arange(p.size - 1) >= k).astype(np.float64)
-            rows.append({**base, "forecaster": c.removeprefix("p_"),
-                         "log_loss": float(-np.log(p[k])),
-                         "rps": float(((cdf - obs) ** 2).sum()),
-                         "brier": float(((p - y) ** 2).mean())})
+            rows.append(
+                {
+                    **base,
+                    "forecaster": c.removeprefix("p_"),
+                    "log_loss": float(-np.log(p[k])),
+                    "rps": float(((cdf - obs) ** 2).sum()),
+                    "brier": float(((p - y) ** 2).mean()),
+                }
+            )
     return pl.DataFrame(rows, infer_schema_length=None)
 
 
 def pmf_scores(pmfs: pl.DataFrame, labels: pl.DataFrame, seed: int) -> pl.DataFrame:
     """Per (decision, model): CRPS, randomised PIT, predictive mean and sd."""
-    lab = {(r["city"], r["date"]): r["tmax_f"] for r in labels.drop_nulls("tmax_f").iter_rows(named=True)}
+    lab = {
+        (r["city"], r["date"]): r["tmax_f"]
+        for r in labels.drop_nulls("tmax_f").iter_rows(named=True)
+    }
     rng = np.random.default_rng(seed)
     rows = []
     for r in pmfs.iter_rows(named=True):
@@ -229,12 +291,19 @@ def pmf_scores(pmfs: pl.DataFrame, labels: pl.DataFrame, seed: int) -> pl.DataFr
         if y is None:
             continue
         pmf = Pmf(r["pmf_lo"], np.asarray(r["pmf"], dtype=np.float64))
-        rows.append({
-            "model_id": r["model_id"], "city": r["city"], "date": r["date"],
-            "decision_id": r["decision_id"], "crps": crps_pmf(pmf, int(y)),
-            "pit": pit_value(pmf, int(y), float(rng.random())),
-            "mean": pmf.mean(), "sd": pmf.std(), "abs_err": abs(pmf.mean() - y),
-        })
+        rows.append(
+            {
+                "model_id": r["model_id"],
+                "city": r["city"],
+                "date": r["date"],
+                "decision_id": r["decision_id"],
+                "crps": crps_pmf(pmf, int(y)),
+                "pit": pit_value(pmf, int(y), float(rng.random())),
+                "mean": pmf.mean(),
+                "sd": pmf.std(),
+                "abs_err": abs(pmf.mean() - y),
+            }
+        )
     return pl.DataFrame(rows, infer_schema_length=None)
 
 
@@ -251,7 +320,10 @@ def mean_with_ci(cfg: Config, df: pl.DataFrame, value: str) -> dict[str, float]:
     e = cfg.evaluation
     return block_bootstrap(
         (daily["s"].to_numpy().astype(np.float64), daily["n"].to_numpy().astype(np.float64)),
-        ratio_of_sums, reps=e.bootstrap_reps, block=e.block_days, seed=cfg.seed,
+        ratio_of_sums,
+        reps=e.bootstrap_reps,
+        block=e.block_days,
+        seed=cfg.seed,
     )
 
 
@@ -264,7 +336,9 @@ def skill_with_ci(cfg: Config, df: pl.DataFrame, value: str, ref: pl.DataFrame) 
     return block_bootstrap(
         (j["s"].to_numpy().astype(np.float64), j["r"].to_numpy().astype(np.float64)),
         lambda s, r: 1.0 - float(s.sum()) / float(r.sum()) if r.sum() else float("nan"),
-        reps=e.bootstrap_reps, block=e.block_days, seed=cfg.seed,
+        reps=e.bootstrap_reps,
+        block=e.block_days,
+        seed=cfg.seed,
     )
 
 
