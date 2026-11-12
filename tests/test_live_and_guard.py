@@ -1,0 +1,162 @@
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+
+from kwe.config import Config, Paths
+from kwe.live.paper_trader import best_levels, current_decision, write_logs
+from tests.conftest import load_fixture
+
+UTC = dt.UTC
+
+
+def with_paths(cfg: Config, root: Path) -> Config:
+    paths = Paths(
+        raw=root / "raw",
+        clean=root / "clean",
+        features=root / "features",
+        results=root / "results",
+        paper=root / "paper",
+        tables=root / "tables",
+        figures=root / "figures",
+    )
+    return cfg.model_copy(update={"paths": paths})
+
+
+def test_best_levels_from_recorded_orderbook():
+    book = load_fixture("kalshi/orderbook.json")["orderbook_fp"]
+    lv = best_levels(book)
+    best_no = max(float(p) for p, _ in book["no_dollars"])
+    assert lv["yes_ask"] == pytest.approx(1.0 - best_no)  # YES ask = 1 - best NO bid
+    assert lv["yes_ask_size"] > 0
+    if book.get("yes_dollars"):
+        assert lv["yes_bid"] == max(float(p) for p, _ in book["yes_dollars"])
+        assert lv["yes_bid"] < lv["yes_ask"]
+
+
+def test_best_levels_empty_book():
+    assert best_levels({}) == {
+        "yes_bid": None,
+        "yes_bid_size": 0.0,
+        "yes_ask": None,
+        "yes_ask_size": 0.0,
+    }
+
+
+def test_decision_time_matching_handles_dst(cfg):
+    city = cfg.cities["nyc"]
+    # 12:00 local is 16:00Z in summer (EDT) and 17:00Z in winter (EST).
+    summer, winter = dt.date(2026, 7, 10), dt.date(2026, 1, 10)
+    assert (
+        current_decision(
+            cfg, city, summer, dt.datetime(2026, 7, 10, 16, 2, tzinfo=UTC), force=False
+        )
+        == "D 12:00"
+    )
+    assert (
+        current_decision(
+            cfg, city, winter, dt.datetime(2026, 1, 10, 17, 2, tzinfo=UTC), force=False
+        )
+        == "D 12:00"
+    )
+    # The "wrong season" cron firing an hour off must not trade...
+    assert (
+        current_decision(
+            cfg, city, winter, dt.datetime(2026, 1, 10, 16, 2, tzinfo=UTC), force=False
+        )
+        is None
+    )
+    # ...unless forced, in which case the latest past decision time is used.
+    assert (
+        current_decision(cfg, city, winter, dt.datetime(2026, 1, 10, 16, 2, tzinfo=UTC), force=True)
+        == "D 07:00"
+    )
+    # D-1 20:00 for tomorrow's event
+    assert (
+        current_decision(
+            cfg, city, dt.date(2026, 7, 11), dt.datetime(2026, 7, 11, 0, 5, tzinfo=UTC), force=False
+        )
+        == "D-1 20:00"
+    )
+
+
+def test_decision_timestamps_in_utc(cfg):
+    city = cfg.cities["nyc"]
+    by_id = {d.id: d for d in cfg.decision_times}
+    assert by_id["D-1 20:00"].timestamp(dt.date(2026, 7, 11), city.tz) == dt.datetime(
+        2026, 7, 11, 0, 0, tzinfo=UTC
+    )
+    assert by_id["D 15:00"].timestamp(dt.date(2026, 1, 10), city.tz) == dt.datetime(
+        2026, 1, 10, 20, 0, tzinfo=UTC
+    )
+
+
+def test_paper_logs_are_append_only(cfg, tmp_path):
+    c = with_paths(cfg, tmp_path)
+    now = dt.datetime(2026, 11, 12, 17, 0, 3, tzinfo=UTC)
+    order = {
+        "run_ts": now,
+        "city": "nyc",
+        "date": dt.date(2026, 11, 12),
+        "decision_id": "D 12:00",
+        "event_ticker": "KXHIGHNY-26NOV12",
+        "market_ticker": "KXHIGHNY-26NOV12-B61.5",
+        "side": "yes",
+        "qty": 5.0,
+        "qty_desired": 9.0,
+        "price": 0.31,
+        "fee": 0.08,
+        "p_model": 0.4,
+        "p_signal": 0.38,
+        "edge": 0.054,
+        "displayed_depth": 5.0,
+        "signal": "gbm",
+    }
+    out = write_logs(c, now, [order], [], ["a note"])
+    assert out["orders"] == 1
+    assert (tmp_path / "paper" / "orders" / "20261112T170003Z.parquet").exists()
+    summary = (tmp_path / "paper" / "summary" / "2026-11-12.md").read_text()
+    assert "BUY YES 5 x KXHIGHNY-26NOV12-B61.5 @ 0.31" in summary and "a note" in summary
+    with pytest.raises(FileExistsError):  # an existing log file is never overwritten
+        write_logs(c, now, [order], [], [])
+    later = now + dt.timedelta(hours=3)
+    write_logs(c, later, [], [], [])
+    assert summary in (tmp_path / "paper" / "summary" / "2026-11-12.md").read_text()
+
+
+def test_holdout_guard_logs_once_and_refuses_changed_parameters(cfg, tmp_path):
+    from kwe.pipeline_analysis import holdout_guard
+
+    c = with_paths(cfg, tmp_path)
+    tables = tmp_path / "tables"
+    tables.mkdir(parents=True)
+    (tables / "frozen.json").write_text(json.dumps({"signal": "gbm", "edge_threshold": 0.05}))
+    assert holdout_guard(c) == "first_and_only_evaluation"
+    assert holdout_guard(c) == "reproduction"  # identical settings: allowed
+    log = json.loads((tables / "holdout_log.json").read_text())
+    assert [e["kind"] for e in log] == ["first_and_only_evaluation", "reproduction"]
+    # Changing the strategy after the holdout has been seen is refused...
+    (tables / "frozen.json").write_text(json.dumps({"signal": "gbm", "edge_threshold": 0.08}))
+    with pytest.raises(RuntimeError, match="already evaluated"):
+        holdout_guard(c)
+    # ...as is changing any model or backtest setting in the config.
+    (tables / "frozen.json").write_text(json.dumps({"signal": "gbm", "edge_threshold": 0.05}))
+    tweaked = c.model_copy(
+        update={"backtest": c.backtest.model_copy(update={"kelly_fraction": 0.5})}
+    )
+    with pytest.raises(RuntimeError):
+        holdout_guard(tweaked)
+    assert len(json.loads((tables / "holdout_log.json").read_text())) == 2
+
+
+def test_segments_never_overlap(cfg):
+    s = cfg.splits
+    assert s.start < s.validation_start < s.holdout_start <= s.holdout_end
+    assert s.segment(s.holdout_start) == "holdout"
+    assert s.segment(s.holdout_start - dt.timedelta(days=1)) == "validation"
+    assert s.segment(s.validation_start - dt.timedelta(days=1)) == "train"
+    share = ((s.holdout_end - s.holdout_start).days + 1) / ((s.holdout_end - s.start).days + 1)
+    assert 0.17 < share < 0.23

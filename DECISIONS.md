@@ -1,0 +1,197 @@
+# DECISIONS
+
+Every decision that shaped the data, the methodology or the scope, in the order it was made.
+"Differs from brief" marks places where reality did not match the project brief and what I did
+about it.
+
+## D-001 Kalshi base URL
+`https://external-api.kalshi.com/trade-api/v2` is the recommended production host
+(docs.kalshi.com, "API Environments"); `https://api.elections.kalshi.com/trade-api/v2` is
+"also supported" and serves identical payloads. The first is primary; the second is used as a
+mirror for bulk downloads. The raw cache is keyed by the canonical URL, so both hosts share it.
+
+## D-002 Rate limits
+Unauthenticated limits are not documented. Measured on 2026-11-11: 2 requests/s is sustained
+without 429s, 4 requests/s is throttled. The client uses a global limiter at 2 req/s with
+exponential backoff on 429/5xx. A full NYC download is roughly 14,000 calls (~2-3 hours).
+
+## D-003 Settlement source changed (differs from brief)
+The brief says settlement is the NWS Daily Climate Report. That was true until 2026-08-13.
+From the 2026-08-14 event onward every market's `rules_primary` reads "... recorded at New
+York City (CLINYC) ... according to The Weather Company", and the series' contract terms
+(GLOBALTEMPERATURE) rank the sources as TWC, then NWS. The station is unchanged (CLINYC,
+Central Park).
+
+What I did: each event carries a `settlement_source` regime (`NWS`/`TWC`) parsed from its own
+rules text; Kalshi's result remains the label in both regimes; the NWS CLI cross-check is run
+in both regimes and reported separately. In the TWC regime the CLI high agreed with Kalshi's
+settlement on every cross-checked day (see the label report), so the forecasting target is
+effectively unchanged, but that is an empirical finding, not a contractual guarantee.
+
+## D-004 Market structure by era (differs from brief)
+The brief assumes ~6 exhaustive buckets. Actual NYC history:
+
+| Dates | Structure |
+|---|---|
+| 2021-08-06 to 2022-04-26 | 1-2 "greater than X" threshold markets per day (no ladder) |
+| 2022-04-27 onward | exhaustive ladders: 2 open tails + 4 two-degree buckets (a few 5-market days) |
+
+Legacy events are listed under the `KXHIGHNY` series with `HIGHNY-*` tickers. Legacy markets
+have no `strike_type`/`floor_strike`/`cap_strike`; their bounds are parsed from the rules text
+and cross-checked against subtitles. Threshold-only days are used for model training and
+bucket-level scoring but cannot be scored as a multi-category forecast.
+
+## D-005 Subtitles sometimes contradict the rules
+A handful of 2021 markets have subtitles that disagree with the rules text (e.g.
+`HIGHNY-21NOV23-T42`: rules "strictly greater than 42°", subtitle "42° or higher"; Kalshi
+settled NO at an expiration value of 42, which only the rules reproduce). The rules are the
+contract. For legacy markets the rules-derived bounds are kept **only if** they reproduce
+Kalshi's own result given its published `expiration_value`; otherwise the market is excluded.
+Each kept case is logged in `data/clean/exclusions_kalshi.csv`. For structured markets a
+subtitle mismatch is always an exclusion.
+
+## D-006 No historical ensemble archive (differs from brief; the weaker alternative)
+Open-Meteo's Ensemble API only serves about the last 92 days (on 2026-11-11 the earliest
+accepted `start_date` was 2026-08-10; recorded in `tests/fixtures/openmeteo/ens_hist.json`).
+Extracting GEFS members from AWS GRIB2 for five years is on the order of millions of range
+requests and was not feasible.
+
+What I did: the "ensemble" is a **multi-model ensemble** of the deterministic guidance
+available at each decision time: GFS MOS, NAM MOS, NBM (IEM archive) and four global models
+from Open-Meteo's Previous Runs API (GFS from 2021; ECMWF IFS, ICON, GEM from early 2024).
+NBM's published temperature standard deviation (`tsd`) is kept as an additional spread
+measure. This is a weaker spread signal than a true 31- or 51-member ensemble, and the member
+set changes in early 2024. It is listed under limitations in the report.
+
+## D-007 Publication latencies (`available_at`)
+`available_at = cycle time + latency`, with latencies in `config.yaml`:
+
+| Source | Latency | Evidence |
+|---|---|---|
+| NBM text (NBS) | 2.0 h | S3 `LastModified` of `blend_nbstx` for 20 cycles 2021-2026: min 0.93 h, median 1.17 h, max 1.55 h; margin added |
+| GFS MOS (MAV) | 5.0 h | No archived issuance timestamps were reachable. Nominal NWS dissemination is about +4h00 to +4h30 after cycle time; +0.5 h margin. **Assumption.** |
+| NAM MOS (MET) | 4.0 h | Nominal dissemination about +2h50 to +3h15; margin. **Assumption.** |
+| Open-Meteo GFS / ICON | 6.0 h | Open-Meteo model-update documentation plus 1 h. **Assumption.** |
+| Open-Meteo ECMWF IFS | 9.0 h | as above. **Assumption.** |
+| Open-Meteo GEM | 8.0 h | as above. **Assumption.** |
+| METAR observations | 10 min | routine dissemination delay |
+
+The assumed latencies are deliberately on the slow side. RQ4's event study measures whether
+prices move *before* these availability times, which is the empirical check on them.
+
+## D-008 Open-Meteo Previous Runs are treated conservatively
+`temperature_2m_previous_dayN` for valid hour `h` comes from a run initialised at least
+`24·N` hours before `h`; there is no explicit cycle time. The point-in-time layer treats each
+value as initialised at exactly `h − 24N` (the latest possible) and adds the model's latency.
+For each hour of the climate day it uses the smallest `N ≥ 1` that satisfies
+`h − 24N + latency ≤ as_of`. `N = 0` (the spliced "best match" series) is never used.
+The Historical Forecast API is not used at all: it splices runs and has no usable issue time.
+Sanity check: with `N = 1` the raw daily-max MAE is 2.2-2.8 °F, growing with `N`, and no
+better than MOS at a 24 h lead (2.0-2.2 °F), so nothing analysis-like is leaking in.
+
+## D-009 Candles carry bid and ask; execution uses them
+Both live and historical candlesticks include `yes_bid` and `yes_ask` OHLC as well as trade
+prices (the two tiers use different field names; both are normalised). So the backtest fills
+at the actual closing ask of the last candle that ended at or before the decision time, and
+no trade-price proxy is needed. Candles are emitted only when the book or tape changes, so
+the last candle's close is the standing quote; quotes older than 6 hours are treated as
+missing.
+
+## D-010 Decision times (differs from brief's example)
+Markets open at 10:00 local on D-1, so a "D-1 10:00" decision would have no quote. The first
+decision time is **D-1 12:00**. The five are: D-1 12:00, D-1 20:00, D 07:00, D 12:00, D 15:00
+(local). At 07:00 the books are very wide (median spread tens of cents), which limits both
+the market-as-forecaster sample and trading at that time.
+
+## D-011 Sample splits, locked before any model was fit
+Locked 2026-11-11 in `config.yaml`:
+
+* training warm-up: 2021-08-06 to 2022-12-21 (never scored);
+* validation: 2022-12-22 to 2025-10-31 (all model, signal and threshold selection);
+* holdout: 2025-11-01 to 2026-11-10, the most recent 375 of 1,923 event dates (19.5%).
+
+The holdout guard hashes the splits, model settings, backtest settings, decision times,
+latencies and the frozen strategy, logs each evaluation to `reports/tables/holdout_log.json`,
+and refuses to run if any of them changed since the first evaluation. Re-running with
+identical settings is logged as a reproduction.
+
+The split dates were chosen when legacy bracket markets were not yet parsed (the ladder era
+then appeared to start on 2022-12-22). After fixing the parser the first ladders date from
+2022-04-27; I left the lock unchanged, so ladders from April to December 2022 are training
+data only.
+
+## D-012 Labels
+Primary label = Kalshi's result. Per event, the interval of settlement values consistent with
+every market's result is computed (this handles ladders and multi-threshold days alike).
+`tmax_f` (the integer used for training and CRPS) is Kalshi's `expiration_value` when
+published, otherwise the CLI high when it lies inside Kalshi's interval, otherwise null.
+A label is treated as known only from Kalshi's `settlement_ts`.
+
+## D-013 The observed maximum is a *soft* floor (measurement nuance)
+Same-day conditioning uses the highest METAR temperature so far (and 6-hour maximum groups
+whose window lies inside the climate day). ASOS temperatures are whole °F internally and are
+reported in 0.1 °C, so rounding the back-converted value recovers the integer °F. On the
+pre-holdout sample, the settlement value was nevertheless *below* that rounded maximum on 9 of
+1,543 days at D 15:00 (0.6%): seven by exactly 1 °F (whole-degree-Celsius reports and rounding
+at the report level), two by more (apparently erroneous observations). A hard floor would put
+probability zero on those outcomes, so the wrapper keeps 1% of the mass below the floor (the
+model's own shape there). The 1% was fixed from pre-holdout data only.
+
+## D-014 Market-implied probabilities
+Raw mid and overround-normalised mid are both stored. A snapshot counts as a market
+*forecast* only if every bucket has a two-sided quote no wider than 30 cents; the mid of a
+1c/60c quote is not a belief. The share of snapshots that qualify is reported per decision
+time. Trading does not use this filter (it needs only the ask of the side it buys).
+
+## D-015 Fees
+Taker fee = `multiplier × 0.07 × contracts × P × (1 − P)`, rounded as documented in
+"Fee Rounding" (trade fee up to $0.000001, then the balance change to whole cents); the
+documented worked example is a unit test. `GET /series/fee_changes?show_historical=true` has
+no entry for `KXHIGHNY` (the API's history starts 2025-10-04), and the series is currently
+`quadratic` with multiplier 1, so that rule is applied to all dates. **Assumption:** fees
+before the API's recorded history equalled today's schedule; the sensitivity grid includes
+fee multipliers of 0x and 2x. Only taker fills are modelled.
+
+## D-016 Liquidity cap
+Fills are capped at 10% of the contracts traded in that market during the hour *after* the
+decision. This looks forward by construction and is used only as a capacity limit, never as a
+signal. Whole contracts only.
+
+## D-017 Same-day information in EMOS
+The brief's EMOS has ensemble mean and MOS as predictors. For same-day decision times the
+running observed maximum is added as a mean predictor (and the truncation wrapper applied).
+The brief's exact specification is kept as `emos_pure` for comparison.
+
+## D-018 Model and strategy selection (validation only)
+Primary model = lowest pooled bucket log loss on validation among EMOS and GBM. Trading
+signal and threshold = highest annualised Sharpe among {EMOS, GBM, walk-forward blend of each
+with the market} × the threshold grid, requiring at least 100 trades. Every variant run is
+appended to `reports/tables/variant_registry.jsonl` by the engine and counted in the Deflated
+Sharpe Ratio.
+
+## D-019 Null model for the "shuffled labels" check
+Shuffling *outcomes* is not a valid no-skill null for a trading strategy: it also makes the
+market's prices uninformative, so fading confident prices looks profitable. The null used is
+the frozen strategy run on model forecasts permuted across days (what a model trained on
+shuffled labels amounts to: correct climatology, no day-specific information), with market
+and outcomes untouched. The unit test that established this is
+`test_leak_shuffled_model_collapses_to_no_skill`.
+
+## D-020 Paper trading labels
+The scheduled paper trader has no access to the multi-hour Kalshi history download, so it
+refits the frozen model on the trailing two years using NWS CLI highs as labels. This is
+justified by the label cross-check (agreement on essentially every day) and is re-checked by
+`kwe paper-report`, which settles against Kalshi's own results.
+
+## D-021 Additions to the library list
+* `pyyaml` (+ `types-PyYAML`): reads `config.yaml`.
+* `hatchling`: build backend so `kwe` is installed as a package with a console script.
+* `properscoring` is **not** used; CRPS is implemented in `kwe/eval/scores.py` and tested
+  against the closed-form Gaussian value and the energy form.
+
+## D-022 Report rendering
+`reports/report.qmd` is a Quarto document generated from the result tables by
+`reports/build_report.py` (no code runs inside the document, so every number in it comes from
+a committed table). Where Quarto is installed it renders HTML and PDF; installing Quarto in
+the build sandbox was not permitted, so there the same file is rendered to HTML with pandoc
+and to PDF with headless Chromium.
