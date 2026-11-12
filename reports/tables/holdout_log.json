@@ -8,5 +8,12 @@
       "2025-11-01",
       "2026-11-10"
     ]
+  },
+  {
+    "evaluated_at": "2026-11-12T04:28:01+00:00",
+    "kind": "protocol_correction_rerun",
+    "frozen_hash": "b2fbbe8d0d3a5ce5",
+    "git_commit": "db459b38a4af9f0c3e7fbd39ba2a77d5633e4433",
+    "note": "Same frozen signal and threshold; sizing uses only pre-decision information (DECISIONS D-023). No selection."
   }
 ]
