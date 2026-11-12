@@ -177,6 +177,6 @@ Each has a default I'll use if you just say "go".
 | M6 | done | EMOS, GBM (kept: beats EMOS on validation from 07:00 on), soft same-day floor (D-013) |
 | M7 | done | calibration, encompassing, Diebold-Mariano, event study |
 | M8 | done, with a correction | forward-looking liquidity cap found and corrected (D-023); red-flag investigation (D-024) |
-| M9 | done | report rendered with pandoc + Chromium because Quarto could not be installed in the sandbox (D-022) |
-| M10 | built and run once live | scheduled workflow is committed but has not yet run on GitHub |
+| M9 | done | committed renders use pandoc + Chromium; the `report` workflow renders the same file with Quarto on GitHub (D-022, D-028) |
+| M10 | done | scheduled on GitHub; two manual runs succeeded and committed logs to `paper-logs` (D-028) |
 | M11 | partial | Denver and Philadelphia replicated with the NYC-frozen strategy; Los Angeles, Miami, Austin and Chicago are configured in `config.cities.yaml` but their Kalshi downloads (about 3 more hours) were not completed |

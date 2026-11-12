@@ -282,3 +282,21 @@ one-contract entry of the lookahead-free run (D-023) is sold at the bid of its s
 decision time or no bid are held to settlement. Reported on validation and holdout next to
 hold-to-settlement for the same entries, whatever it shows; the holdout run is logged as a
 further disclosed look with no selection.
+
+## D-028 Verification of the remaining deliverables (2026-11-12)
+* **One-command reproduction.** `make setup && make all` was run in a fresh `git clone`
+  sharing only the raw download cache (`data/raw`). It completed, the holdout guard accepted
+  it as a reproduction (identical frozen settings), and every frozen-strategy, backtest,
+  corrected-protocol, encompassing and score table matched the committed one value for
+  value. The only differences came from data newer than the first run (one more listed
+  event; two more observation events in the event study).
+* **Quarto.** The `report` workflow renders `reports/report.qmd` with Quarto on GitHub (HTML
+  and PDF via Typst) from the committed tables. The committed `report.html`/`report.pdf` are
+  the pandoc/Chromium renders of the same file. Uploading the Quarto output as an artifact
+  failed because the account's artifact storage quota is full, so that step is non-fatal.
+* **Paper trading on GitHub.** The working branch is the repository's default branch, so the
+  schedule is active. Two manual runs succeeded; logs are committed to the `paper-logs`
+  branch. The first run exposed that the blend refused to price an event when a tail bucket
+  had no bid; an absent bid is now treated as zero, as in the backtest.
+* **Free-text `expiration_value`.** Some markets in other cities carry text in that field
+  ("70° to 71°", or a sentence about a report not being final). It is treated as missing.
