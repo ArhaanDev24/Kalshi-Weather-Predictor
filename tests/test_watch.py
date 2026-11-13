@@ -94,3 +94,14 @@ def test_watch_module_has_no_order_placement_or_auth():
     src = (watch.PAGE.parent / "watch.py").read_text().lower()
     for word in ("api_key", "authorization", "private_key", "/portfolio", "requests.post"):
         assert word not in src
+
+
+def test_with_cities_selects_and_extends_without_touching_the_strategy(cfg):
+    assert list(watch.with_cities(cfg, "nyc").cities) == ["nyc"]
+    every = watch.with_cities(cfg, "all")
+    assert set(every.cities) == {"nyc", "den", "phl", "lax", "mia", "aus", "chi"}
+    assert list(watch.with_cities(cfg, "chi,nyc").cities) == ["chi", "nyc"]
+    # Paths (and so the frozen NYC strategy file) are those of the base config.
+    assert every.paths == cfg.paths
+    with pytest.raises(ValueError, match="unknown city"):
+        watch.with_cities(cfg, "paris")

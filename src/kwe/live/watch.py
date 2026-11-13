@@ -37,6 +37,27 @@ PAGE = Path(__file__).with_name("watch.html")
 LOG_LINES = 200
 
 
+def with_cities(cfg: Config, cities: str) -> Config:
+    """``cfg`` restricted or extended to the requested city ids.
+
+    Ids not in ``cfg`` are taken from ``config.cities.yaml`` (the replication cities). All
+    cities are priced with the frozen strategy of ``cfg`` (NYC's), exactly as in ``kwe
+    replicate``; nothing else about ``cfg`` changes.
+    """
+    from kwe.config import ROOT, load_config
+
+    pool = dict(cfg.cities)
+    extra = ROOT / "config.cities.yaml"
+    if extra.exists():
+        for k, v in load_config(str(extra)).cities.items():
+            pool.setdefault(k, v)
+    wanted = list(pool) if cities.strip().lower() == "all" else [c for c in cities.split(",") if c]
+    unknown = [c for c in wanted if c not in pool]
+    if unknown or not wanted:
+        raise ValueError(f"unknown city id(s) {unknown}; available: {sorted(pool)}")
+    return cfg.model_copy(update={"cities": {c: pool[c] for c in wanted}})
+
+
 def bucket_label(lower: int | None, upper: int | None) -> str:
     if lower is None and upper is not None:
         return f"<={upper}"
@@ -150,14 +171,27 @@ class Watcher:
 
     # ------------------------------------------------------------------ cycles
     def refresh_model(self, now: dt.datetime) -> None:
-        self.say("model: fetching forecasts and observations, refitting ...")
+        """Refit city by city, refreshing the books after each so the page never goes stale."""
         self._publish(status="FITTING MODEL" if not self.forecasts else None)
-        forecasts, notes = forecast_open_events(self.cfg, self.client, self.strat, now, force=True)
-        self.forecasts = forecasts
+        for city_id, city in self.cfg.cities.items():
+            self.say(f"model: {city.name}: fetching forecasts and observations, refitting ...")
+            self._publish()
+            one = self.cfg.model_copy(update={"cities": {city_id: city}})
+            try:
+                forecasts, notes = forecast_open_events(
+                    one, self.client, self.strat, now, force=True
+                )
+            except Exception as exc:  # one city failing must not blank the others
+                self.say(f"ERROR: {city.name}: {exc!r}"[:300])
+                continue
+            self.forecasts = [f for f in self.forecasts if f.city_id != city_id] + forecasts
+            self.model_asof = self.model_asof or now  # shown as soon as one city is priced
+            for n in notes:
+                self.say(f"note: {n}")
+            self.say(f"model: {city.name}: priced {len(forecasts)} open event(s)")
+            if len(self.cfg.cities) > 1:
+                self.refresh_books(dt.datetime.now(dt.UTC))
         self.model_asof = now
-        for n in notes:
-            self.say(f"note: {n}")
-        self.say(f"model: priced {len(forecasts)} open event(s)")
 
     def refresh_books(self, now: dt.datetime) -> None:
         events: list[dict[str, Any]] = []

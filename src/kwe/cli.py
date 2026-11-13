@@ -224,11 +224,15 @@ def watch(
     refresh: float = typer.Option(30.0, help="Seconds between order-book refreshes."),
     model_refresh: float = typer.Option(15.0, help="Minutes between model refits."),
     host: str = typer.Option("127.0.0.1", help="Interface to bind (local only by default)."),
+    cities: str = typer.Option(
+        "nyc", help="Comma-separated city ids, or 'all' for NYC plus the six replication cities."
+    ),
 ) -> None:
     """Live terminal-style page: frozen strategy vs. live books (never places real orders)."""
-    from kwe.live.watch import serve
+    from kwe.live.watch import serve, with_cities
 
-    serve(load_config(), host=host, port=port, refresh_s=refresh, model_refresh_min=model_refresh)
+    cfg = with_cities(load_config(), cities)
+    serve(cfg, host=host, port=port, refresh_s=refresh, model_refresh_min=model_refresh)
 
 
 if __name__ == "__main__":
