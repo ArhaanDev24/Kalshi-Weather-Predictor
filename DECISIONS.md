@@ -345,3 +345,39 @@ Nothing is selected on these cities.
   (47 MB) had been committed by mistake. On the owner's instruction they were removed from
   the branch history (2026-11-13): the final tree is byte-identical, the history holds 21 MB
   of blobs instead of 68 MB, and all commit hashes changed.
+
+## D-031 Midnight highs: diagnosis and a pre-registered model variant (2026-11-13)
+**Observation (live page, NYC 13 Nov 2026).** At 23:36 local the night before, the model put
+69% on "49 or below" while the market priced 52-53 at 37%, then 75% an hour later. The day's
+high was being set just after midnight ahead of a cold front, and the evening was running
+warmer than the 24-hour-old forecasts.
+
+**Diagnosis on validation data only (22 Dec 2022 to 31 Oct 2025; the holdout was not used).**
+Days whose high occurs in the first two hours of the climate day are 8.5% of days. On them
+the GBM's CRPS at the two day-before decisions is 1.79 and 1.74, against 1.30 and 1.22 on other
+days; its log-loss gap to the market is 0.36 and 0.30 nats against 0.02 and 0.06; and the 31
+unit trades opened at D-1 20:00 on such days lost 6.2c per contract. Cause: for day-before
+decisions the model uses no observations at all, so it cannot see that the current temperature
+is above what the guidance expected, nor does it get the forecast for the first hours of the
+day as a separate input (only each source's daily maximum).
+
+**Two changes.**
+1. *Live only, no effect on any backtest number.* `same_day` is now "the decision is at or
+   after the start of the climate day" instead of "the decision id is a D one". At the five
+   configured times the two definitions agree; between them (the watch page after midnight)
+   the observed maximum is now used as the floor.
+2. *Model variant `gbm` with nowcast features* (`experimental.gbm_nowcast_features`, default
+   off). Three inputs, fixed here before any run, all through the point-in-time layer:
+   `obs_now` (latest temperature public at the decision, at most 3 hours old), `now_err`
+   (`obs_now` minus the mean of the eligible Open-Meteo forecasts for that hour) and
+   `start_gap` (mean over sources of forecast max in the first two hours of the climate day
+   minus forecast max from hour 6 on). No hyperparameter changes.
+
+**Protocol.** The variant is evaluated on validation only (`config.v2.yaml`,
+`reports/tables_v2`). Adoption rule, fixed now: it replaces the model in the *live* paper
+trader and watch page if its validation CRPS is lower than the current GBM's at both
+day-before decision times and pooled. The blend weights are then re-estimated on validation
+with the variant; signal and threshold stay as frozen. The holdout is **not** evaluated with
+the variant: the report's holdout results remain those of the frozen model, `kwe holdout`
+refuses to run with the flag on, and the forward paper-trading record is the variant's
+out-of-sample test.
