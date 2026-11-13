@@ -69,6 +69,19 @@ decision. That quietly made the profitable trades bigger. It reported +$6,287 on
 the corrected, lookahead-free versions above are the ones to use. The correction was
 committed before I looked at the holdout again.
 
+**9. The model has a blind spot the market does not: midnight highs.**
+On about 8% of days the high is set in the first two hours of the day, usually ahead of a cold
+front. The evening before such days the model's error is about 40% larger than usual and its
+gap to the market five times larger, because it does not look at the current temperature
+when forecasting tomorrow. Giving it three "how is it going right now" inputs, chosen and
+tested on validation data only, improves it everywhere a little (CRPS 1.025 against 1.058)
+and on those days somewhat more, but the market still handles them far better. This variant
+runs in the live paper trader from 13 November 2026; none of the results above use it.
+
+**10. The live paper-trading record starts on 13 November 2026.**
+GitHub ran the scheduled paper trades hours late, and the trader skipped them all. It now
+records each decision time at the first run after it and logs how late that run was.
+
 ## Data quality notes
 
 * Kalshi's settlement matched the NWS climate report on 1,916 of 1,917 cross-checked days.

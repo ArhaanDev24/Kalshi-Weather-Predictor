@@ -1,0 +1,37 @@
+{
+  "primary_model": "gbm",
+  "blend_params": {
+    "D-1 12:00": [
+      0.30028033305865126,
+      0.38900972935744127,
+      0.8143026255710891
+    ],
+    "D-1 20:00": [
+      0.21338750935350068,
+      0.3440990194294731,
+      0.7954764252546258
+    ],
+    "D 07:00": [
+      0.41052816207273046,
+      0.5035521736483032,
+      0.8535051882784742
+    ],
+    "D 12:00": [
+      0.2649146456902443,
+      0.31835564205181177,
+      0.9194110004017841
+    ],
+    "D 15:00": [
+      0.2165311055738685,
+      0.24303405806953046,
+      1.0764982584734253
+    ]
+  },
+  "signal": "blend_gbm",
+  "edge_threshold": 0.03,
+  "kelly_fraction": 0.25,
+  "selected_on": "validation",
+  "selection_rule": "max annualised Sharpe among signals x thresholds with >= 100 trades",
+  "n_variants_tried": 186,
+  "model_variant": "gbm_nowcast_features (D-031): validation only, never on holdout"
+}

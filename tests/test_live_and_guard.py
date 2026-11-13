@@ -10,6 +10,7 @@ from kwe.config import Config, Paths
 from kwe.live.paper_trader import (
     best_levels,
     current_decision,
+    live_config,
     pending_decision,
     recorded_decisions,
     write_logs,
@@ -229,3 +230,22 @@ def test_holdout_refuses_an_experimental_model_variant(cfg, tmp_path):
     with pytest.raises(RuntimeError, match="must not be scored"):
         holdout_guard(v2)
     assert not (tmp_path / "tables" / "holdout_log.json").exists()
+
+
+def test_live_config_follows_the_adoption_pointer_but_keeps_the_paper_log(cfg, tmp_path):
+    c = with_paths(cfg, tmp_path)
+    (tmp_path / "tables").mkdir(parents=True)
+    assert live_config(c) is c  # no pointer: the frozen configuration is used as is
+    (tmp_path / "tables" / "live_variant.json").write_text(json.dumps({"config": "config.v2.yaml"}))
+    live = live_config(c)
+    assert live.experimental.gbm_nowcast_features is True
+    assert live.paths.paper == c.paths.paper  # one paper record, whatever the model
+    assert live.cities == c.cities
+    # Everything that defines the frozen, holdout-evaluated strategy is identical.
+    assert (live.models, live.splits, live.backtest, live.decision_times, live.latency_hours) == (
+        c.models,
+        c.splits,
+        c.backtest,
+        c.decision_times,
+        c.latency_hours,
+    )

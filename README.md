@@ -153,7 +153,24 @@ protocol. Treat it as a display, not as evidence.
 event, snapshots live order books, and logs the orders the strategy would send at the current
 ask, limited to the displayed depth. `uv run kwe paper-report` settles them against Kalshi's
 results and compares realised edge with the backtest. `.github/workflows/paper_trade.yml`
-schedules both and commits the append-only logs to a `paper-logs` branch.
+runs both hourly and commits the append-only logs to a `paper-logs` branch.
+
+Two things to know about the live side:
+
+* **Scheduled runs are late.** GitHub starts them one to five hours after the cron time, so
+  each decision time is recorded once, at the first run after it, with `minutes_late` logged.
+  Only fills within 25 minutes of a decision time are comparable with the backtest; the paper
+  report shows on-time and late fills separately.
+* **The live model has three extra inputs.** The frozen model handles days whose high falls
+  just after midnight badly (about 8% of days; it ignores the evening's observations). A variant
+  that sees the current temperature, how wrong the guidance is right now, and whether the
+  guidance itself expects a midnight high was chosen on validation data only (CRPS 1.025
+  against 1.058) and is used by `paper-trade` and `watch` since 13 Nov 2026
+  (`reports/tables/live_variant.json`, DECISIONS D-031). It helps on those days (CRPS 1.63
+  against 1.74 the evening before) without closing the gap to the market. It was never scored
+  on the holdout, and every number in the report is still the frozen model's. Delete the
+  pointer file to run the frozen model live. `KWE_CONFIG=config.v2.yaml uv run kwe variant`
+  reproduces the comparison.
 
 ## Assumptions
 

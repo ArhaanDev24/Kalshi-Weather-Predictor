@@ -368,6 +368,7 @@ As a forecaster the market again beats the model: pooled holdout log loss 0.96 a
 * **Fee history.** Today's fee schedule is applied to all dates; the API has no earlier record for this series.
 * **Settlement source.** Since August 2026 Kalshi settles on The Weather Company's data. It has matched the NWS report on every day so far, but the contract no longer guarantees that.
 * **Hold to settlement is required.** Exiting at the next decision time loses money, so capital is tied up until settlement and the result cannot be realised early.
+* **Midnight highs.** On 8.4% of validation days the high falls in the first two hours of the climate day. The evening before, the model's CRPS on those days is 1.74 against 1.22 on other days, and its log-loss gap to the market 0.29 nats against 0.06: it uses no observations for day-before decisions. A variant with three nowcast inputs, selected on validation only, lowers pooled CRPS from 1.058 to 1.025 and the midnight-high figure to 1.63, without closing the gap to the market. It runs in the live paper trader; it was not evaluated on the holdout and no result in this report uses it.
 * **Regime dependence.** The market's microstructure changed (spreads from about five cents to one). An edge that appears with that change may disappear the same way.
 
 ## 7. Conclusion

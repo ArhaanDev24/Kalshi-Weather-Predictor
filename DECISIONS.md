@@ -381,3 +381,28 @@ with the variant; signal and threshold stay as frozen. The holdout is **not** ev
 the variant: the report's holdout results remain those of the frozen model, `kwe holdout`
 refuses to run with the flag on, and the forward paper-trading record is the variant's
 out-of-sample test.
+
+**Outcome (validation only).** The variant passes the adoption rule: CRPS 1.025 against 1.058
+pooled, 1.316 against 1.340 at D-1 12:00 and 1.233 against 1.266 at D-1 20:00. It is a partial
+fix, not a cure. On midnight-high days its D-1 20:00 CRPS falls from 1.74 to 1.63, still far
+above the 1.20 of other days, and its log-loss gap to the market on those days only narrows
+from 0.30 to 0.27 nats: the market still handles them much better. The strategy's validation
+edge is unchanged (+1.1c [-2.3c, +4.2c] on 860 trades against +1.3c [-3.1c, +4.3c] on 662).
+Tables: `reports/tables_v2/variant_vs_frozen_validation.csv`, `variant_decision.json`.
+
+**Adopted for live use on 2026-11-13** (`reports/tables/live_variant.json`): the paper trader
+and the watch page now run the variant with blend weights re-estimated on validation;
+signal and threshold are unchanged. Every backtest, the holdout and the report keep the
+frozen model. Paper orders before this date came from the frozen model.
+
+## D-032 Scheduled paper trading was recording nothing (2026-11-13)
+GitHub starts scheduled workflows late: the five runs so far began 1.5 to 5 hours after their
+cron time. The paper trader only acted within 25 minutes of a decision time, so every
+scheduled run logged "no open event at a configured decision time" and the record consisted
+of one manually forced order. Fix: a run now records each event's most recent decision time
+once, at the first run after it, and stores `minutes_late` with every book row and order;
+the workflow runs hourly; `kwe paper-report` reports on-time (within 25 minutes) and late
+fills separately. A late fill uses information as of the run, not as of the decision time,
+so it is a forward test of the strategy but not of the backtest's exact timing; only the
+on-time subset is comparable with the backtest by decision time.
+

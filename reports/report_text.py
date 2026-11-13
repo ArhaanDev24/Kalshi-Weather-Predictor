@@ -447,6 +447,34 @@ def main() -> None:
             "replicate`), but the replication had not completed when this report was built."
         )
 
+    vd = js("variant_decision.json", HERE / "tables_v2")
+    if vd:
+        vc = csv("variant_vs_frozen_validation.csv", HERE / "tables_v2")
+
+        def vrow(model: str, did: str, days: str) -> dict[str, Any]:
+            return row(vc, model=model, decision_id=did, days=days)
+
+        mh_f, mh_v = (
+            vrow("frozen", "D-1 20:00", "midnight_high"),
+            vrow("variant", "D-1 20:00", "midnight_high"),
+        )
+        ot_f = vrow("frozen", "D-1 20:00", "other")
+        share = vrow("frozen", "all", "midnight_high")["n"] / vrow("frozen", "all", "all")["n"]
+        midnight_bullet = (
+            f"* **Midnight highs.** On {share:.1%} of validation days the high falls in the "
+            "first two hours of the climate day. The evening before, the model's CRPS on those "
+            f"days is {mh_f['crps']:.2f} against {ot_f['crps']:.2f} on other days, and its "
+            f"log-loss gap to the market {mh_f['log_loss_minus_market']:.2f} nats against "
+            f"{ot_f['log_loss_minus_market']:.2f}: it uses no observations for day-before "
+            "decisions. A variant with three nowcast inputs, selected on validation only, "
+            f"lowers pooled CRPS from {vd['crps']['all']['frozen']:.3f} to "
+            f"{vd['crps']['all']['variant']:.3f} and the midnight-high figure to "
+            f"{mh_v['crps']:.2f}, without "
+            "closing the gap to the market. It runs in the live paper trader; it was not "
+            "evaluated on the holdout and no result in this report uses it.\n"
+        )
+    else:
+        midnight_bullet = ""
     v["limitations_text"] = (
         "* **A short record.** The positive trading result covers the twelve months from "
         "November 2025 in NYC and about twenty-two months (from January 2025) in six "
@@ -472,7 +500,8 @@ def main() -> None:
         "guarantees that.\n"
         "* **Hold to settlement is required.** Exiting at the next decision time loses money, "
         "so capital is tied up until settlement and the result cannot be realised early.\n"
-        "* **Regime dependence.** The market's microstructure changed (spreads from about five "
+        + midnight_bullet
+        + "* **Regime dependence.** The market's microstructure changed (spreads from about five "
         "cents to one). An edge that appears with that change may disappear the same way."
     )
     v["conclusion_text"] = (

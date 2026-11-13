@@ -1,0 +1,6 @@
+{
+  "config": "config.v2.yaml",
+  "adopted_on": "2026-11-13",
+  "decision": "DECISIONS.md D-031",
+  "note": "GBM with nowcast inputs, selected on validation only and never scored on the holdout. Used by the paper trader and the watch page; backtests and the report use the frozen model."
+}

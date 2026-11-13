@@ -212,6 +212,31 @@ def history_grid(cfg: Config, city_id: str, city: City, pit: PointInTime) -> pl.
     )
 
 
+LIVE_VARIANT_FILE = "live_variant.json"
+
+
+def live_config(cfg: Config) -> Config:
+    """Config the live tools (paper trader, watch page) should run.
+
+    If ``<tables>/live_variant.json`` names a variant config that was adopted for live use
+    (DECISIONS D-031), that config is returned with ``cfg``'s paper-log directory, so the
+    paper record stays in one place. Otherwise ``cfg`` is returned unchanged. Backtests and
+    the holdout never call this.
+    """
+    from kwe.config import load_config
+
+    pointer = cfg.path("tables") / LIVE_VARIANT_FILE
+    if not pointer.exists():
+        return cfg
+    variant = load_config(json.loads(pointer.read_text())["config"])
+    return variant.model_copy(
+        update={
+            "paths": variant.paths.model_copy(update={"paper": cfg.paths.paper}),
+            "cities": cfg.cities,
+        }
+    )
+
+
 @dataclass
 class Strategy:
     """The frozen strategy as the paper trader applies it."""
@@ -305,6 +330,10 @@ def forecast_open_events(
                 if forced is None:
                     continue
                 did = forced
+                at = next(d for d in cfg.decision_times if d.id == did).timestamp(
+                    rows[0]["date"], city.tz
+                )
+                late = max(0.0, (now - at).total_seconds() / 60.0)
             todo.append((ev["event_ticker"], rows, did, late))
         if not todo:
             notes.append(f"{city_id}: no open event with an unrecorded decision time")
@@ -490,6 +519,7 @@ def price_event(
 
 
 def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
+    cfg = live_config(cfg)
     now = now or dt.datetime.now(dt.UTC)
     strat = Strategy.load(cfg)
     client = KalshiClient(cfg)

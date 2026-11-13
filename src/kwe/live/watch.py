@@ -28,7 +28,13 @@ from typing import Any
 
 from kwe.config import Config
 from kwe.ingest.kalshi import KalshiClient
-from kwe.live.paper_trader import EventForecast, Strategy, forecast_open_events, price_event
+from kwe.live.paper_trader import (
+    EventForecast,
+    Strategy,
+    forecast_open_events,
+    live_config,
+    price_event,
+)
 from kwe.log import get_logger
 from kwe.markets.fees import fee_per_contract_approx
 
@@ -154,7 +160,8 @@ class Watcher:
             "status": status,
             "now": dt.datetime.now(dt.UTC).isoformat(),
             "started": self.started.isoformat(),
-            "signal": self.strat.signal,
+            "signal": self.strat.signal
+            + (" + nowcast inputs" if self.cfg.experimental.gbm_nowcast_features else ""),
             "edge_threshold": p.edge_threshold,
             "bankroll": p.bankroll,
             "kelly_fraction": p.kelly_fraction,
@@ -338,7 +345,7 @@ def serve(
     refresh_s: float = 30.0,
     model_refresh_min: float = 15.0,
 ) -> None:
-    watcher = Watcher(cfg, refresh_s=refresh_s, model_refresh_min=model_refresh_min)
+    watcher = Watcher(live_config(cfg), refresh_s=refresh_s, model_refresh_min=model_refresh_min)
     thread = threading.Thread(target=watcher.loop, name="kwe-watch", daemon=True)
     thread.start()
     server = ThreadingHTTPServer((host, port), make_handler(watcher))

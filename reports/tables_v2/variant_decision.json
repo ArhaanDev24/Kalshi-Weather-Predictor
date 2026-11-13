@@ -1,0 +1,73 @@
+{
+  "adoption_rule": "variant CRPS lower pooled and at every day-before decision time",
+  "checks": {
+    "all": true,
+    "D-1 12:00": true,
+    "D-1 20:00": true
+  },
+  "adopt_for_live": true,
+  "crps": {
+    "all": {
+      "frozen": 1.0584962768042891,
+      "variant": 1.0245456918878237
+    },
+    "D-1 12:00": {
+      "frozen": 1.3404175397420326,
+      "variant": 1.3163209782443288
+    },
+    "D-1 20:00": {
+      "frozen": 1.2658522420367397,
+      "variant": 1.2330069678291196
+    }
+  },
+  "unit_validation": {
+    "frozen": {
+      "n_trades": 662,
+      "n_days_traded": 347,
+      "pnl_per_contract": 0.01293051359516615,
+      "pnl_per_contract_lo": -0.03068284961194247,
+      "pnl_per_contract_hi": 0.04317916796304714,
+      "predicted_edge_per_contract": 0.05321776162934357,
+      "fee_per_contract": 0.017598187311178248,
+      "mean_price": 0.5933383685800605,
+      "hit_rate": 0.6238670694864048,
+      "hit_rate_lo": 0.5730049923195084,
+      "hit_rate_hi": 0.6600675039281505,
+      "deflated_sharpe": {
+        "sharpe_per_period": 0.01952702254138875,
+        "n_trials": 186.0,
+        "var_trial_sharpes": 0.00019895242242526533,
+        "expected_max_sharpe": 0.03867203489364509,
+        "psr_vs_zero": 0.7342594422201141,
+        "deflated_sharpe": 0.2697712085300601
+      },
+      "sharpe": 0.37306324183192463,
+      "sharpe_lo": -0.8099970417310564,
+      "sharpe_hi": 1.3880788017937704
+    },
+    "variant": {
+      "n_trades": 860,
+      "n_days_traded": 407,
+      "pnl_per_contract": 0.01105813953488371,
+      "pnl_per_contract_lo": -0.022767774352805564,
+      "pnl_per_contract_hi": 0.04230304212418928,
+      "predicted_edge_per_contract": 0.05468183575836805,
+      "fee_per_contract": 0.01766279069767442,
+      "mean_price": 0.5794186046511628,
+      "hit_rate": 0.608139534883721,
+      "hit_rate_lo": 0.5669372710572039,
+      "hit_rate_hi": 0.642106143284633,
+      "deflated_sharpe": {
+        "sharpe_per_period": 0.019918882953995437,
+        "n_trials": 186.0,
+        "var_trial_sharpes": 0.00019895242242526533,
+        "expected_max_sharpe": 0.03867203489364509,
+        "psr_vs_zero": 0.7387775329411196,
+        "deflated_sharpe": 0.2735370253737214
+      },
+      "sharpe": 0.38054972450294067,
+      "sharpe_lo": -0.7187700571363712,
+      "sharpe_hi": 1.4985517101035353
+    }
+  }
+}
