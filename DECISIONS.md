@@ -342,5 +342,7 @@ Nothing is selected on these cities.
   all seven cities (`--cities all`), each refit on its own trailing window as the paper trader
   does, whereas `kwe replicate` fits the cities pooled; the two therefore need not agree.
 * **Repository history.** Derived Parquet files under `data/cities/` and `data/stress/`
-  (47 MB) had been committed by mistake. They were removed from the branch history with the
-  owner's go-ahead; file contents of every other path are unchanged, commit hashes are new.
+  (47 MB) were committed by mistake in earlier commits and are still in the branch history.
+  They are untracked and ignored now. A rewritten history without them was prepared and
+  verified locally (identical final tree, 21 MB of blobs instead of 68 MB), but the force-push
+  it needs was not permitted in the working session, so the history is unchanged.
