@@ -218,5 +218,18 @@ def paper_report() -> None:
     _show("paper-report", run(load_config()))
 
 
+@app.command()
+def watch(
+    port: int = typer.Option(8787, help="Local port for the page."),
+    refresh: float = typer.Option(30.0, help="Seconds between order-book refreshes."),
+    model_refresh: float = typer.Option(15.0, help="Minutes between model refits."),
+    host: str = typer.Option("127.0.0.1", help="Interface to bind (local only by default)."),
+) -> None:
+    """Live terminal-style page: frozen strategy vs. live books (never places real orders)."""
+    from kwe.live.watch import serve
+
+    serve(load_config(), host=host, port=port, refresh_s=refresh, model_refresh_min=model_refresh)
+
+
 if __name__ == "__main__":
     app()

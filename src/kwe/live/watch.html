@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KWE Paper Terminal</title>
+<style>
+  :root {
+    --bg: #050805;
+    --fg: #35e06a;
+    --hi: #b6ffcb;
+    --dim: #1f8a43;
+    --amber: #ffb000;
+    --red: #ff5a4d;
+    --glow: rgba(53, 224, 106, 0.45);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #000; }
+  body {
+    color: var(--fg);
+    font-family: "IBM Plex Mono", "DejaVu Sans Mono", "Cascadia Mono", Menlo, Consolas,
+      "Courier New", monospace;
+    font-size: 15px;
+    line-height: 1.35;
+    padding: 16px;
+  }
+  .crt {
+    position: relative;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 22px 24px 28px;
+    background: radial-gradient(ellipse at center, #0a140c 0%, var(--bg) 70%, #020302 100%);
+    border: 2px solid #123a1d;
+    border-radius: 18px;
+    box-shadow: 0 0 0 6px #0a0f0b, 0 0 60px rgba(53, 224, 106, 0.12),
+      inset 0 0 90px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+  }
+  /* scanlines */
+  .crt::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.28) 3px, rgba(0,0,0,0) 4px);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .scroll { overflow-x: auto; position: relative; z-index: 1; }
+  pre {
+    margin: 0;
+    font: inherit;
+    white-space: pre;
+    text-shadow: 0 0 6px var(--glow);
+    min-width: max-content;
+  }
+  .hi { color: var(--hi); font-weight: 700; }
+  .dim { color: var(--dim); }
+  .amber { color: var(--amber); text-shadow: 0 0 7px rgba(255, 176, 0, 0.5); }
+  .red { color: var(--red); text-shadow: 0 0 7px rgba(255, 90, 77, 0.45); }
+  .inv { background: var(--fg); color: #031006; text-shadow: none; font-weight: 700; }
+  .inv.amber { background: var(--amber); color: #1a1000; }
+  .inv.red { background: var(--red); color: #1a0200; }
+  .cursor { animation: blink 1.05s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes flicker { 0%, 100% { opacity: 1; } 48% { opacity: 0.985; } 50% { opacity: 0.94; } 52% { opacity: 0.99; } }
+  .crt { animation: flicker 6s infinite; }
+  @media (prefers-reduced-motion: reduce) {
+    .crt, .cursor { animation: none; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 12px; padding: 8px; }
+    .crt { padding: 14px 12px 18px; border-radius: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="crt"><div class="scroll"><pre id="screen">BOOTING ...</pre></div></div>
+<script>
+"use strict";
+const W = 112;
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const span = (cls, s) => `<span class="${cls}">${esc(s)}</span>`;
+const padR = (s, n) => String(s).padEnd(n).slice(0, Math.max(n, String(s).length));
+const padL = (s, n) => String(s).padStart(n);
+const rule = (ch = "─") => span("dim", ch.repeat(W));
+const px = (v) => (v == null ? "  -- " : v.toFixed(2));
+const pct = (v) => (v == null ? "  --" : (v * 100).toFixed(1).padStart(5));
+const cents = (v) => (v == null ? "   --" : ((v >= 0 ? "+" : "") + (v * 100).toFixed(1)).padStart(6));
+const money = (v) => (v == null ? "--" : (v < 0 ? "-$" : "+$") + Math.abs(v).toFixed(2));
+const ago = (iso, now) => {
+  if (!iso) return "never";
+  const s = Math.max(0, Math.round((now - new Date(iso)) / 1000));
+  return s < 90 ? `${s}s ago` : `${Math.round(s / 60)}m ago`;
+};
+const bar = (p, n = 16) => {
+  const k = Math.max(0, Math.min(n, Math.round((p || 0) * n)));
+  return "█".repeat(k) + "░".repeat(n - k);
+};
+
+let last = null, failed = 0;
+
+function render(st, offline) {
+  const now = new Date(st.now);
+  const L = [];
+  const clock = now.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+  const title = "KALSHI WEATHER EDGE // PAPER TERMINAL";
+  L.push(span("hi", title) + " ".repeat(Math.max(1, W - title.length - clock.length)) + span("hi", clock));
+  L.push(span("inv amber", " READ-ONLY ") + " " + span("amber", "no orders are ever placed. hypothetical fills only."));
+  L.push(span("dim", `signal ${st.signal} · threshold ${(st.edge_threshold * 100).toFixed(1)}c after fees · ` +
+    `${st.kelly_fraction}x Kelly on $${Number(st.bankroll).toLocaleString()} · fills capped at displayed depth`));
+  const cls = offline ? "inv red" : st.status === "LIVE" ? "inv" : st.status.startsWith("ERROR") ? "inv red" : "inv amber";
+  L.push(span(cls, ` ${offline ? "NO LINK TO WATCHER" : st.status} `) +
+    `  books ${ago(st.books_asof, now)} (every ${st.refresh_s}s)  ·  model ${ago(st.model_asof, now)} ` +
+    `(every ${Math.round(st.model_refresh_s / 60)}m)`);
+  L.push(rule("═"));
+
+  if (!st.events.length) {
+    L.push("");
+    L.push(st.status === "LIVE"
+      ? span("amber", "  no open events could be priced. see the log below.")
+      : "  fetching forecasts and observations and refitting the model. this takes a minute or two ...");
+    L.push("");
+  }
+  for (const ev of st.events) {
+    L.push("");
+    L.push(span("hi", `> ${ev.event_ticker}`) + `   ${ev.city}   settles on the high of ${ev.date}`);
+    L.push(`  model high ${span("hi", ev.pmf_mean.toFixed(1) + "°F")} ± ${ev.pmf_std.toFixed(1)}` +
+      `   raw guidance mean ${ev.guidance_mean == null ? "--" : ev.guidance_mean.toFixed(1) + "°F"}` +
+      (ev.guidance_n ? ` (${ev.guidance_n} sources)` : "") +
+      `   observed max so far ${ev.obs_max == null ? "--" : span("hi", Math.round(ev.obs_max) + "°F")}`);
+    L.push(span("dim", `  blend weights of decision time "${ev.decision_id}" (between decision times this is indicative only)`));
+    L.push("");
+    L.push(span("dim", "  BUCKET      BID    ASK   SIZE b/a     MKT%  MODEL%  BLEND%  BLEND                EDGE Y  EDGE N   SIGNAL"));
+    for (const b of ev.buckets) {
+      const size = `${Math.round(b.bid_size)}/${Math.round(b.ask_size)}`;
+      const ey = b.edge_yes, en = b.edge_no;
+      const ecls = (e) => (e != null && e > st.edge_threshold ? "amber" : e != null && e < 0 ? "dim" : "");
+      let row = "  " + span("hi", padR(b.label + "°", 9)) + "  " + px(b.bid) + "   " + px(b.ask) + "   " +
+        padR(size, 11) + pct(b.p_market) + "   " + pct(b.p_model) + "   " + pct(b.p_signal) + "  " +
+        span("dim", "") + bar(b.p_signal) + "    " +
+        span(ecls(ey), cents(ey)) + "  " + span(ecls(en), cents(en)) + "   ";
+      row += b.action ? span("inv amber", ` ${b.action} `) : span("dim", "·");
+      L.push(row);
+    }
+    for (const n of ev.notes) L.push("  " + span("amber", "! " + n.replace(ev.event_ticker + ": ", "")));
+  }
+
+  L.push("");
+  L.push(rule());
+  L.push(span("hi", "ORDERS THE STRATEGY WOULD SEND RIGHT NOW") + span("dim", "   (edge in cents per contract after fees)"));
+  if (!st.orders.length) L.push(span("dim", "  none. no bucket clears the threshold at the current asks."));
+  for (const o of st.orders) {
+    L.push("  " + span("amber", `BUY ${o.side.toUpperCase().padEnd(3)} ${padL(Math.round(o.qty), 4)} x ${padR(o.market_ticker, 28)}`) +
+      ` @ ${o.price.toFixed(2)}  fee $${o.fee.toFixed(2)}  edge ${cents(o.edge).trim()}c  depth ${Math.round(o.displayed_depth)}` +
+      (o.qty < o.qty_desired ? span("dim", `  (wanted ${Math.round(o.qty_desired)})`) : ""));
+  }
+
+  L.push("");
+  L.push(rule());
+  L.push(span("hi", "SESSION BLOTTER") + span("dim", "   simulated, this session only"));
+  L.push(span("dim", "  one fill per signal per decision time, at the ask. marked at the bid, before any exit fee."));
+  if (!st.positions.length) {
+    L.push(span("dim", "  empty. a line appears here the first time a signal clears the threshold."));
+  } else {
+    L.push(span("dim", "  OPENED    SIDE   QTY  MARKET                        ENTRY   MARK       P&L"));
+    for (const p of st.positions) {
+      const t = new Date(p.opened).toISOString().slice(11, 19);
+      const pc = p.pnl == null ? "" : p.pnl >= 0 ? "hi" : "red";
+      L.push(`  ${t}  ${padR(p.side.toUpperCase(), 4)} ${padL(Math.round(p.qty), 5)}  ${padR(p.market_ticker, 28)}  ` +
+        `${p.price.toFixed(2)}   ${px(p.mark)}  ` + span(pc, padL(money(p.pnl), 9)));
+    }
+    const tc = st.pnl_total >= 0 ? "hi" : "red";
+    L.push("  " + " ".repeat(52) + span("dim", "SESSION P&L  ") + span(tc, padL(money(st.pnl_total), 9)));
+  }
+
+  L.push("");
+  L.push(rule());
+  L.push(span("hi", "LOG"));
+  for (const line of st.log.slice(-12)) {
+    const c = line.includes("ERROR") ? "red" : line.includes("SIM FILL") ? "amber" : "dim";
+    L.push("  " + span(c, line));
+  }
+  L.push("");
+  L.push(`> ${span("cursor", "█")}`);
+  document.getElementById("screen").innerHTML = L.join("\n");
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    last = await r.json();
+    failed = 0;
+    render(last, false);
+  } catch (e) {
+    failed += 1;
+    if (last && failed > 2) render(last, true);
+  }
+}
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

@@ -124,6 +124,26 @@ make test lint typecheck
 runs 110+ unit tests without network access (recorded API fixtures), `ruff`, and
 `mypy --strict`.
 
+## Watching it live
+
+```bash
+uv run kwe watch
+```
+
+then open <http://127.0.0.1:8787>. A terminal-style page shows, for every open NYC event, each
+bucket's live bid/ask and displayed size next to the market, model and blend probabilities,
+the edge after fees on each side, the orders the frozen strategy would send right now, and a
+simulated session blotter marked at the bid. Order books refresh every 30 seconds
+(`--refresh`), the model is refit every 15 minutes (`--model-refresh`); the first fit takes a
+minute or two. It needs no prior `make ingest`: it downloads the trailing window it needs.
+
+It is read-only like everything else here: no orders, no authentication. The session blotter
+lives in memory only and is not part of the paper-trading record, and between the five
+decision times it uses the blend weights of the latest one, which is outside the backtested
+protocol. Treat it as a display, not as evidence.
+
+![The live watch page](reports/figures/watch_terminal.png)
+
 ## Paper trading
 
 `uv run kwe paper-trade` refits the frozen model on the trailing two years, prices every open

@@ -1,0 +1,319 @@
+"""Live watch: a local web page showing the frozen strategy against live order books.
+
+**Read-only.** Like the paper trader, this never places an order: it reads public market
+data, prices every open event with the frozen model, and shows the orders the strategy
+*would* send. It also keeps a simulated session blotter in memory (filled once per signal at
+the displayed ask, marked at the current bid). Nothing here is written to the append-only
+paper logs: those are produced only by ``kwe paper-trade`` at the configured decision times.
+
+Two refresh cycles run in one background thread:
+
+* the model cycle (minutes): refetch forecasts/observations, refit, price each event's buckets;
+* the book cycle (seconds): re-read every bucket's order book and re-evaluate the strategy.
+
+Between decision times the page uses the blend coefficients of the latest past decision time,
+which is outside the backtested protocol; the page says so.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import threading
+import time
+from collections import deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from kwe.config import Config
+from kwe.ingest.kalshi import KalshiClient
+from kwe.live.paper_trader import EventForecast, Strategy, forecast_open_events, price_event
+from kwe.log import get_logger
+from kwe.markets.fees import fee_per_contract_approx
+
+log = get_logger(__name__)
+PAGE = Path(__file__).with_name("watch.html")
+LOG_LINES = 200
+
+
+def bucket_label(lower: int | None, upper: int | None) -> str:
+    if lower is None and upper is not None:
+        return f"<={upper}"
+    if upper is None and lower is not None:
+        return f">={lower}"
+    return f"{lower}-{upper}"
+
+
+def net_edge(p_side: float, price: float, multiplier: float, coefficient: float) -> float | None:
+    """Probability minus price minus the approximate taker fee; None if the side has no quote."""
+    if not 0.0 < price < 1.0:
+        return None
+    fee = fee_per_contract_approx(price, multiplier=multiplier, coefficient=coefficient)
+    return round(p_side - price - fee, 4)
+
+
+def update_blotter(
+    positions: dict[str, dict[str, Any]], orders: list[dict[str, Any]], now: dt.datetime
+) -> list[dict[str, Any]]:
+    """Open a simulated position for each order not already held; return the new ones.
+
+    One position per (market, side, decision time): the same rule as the backtest, which
+    enters at most once per decision time. The fill is the order's quantity at its price.
+    """
+    opened = []
+    for o in orders:
+        key = f"{o['market_ticker']}|{o['side']}|{o['decision_id']}"
+        if key in positions:
+            continue
+        positions[key] = {
+            "opened": now.isoformat(),
+            "event_ticker": o["event_ticker"],
+            "market_ticker": o["market_ticker"],
+            "side": o["side"],
+            "decision_id": o["decision_id"],
+            "qty": o["qty"],
+            "price": o["price"],
+            "fee": o["fee"],
+            "edge": o["edge"],
+            "mark": None,
+            "pnl": None,
+        }
+        opened.append(positions[key])
+    return opened
+
+
+def mark_blotter(positions: dict[str, dict[str, Any]], books: list[dict[str, Any]]) -> None:
+    """Mark each position at the price it could be sold for now (before any exit fee).
+
+    A YES position is marked at the YES bid, a NO position at one minus the YES ask.
+    Positions whose market is not in ``books`` keep their last mark.
+    """
+    quotes = {b["market_ticker"]: b for b in books}
+    for p in positions.values():
+        q = quotes.get(p["market_ticker"])
+        if q is None:
+            continue
+        mark = q["yes_bid"] if p["side"] == "yes" else 1.0 - q["yes_ask"]
+        p["mark"] = round(float(mark), 4)
+        p["pnl"] = round(p["qty"] * (p["mark"] - p["price"]) - p["fee"], 2)
+
+
+class Watcher:
+    def __init__(
+        self,
+        cfg: Config,
+        *,
+        refresh_s: float = 30.0,
+        model_refresh_min: float = 15.0,
+        client: KalshiClient | None = None,
+    ) -> None:
+        self.cfg = cfg
+        self.refresh_s = refresh_s
+        self.model_refresh_s = model_refresh_min * 60.0
+        self.strat = Strategy.load(cfg)
+        self.client = client or KalshiClient(cfg)
+        self.forecasts: list[EventForecast] = []
+        self.model_asof: dt.datetime | None = None
+        self.positions: dict[str, dict[str, Any]] = {}
+        self.lines: deque[str] = deque(maxlen=LOG_LINES)
+        self.lock = threading.Lock()
+        self.stop = threading.Event()
+        self.started = dt.datetime.now(dt.UTC)
+        self.state: dict[str, Any] = self._base_state("BOOTING")
+        self.say("watcher started; read-only, no orders are ever placed")
+
+    # ------------------------------------------------------------------ helpers
+    def say(self, msg: str) -> None:
+        self.lines.append(f"{dt.datetime.now(dt.UTC):%H:%M:%S} {msg}")
+
+    def _base_state(self, status: str) -> dict[str, Any]:
+        p = self.strat.params
+        return {
+            "status": status,
+            "now": dt.datetime.now(dt.UTC).isoformat(),
+            "started": self.started.isoformat(),
+            "signal": self.strat.signal,
+            "edge_threshold": p.edge_threshold,
+            "bankroll": p.bankroll,
+            "kelly_fraction": p.kelly_fraction,
+            "refresh_s": self.refresh_s,
+            "model_refresh_s": self.model_refresh_s,
+            "model_asof": self.model_asof.isoformat() if self.model_asof else None,
+            "books_asof": None,
+            "events": [],
+            "orders": [],
+            "positions": [],
+            "pnl_total": 0.0,
+            "log": list(self.lines),
+        }
+
+    # ------------------------------------------------------------------ cycles
+    def refresh_model(self, now: dt.datetime) -> None:
+        self.say("model: fetching forecasts and observations, refitting ...")
+        self._publish(status="FITTING MODEL" if not self.forecasts else None)
+        forecasts, notes = forecast_open_events(self.cfg, self.client, self.strat, now, force=True)
+        self.forecasts = forecasts
+        self.model_asof = now
+        for n in notes:
+            self.say(f"note: {n}")
+        self.say(f"model: priced {len(forecasts)} open event(s)")
+
+    def refresh_books(self, now: dt.datetime) -> None:
+        events: list[dict[str, Any]] = []
+        all_books: list[dict[str, Any]] = []
+        all_orders: list[dict[str, Any]] = []
+        fees = self.strat.fees
+        for ef in self.forecasts:
+            books, orders, notes = price_event(self.cfg, self.client, self.strat, ef, now)
+            all_books += books
+            all_orders += orders
+            mult = fees.rule(ef.event_ticker.rsplit("-", 1)[0], now).multiplier
+            wanted = {(o["market_ticker"], o["side"]): o for o in orders}
+            mid_sum = sum((b["yes_bid"] + b["yes_ask"]) / 2 for b in books) or 1.0
+            buckets = []
+            for b in books:
+                ask, bid = b["yes_ask"], b["yes_bid"]
+
+                action = None
+                for side in ("yes", "no"):
+                    o = wanted.get((b["market_ticker"], side))
+                    if o:
+                        action = f"BUY {side.upper()} {o['qty']:.0f} @ {o['price']:.2f}"
+                buckets.append(
+                    {
+                        "label": bucket_label(b["lower_f"], b["upper_f"]),
+                        "ticker": b["market_ticker"],
+                        "bid": bid,
+                        "ask": ask,
+                        "bid_size": b["yes_bid_size"],
+                        "ask_size": b["yes_ask_size"],
+                        "p_market": round((bid + ask) / 2 / mid_sum, 4),
+                        "p_model": round(b["p_model"], 4),
+                        "p_signal": round(b["p_signal"], 4),
+                        "edge_yes": net_edge(b["p_signal"], ask, mult, fees.coefficient),
+                        "edge_no": net_edge(1.0 - b["p_signal"], 1.0 - bid, mult, fees.coefficient),
+                        "action": action,
+                    }
+                )
+            events.append(
+                {
+                    "event_ticker": ef.event_ticker,
+                    "city": self.cfg.cities[ef.city_id].name,
+                    "date": ef.date.isoformat(),
+                    "decision_id": ef.decision_id,
+                    "pmf_mean": round(ef.pmf_mean, 1),
+                    "pmf_std": round(ef.pmf_std, 1),
+                    "obs_max": ef.obs_max,
+                    "guidance_mean": ef.inputs.get("ens_mean"),
+                    "guidance_n": ef.inputs.get("ens_n"),
+                    "notes": notes,
+                    "buckets": buckets,
+                }
+            )
+        for p in update_blotter(self.positions, all_orders, now):
+            self.say(
+                f"SIM FILL: BUY {p['side'].upper()} {p['qty']:.0f} x {p['market_ticker']} "
+                f"@ {p['price']:.2f} (edge {p['edge'] * 100:+.1f}c)"
+            )
+        mark_blotter(self.positions, all_books)
+        self._publish(
+            status="LIVE",
+            events=events,
+            orders=[
+                {
+                    k: (v.isoformat() if isinstance(v, dt.date | dt.datetime) else v)
+                    for k, v in o.items()
+                }
+                for o in all_orders
+            ],
+            books_asof=now.isoformat(),
+        )
+
+    def _publish(self, status: str | None = None, **fields: Any) -> None:
+        with self.lock:
+            st = self.state
+            if status:
+                st["status"] = status
+            st.update(fields)
+            st["model_asof"] = self.model_asof.isoformat() if self.model_asof else None
+            st["positions"] = list(self.positions.values())
+            st["pnl_total"] = round(sum(p["pnl"] or 0.0 for p in self.positions.values()), 2)
+            st["log"] = list(self.lines)
+
+    def snapshot(self) -> dict[str, Any]:
+        with self.lock:
+            out = dict(self.state)
+        out["now"] = dt.datetime.now(dt.UTC).isoformat()
+        return out
+
+    def tick(self, now: dt.datetime | None = None) -> None:
+        """One iteration: refresh the model if it is stale, then the books."""
+        now = now or dt.datetime.now(dt.UTC)
+        stale = (
+            self.model_asof is None
+            or (now - self.model_asof).total_seconds() >= self.model_refresh_s
+        )
+        if stale:
+            self.refresh_model(now)
+        self.refresh_books(dt.datetime.now(dt.UTC) if stale else now)
+
+    def loop(self) -> None:
+        while not self.stop.is_set():
+            t0 = time.monotonic()
+            try:
+                self.tick()
+            except Exception as exc:  # keep the page alive; show the error on it
+                log.warning("watch.error", error=repr(exc))
+                self.say(f"ERROR: {exc!r}"[:300])
+                self._publish(status="ERROR (retrying)")
+            self.stop.wait(max(1.0, self.refresh_s - (time.monotonic() - t0)))
+
+
+def make_handler(watcher: Watcher) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def _send(self, code: int, ctype: str, body: bytes) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self) -> None:
+            path = self.path.split("?", 1)[0]
+            if path == "/":
+                self._send(200, "text/html; charset=utf-8", PAGE.read_bytes())
+            elif path == "/api/state":
+                body = json.dumps(watcher.snapshot(), default=str).encode()
+                self._send(200, "application/json", body)
+            else:
+                self._send(404, "text/plain", b"not found")
+
+        def log_message(self, format: str, *args: Any) -> None:  # silence per-request logs
+            return
+
+    return Handler
+
+
+def serve(
+    cfg: Config,
+    *,
+    host: str = "127.0.0.1",
+    port: int = 8787,
+    refresh_s: float = 30.0,
+    model_refresh_min: float = 15.0,
+) -> None:
+    watcher = Watcher(cfg, refresh_s=refresh_s, model_refresh_min=model_refresh_min)
+    thread = threading.Thread(target=watcher.loop, name="kwe-watch", daemon=True)
+    thread.start()
+    server = ThreadingHTTPServer((host, port), make_handler(watcher))
+    print(f"kwe watch: open http://{host}:{port}  (Ctrl+C to stop; no orders are ever placed)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        watcher.stop.set()
+        server.server_close()
+        watcher.client.http.close()

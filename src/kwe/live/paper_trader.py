@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -171,22 +172,59 @@ def history_grid(cfg: Config, city_id: str, city: City, pit: PointInTime) -> pl.
     )
 
 
-def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
-    from kwe.pipeline_analysis import fee_schedule, frozen_path
+@dataclass
+class Strategy:
+    """The frozen strategy as the paper trader applies it."""
+
+    signal: str
+    model_name: str
+    blend_params: dict[str, list[float]]
+    params: BtParams
+    fees: Any
+
+    @classmethod
+    def load(cls, cfg: Config) -> Strategy:
+        from kwe.pipeline_analysis import fee_schedule, frozen_path
+
+        frozen = json.loads(frozen_path(cfg).read_text())
+        signal: str = frozen["signal"]
+        return cls(
+            signal=signal,
+            model_name=signal.removeprefix("blend_"),
+            blend_params=frozen.get("blend_params", {}),
+            params=BtParams.from_config(
+                cfg, f"paper|{signal}", edge_threshold=frozen["edge_threshold"]
+            ),
+            fees=fee_schedule(cfg),
+        )
+
+
+@dataclass
+class EventForecast:
+    """Model-side state of one open event: its buckets and the model's probability of each."""
+
+    city_id: str
+    event_ticker: str
+    date: dt.date
+    decision_id: str
+    rows: list[dict[str, Any]]
+    p_model: list[float]
+    asof: dt.datetime
+    pmf_mean: float
+    pmf_std: float
+    obs_max: float | None = None
+    inputs: dict[str, Any] = field(default_factory=dict)
+
+
+def forecast_open_events(
+    cfg: Config, client: KalshiClient, strat: Strategy, now: dt.datetime, *, force: bool
+) -> tuple[list[EventForecast], list[str]]:
+    """Refit the frozen model per city and price every open event's buckets as of ``now``."""
+    from kwe.features import add_ensemble_stats, add_recent_bias
     from kwe.pipeline_research import model_factories
 
-    now = now or dt.datetime.now(dt.UTC)
-    frozen = json.loads(frozen_path(cfg).read_text())
-    signal: str = frozen["signal"]
-    model_name = signal.removeprefix("blend_")
-    blend_params: dict[str, list[float]] = frozen.get("blend_params", {})
-    params = BtParams.from_config(cfg, f"paper|{signal}", edge_threshold=frozen["edge_threshold"])
-    fees = fee_schedule(cfg)
-    client = KalshiClient(cfg)
-    orders: list[dict[str, Any]] = []
-    books: list[dict[str, Any]] = []
+    out: list[EventForecast] = []
     notes: list[str] = []
-    floor = cfg.models.prob_floor
     for city_id, city in cfg.cities.items():
         open_events = [e for s in city.series for e in client.open_events(s)]
         todo = []
@@ -211,7 +249,7 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
             continue
         pit = live_point_in_time(cfg, city_id, city, now)
         hist = build_features(cfg, pit, city_id, city, history_grid(cfg, city_id, city, pit))
-        model = model_factories(cfg)[model_name]()
+        model = model_factories(cfg)[strat.model_name]()
         model.fit(hist.filter(pl.col("tmax_f").is_not_null() & (pl.col("known_at") <= now)))
         for event_ticker, rows, did in todo:
             date = rows[0]["date"]
@@ -235,8 +273,6 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
                 [hist, build_features(cfg, pit, city_id, city, grid)], how="diagonal_relaxed"
             )
             # Recompute as-of bias/ensemble stats with history present, then take today's row.
-            from kwe.features import add_ensemble_stats, add_recent_bias
-
             base_cols = [c for c in feats.columns if not c.startswith(("bias_", "ens_"))]
             feats = add_ensemble_stats(cfg, add_recent_bias(cfg, feats.select(base_cols)))
             row = feats.filter((pl.col("date") == date) & (pl.col("decision_ts") == now)).row(
@@ -250,118 +286,156 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
             if not is_exhaustive(buckets):
                 notes.append(f"{event_ticker}: ladder not exhaustive, skipped")
                 continue
-            snap = []
-            for r in rows:
-                lv = best_levels(client.orderbook(r["market_ticker"]))
-                snap.append(
-                    {
-                        **r,
-                        **lv,
-                        "decision_ts": now,
-                        "decision_id": did,
-                        "p_model": pmf.prob(r["lower_f"], r["upper_f"]),
-                    }
+            out.append(
+                EventForecast(
+                    city_id=city_id,
+                    event_ticker=event_ticker,
+                    date=date,
+                    decision_id=did,
+                    rows=rows,
+                    p_model=[pmf.prob(r["lower_f"], r["upper_f"]) for r in rows],
+                    asof=now,
+                    pmf_mean=float(pmf.mean()),
+                    pmf_std=float(pmf.std()),
+                    obs_max=row.get("obs_max"),
+                    inputs={k: row.get(k) for k in ("ens_mean", "ens_n", "obs_last", "obs_n")},
                 )
-            # Same market-forecast rule as the backtest: an absent bid is a bid of zero; every
-            # bucket needs a usable quote no wider than the configured maximum spread.
-            max_spread = cfg.evaluation.max_spread_for_implied
-            mids: list[float | None] = []
-            for s in snap:
-                bid = s["yes_bid"] if s["yes_bid"] is not None else 0.0
-                m = mid_price(bid, s["yes_ask"])
-                wide = s["yes_ask"] is None or s["yes_ask"] - bid > max_spread
-                mids.append(None if wide else m)
-            p_signal = np.array([s["p_model"] for s in snap])
-            tradable = True
-            if signal.startswith("blend_"):
-                if did not in blend_params:
-                    notes.append(f"{event_ticker}: no blend coefficients for {did}")
-                    tradable = False
-                elif any(m is None for m in mids):
-                    notes.append(
-                        f"{event_ticker}: no market forecast (a bucket has no quote within "
-                        f"{max_spread:.2f}); book logged, no orders"
-                    )
-                    tradable = False
-                else:
-                    mk = np.array(mids, dtype=np.float64)
-                    p_signal = blend(p_signal, mk / mk.sum(), blend_params[did], floor)
-                    p_signal = p_signal / p_signal.sum()
-            for s, p in zip(snap, p_signal, strict=True):
-                s["p_signal"] = float(p)
-                s["exhaustive"] = True
-                s["yes_bid"] = s["yes_bid"] if s["yes_bid"] is not None else 0.0
-                s["yes_ask"] = s["yes_ask"] if s["yes_ask"] is not None else 1.0
-                books.append(
-                    {
-                        "run_ts": now,
-                        "event_ticker": event_ticker,
-                        "market_ticker": s["market_ticker"],
-                        "lower_f": s["lower_f"],
-                        "upper_f": s["upper_f"],
-                        "yes_bid": s["yes_bid"],
-                        "yes_ask": s["yes_ask"],
-                        "yes_bid_size": s["yes_bid_size"],
-                        "yes_ask_size": s["yes_ask_size"],
-                        "p_model": s["p_model"],
-                        "p_signal": s["p_signal"],
-                        "decision_id": did,
-                    }
-                )
-            if not tradable:
-                continue
-            cands = snapshot_candidates(snap, params, fees, "p_signal")
-            if not cands:
-                continue
-            k = len(snap)
-            payoff = np.zeros((len(cands), k))
-            for j, c in enumerate(cands):
-                if c["side"] == "yes":
-                    payoff[j, c["i"]] = 1.0
-                else:
-                    payoff[j, :] = 1.0
-                    payoff[j, c["i"]] = 0.0
-            cost = np.array([c["cost"] for c in cands])
-            qty = kelly_event(p_signal, payoff, cost) * params.kelly_fraction * params.bankroll
-            spend = float(qty @ cost)
-            cap = params.max_event_fraction * params.bankroll
-            if spend > cap:
-                qty = qty * cap / spend
-            for j, c in enumerate(cands):
-                s = snap[c["i"]]
-                depth = s["yes_ask_size"] if c["side"] == "yes" else s["yes_bid_size"]
-                desired = float(np.floor(qty[j]))
-                filled = float(np.floor(min(desired, depth)))
-                if filled < 1:
-                    continue
-                rule = fees.rule(event_ticker.rsplit("-", 1)[0], now)
-                fee = taker_fee(
-                    c["price"],
-                    filled,
-                    multiplier=rule.multiplier,
-                    coefficient=fees.coefficient,
-                    balance_precision=fees.balance_precision,
-                )
-                orders.append(
-                    {
-                        "run_ts": now,
-                        "city": city_id,
-                        "date": date,
-                        "decision_id": did,
-                        "event_ticker": event_ticker,
-                        "market_ticker": s["market_ticker"],
-                        "side": c["side"],
-                        "qty": filled,
-                        "qty_desired": desired,
-                        "price": c["price"],
-                        "fee": fee,
-                        "p_model": s["p_model"] if c["side"] == "yes" else 1 - s["p_model"],
-                        "p_signal": c["p_side"],
-                        "edge": c["p_side"] - c["price"] - fee / filled,
-                        "displayed_depth": depth,
-                        "signal": signal,
-                    }
-                )
+            )
+    return out, notes
+
+
+def price_event(
+    cfg: Config, client: KalshiClient, strat: Strategy, ef: EventForecast, now: dt.datetime
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """Snapshot the live books of one event and size the orders the strategy would send.
+
+    Returns (book rows, hypothetical orders, notes). Nothing is ever sent to the exchange.
+    """
+    signal, params, fees = strat.signal, strat.params, strat.fees
+    event_ticker, did = ef.event_ticker, ef.decision_id
+    floor = cfg.models.prob_floor
+    books: list[dict[str, Any]] = []
+    orders: list[dict[str, Any]] = []
+    notes: list[str] = []
+    snap = []
+    for r, pm in zip(ef.rows, ef.p_model, strict=True):
+        lv = best_levels(client.orderbook(r["market_ticker"]))
+        snap.append({**r, **lv, "decision_ts": now, "decision_id": did, "p_model": pm})
+    # Same market-forecast rule as the backtest: an absent bid is a bid of zero; every
+    # bucket needs a usable quote no wider than the configured maximum spread.
+    max_spread = cfg.evaluation.max_spread_for_implied
+    mids: list[float | None] = []
+    for s in snap:
+        bid = s["yes_bid"] if s["yes_bid"] is not None else 0.0
+        m = mid_price(bid, s["yes_ask"])
+        wide = s["yes_ask"] is None or s["yes_ask"] - bid > max_spread
+        mids.append(None if wide else m)
+    p_signal = np.array([s["p_model"] for s in snap])
+    tradable = True
+    if signal.startswith("blend_"):
+        if did not in strat.blend_params:
+            notes.append(f"{event_ticker}: no blend coefficients for {did}")
+            tradable = False
+        elif any(m is None for m in mids):
+            notes.append(
+                f"{event_ticker}: no market forecast (a bucket has no quote within "
+                f"{max_spread:.2f}); book logged, no orders"
+            )
+            tradable = False
+        else:
+            mk = np.array(mids, dtype=np.float64)
+            p_signal = blend(p_signal, mk / mk.sum(), strat.blend_params[did], floor)
+            p_signal = p_signal / p_signal.sum()
+    for s, p in zip(snap, p_signal, strict=True):
+        s["p_signal"] = float(p)
+        s["exhaustive"] = True
+        s["yes_bid"] = s["yes_bid"] if s["yes_bid"] is not None else 0.0
+        s["yes_ask"] = s["yes_ask"] if s["yes_ask"] is not None else 1.0
+        books.append(
+            {
+                "run_ts": now,
+                "event_ticker": event_ticker,
+                "market_ticker": s["market_ticker"],
+                "lower_f": s["lower_f"],
+                "upper_f": s["upper_f"],
+                "yes_bid": s["yes_bid"],
+                "yes_ask": s["yes_ask"],
+                "yes_bid_size": s["yes_bid_size"],
+                "yes_ask_size": s["yes_ask_size"],
+                "p_model": s["p_model"],
+                "p_signal": s["p_signal"],
+                "decision_id": did,
+            }
+        )
+    if not tradable:
+        return books, orders, notes
+    cands = snapshot_candidates(snap, params, fees, "p_signal")
+    if not cands:
+        return books, orders, notes
+    k = len(snap)
+    payoff = np.zeros((len(cands), k))
+    for j, c in enumerate(cands):
+        if c["side"] == "yes":
+            payoff[j, c["i"]] = 1.0
+        else:
+            payoff[j, :] = 1.0
+            payoff[j, c["i"]] = 0.0
+    cost = np.array([c["cost"] for c in cands])
+    qty = kelly_event(p_signal, payoff, cost) * params.kelly_fraction * params.bankroll
+    spend = float(qty @ cost)
+    cap = params.max_event_fraction * params.bankroll
+    if spend > cap:
+        qty = qty * cap / spend
+    for j, c in enumerate(cands):
+        s = snap[c["i"]]
+        depth = s["yes_ask_size"] if c["side"] == "yes" else s["yes_bid_size"]
+        desired = float(np.floor(qty[j]))
+        filled = float(np.floor(min(desired, depth)))
+        if filled < 1:
+            continue
+        rule = fees.rule(event_ticker.rsplit("-", 1)[0], now)
+        fee = taker_fee(
+            c["price"],
+            filled,
+            multiplier=rule.multiplier,
+            coefficient=fees.coefficient,
+            balance_precision=fees.balance_precision,
+        )
+        orders.append(
+            {
+                "run_ts": now,
+                "city": ef.city_id,
+                "date": ef.date,
+                "decision_id": did,
+                "event_ticker": event_ticker,
+                "market_ticker": s["market_ticker"],
+                "side": c["side"],
+                "qty": filled,
+                "qty_desired": desired,
+                "price": c["price"],
+                "fee": fee,
+                "p_model": s["p_model"] if c["side"] == "yes" else 1 - s["p_model"],
+                "p_signal": c["p_side"],
+                "edge": c["p_side"] - c["price"] - fee / filled,
+                "displayed_depth": depth,
+                "signal": signal,
+            }
+        )
+    return books, orders, notes
+
+
+def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
+    now = now or dt.datetime.now(dt.UTC)
+    strat = Strategy.load(cfg)
+    client = KalshiClient(cfg)
+    orders: list[dict[str, Any]] = []
+    books: list[dict[str, Any]] = []
+    forecasts, notes = forecast_open_events(cfg, client, strat, now, force=force)
+    for ef in forecasts:
+        b, o, n = price_event(cfg, client, strat, ef, now)
+        books += b
+        orders += o
+        notes += n
     client.http.close()
     return write_logs(cfg, now, orders, books, notes)
 

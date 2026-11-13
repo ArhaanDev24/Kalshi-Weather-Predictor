@@ -3,7 +3,7 @@ UV ?= uv
 RUN := $(UV) run
 
 .PHONY: setup ingest validate-data features train evaluate backtest robustness holdout corrected event-study \
-        figures report paper-trade paper-report test lint typecheck all
+        figures report paper-trade paper-report watch test lint typecheck all
 
 setup:            ## install the pinned environment (and Quarto/TinyTeX if missing)
 	$(UV) sync
@@ -45,6 +45,9 @@ report: figures   ## render the paper-style report (HTML + PDF)
 
 paper-trade:      ## log hypothetical orders at live asks (never places real orders)
 	$(RUN) kwe paper-trade
+
+watch:            ## live terminal-style page at http://127.0.0.1:8787 (read-only)
+	$(RUN) kwe watch
 
 paper-report:
 	$(RUN) kwe paper-report
