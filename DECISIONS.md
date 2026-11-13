@@ -328,3 +328,19 @@ Nothing is selected on these cities.
   because their primary rules name no source (the secondary rules mention the NWS); they
   predate every evaluated period.
 * **Label check.** 9 disagreements with the climate reports in 6,573 cross-checked days.
+
+## D-030 Closing items (2026-11-13)
+* **`kwe replicate` end to end.** After the leak checks and the per-period table were wired
+  into the command it was re-run in full on the six cities. Every strategy number matched the
+  committed tables exactly (2,773 and 4,167 trades, +4.3c and +4.0c per contract); four score
+  tables differ only in the last floating-point digit.
+* **`kwe paper-trade` after the refactor.** The paper trader was split into
+  `forecast_open_events` and `price_event` so the live page can re-read books without
+  refitting. A forced run completed end to end afterwards.
+* **Live page (`kwe watch`).** A display, not evidence: its session blotter is in memory
+  only, and between decision times it uses the blend weights of the latest one. It can show
+  all seven cities (`--cities all`), each refit on its own trailing window as the paper trader
+  does, whereas `kwe replicate` fits the cities pooled; the two therefore need not agree.
+* **Repository history.** Derived Parquet files under `data/cities/` and `data/stress/`
+  (47 MB) had been committed by mistake. They were removed from the branch history with the
+  owner's go-ahead; file contents of every other path are unchanged, commit hashes are new.
