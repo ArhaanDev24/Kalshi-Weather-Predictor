@@ -60,6 +60,7 @@ ORDER_SCHEMA: dict[str, Any] = {
     "edge": pl.Float64,
     "displayed_depth": pl.Float64,
     "signal": pl.String,
+    "minutes_late": pl.Float64,
 }
 BOOK_SCHEMA: dict[str, Any] = {
     "run_ts": TS,
@@ -74,6 +75,7 @@ BOOK_SCHEMA: dict[str, Any] = {
     "p_model": pl.Float64,
     "p_signal": pl.Float64,
     "decision_id": pl.String,
+    "minutes_late": pl.Float64,
 }
 
 
@@ -112,6 +114,44 @@ def current_decision(
         if ts <= now and (best is None or ts > best[0]):
             best = (ts, d.id)
     return best[1] if force and best else None
+
+
+def pending_decision(
+    cfg: Config,
+    city: City,
+    date: dt.date,
+    now: dt.datetime,
+    *,
+    event_ticker: str,
+    done: set[tuple[str, str]],
+) -> tuple[str, float] | None:
+    """Decision time this run should record for an event, with how late the run is.
+
+    Schedulers are not punctual (GitHub's cron fires hours late), so a run is assigned to
+    the most recent decision time that has passed (or is at most ``DECISION_WINDOW_MIN``
+    ahead), provided nothing has been recorded for that event and decision time yet. The
+    delay in minutes is logged with every row so on-time and late runs can be separated.
+    Each decision time is recorded at most once; older missed ones are not back-filled.
+    """
+    window = dt.timedelta(minutes=DECISION_WINDOW_MIN)
+    past = [(d.timestamp(date, city.tz), d.id) for d in cfg.decision_times]
+    past = [(ts, did) for ts, did in past if ts <= now + window]
+    if not past:
+        return None
+    ts, did = max(past)
+    if (event_ticker, did) in done:
+        return None
+    return did, max(0.0, (now - ts).total_seconds() / 60.0)
+
+
+def recorded_decisions(cfg: Config) -> set[tuple[str, str]]:
+    """(event, decision time) pairs already present in the append-only book logs."""
+    files = sorted((cfg.path("paper") / "books").glob("*.parquet"))
+    frames = [pl.read_parquet(f, columns=["event_ticker", "decision_id"]) for f in files]
+    frames = [f for f in frames if f.height]
+    if not frames:
+        return set()
+    return set(pl.concat(frames).unique().iter_rows())
 
 
 def live_point_in_time(cfg: Config, city_id: str, city: City, now: dt.datetime) -> PointInTime:
@@ -213,13 +253,25 @@ class EventForecast:
     pmf_mean: float
     pmf_std: float
     obs_max: float | None = None
+    minutes_late: float = 0.0
     inputs: dict[str, Any] = field(default_factory=dict)
 
 
 def forecast_open_events(
-    cfg: Config, client: KalshiClient, strat: Strategy, now: dt.datetime, *, force: bool
+    cfg: Config,
+    client: KalshiClient,
+    strat: Strategy,
+    now: dt.datetime,
+    *,
+    force: bool,
+    done: set[tuple[str, str]] | None = None,
 ) -> tuple[list[EventForecast], list[str]]:
-    """Refit the frozen model per city and price every open event's buckets as of ``now``."""
+    """Refit the frozen model per city and price every open event's buckets as of ``now``.
+
+    With ``done`` (the paper trader), each event is assigned its pending decision time and
+    skipped if that one is already recorded. Without it (the watch page, ``force``), the
+    latest past decision time is used.
+    """
     from kwe.features import add_ensemble_stats, add_recent_bias
     from kwe.pipeline_research import model_factories
 
@@ -240,18 +292,28 @@ def forecast_open_events(
                 continue
             if not rows:
                 continue
-            did = current_decision(cfg, city, rows[0]["date"], now, force=force)
-            if did is None:
-                continue
-            todo.append((ev["event_ticker"], rows, did))
+            late = 0.0
+            if done is not None and not force:
+                pend = pending_decision(
+                    cfg, city, rows[0]["date"], now, event_ticker=ev["event_ticker"], done=done
+                )
+                if pend is None:
+                    continue
+                did, late = pend
+            else:
+                forced = current_decision(cfg, city, rows[0]["date"], now, force=force)
+                if forced is None:
+                    continue
+                did = forced
+            todo.append((ev["event_ticker"], rows, did, late))
         if not todo:
-            notes.append(f"{city_id}: no open event at a configured decision time")
+            notes.append(f"{city_id}: no open event with an unrecorded decision time")
             continue
         pit = live_point_in_time(cfg, city_id, city, now)
         hist = build_features(cfg, pit, city_id, city, history_grid(cfg, city_id, city, pit))
         model = model_factories(cfg)[strat.model_name]()
         model.fit(hist.filter(pl.col("tmax_f").is_not_null() & (pl.col("known_at") <= now)))
-        for event_ticker, rows, did in todo:
+        for event_ticker, rows, did, late in todo:
             date = rows[0]["date"]
             grid = pl.DataFrame(
                 {
@@ -298,6 +360,7 @@ def forecast_open_events(
                     pmf_mean=float(pmf.mean()),
                     pmf_std=float(pmf.std()),
                     obs_max=row.get("obs_max"),
+                    minutes_late=late,
                     inputs={k: row.get(k) for k in ("ens_mean", "ens_n", "obs_last", "obs_n")},
                 )
             )
@@ -365,6 +428,7 @@ def price_event(
                 "p_model": s["p_model"],
                 "p_signal": s["p_signal"],
                 "decision_id": did,
+                "minutes_late": ef.minutes_late,
             }
         )
     if not tradable:
@@ -419,6 +483,7 @@ def price_event(
                 "edge": c["p_side"] - c["price"] - fee / filled,
                 "displayed_depth": depth,
                 "signal": signal,
+                "minutes_late": ef.minutes_late,
             }
         )
     return books, orders, notes
@@ -430,7 +495,9 @@ def run(cfg: Config, *, force: bool = False, now: dt.datetime | None = None) -> 
     client = KalshiClient(cfg)
     orders: list[dict[str, Any]] = []
     books: list[dict[str, Any]] = []
-    forecasts, notes = forecast_open_events(cfg, client, strat, now, force=force)
+    forecasts, notes = forecast_open_events(
+        cfg, client, strat, now, force=force, done=recorded_decisions(cfg)
+    )
     for ef in forecasts:
         b, o, n = price_event(cfg, client, strat, ef, now)
         books += b
@@ -467,7 +534,8 @@ def write_logs(
         lines.append(
             f"  - BUY {o['side'].upper()} {o['qty']:.0f} x {o['market_ticker']} @ "
             f"{o['price']:.2f} (fee ${o['fee']:.2f}, signal p={o['p_signal']:.3f}, "
-            f"edge {o['edge']:+.3f}, depth {o['displayed_depth']:.0f})"
+            f"edge {o['edge']:+.3f}, depth {o['displayed_depth']:.0f}, "
+            f"{o['decision_id']}, {o.get('minutes_late') or 0:.0f} min late)"
         )
     lines += [f"- note: {n}" for n in notes]
     with summary.open("a") as f:

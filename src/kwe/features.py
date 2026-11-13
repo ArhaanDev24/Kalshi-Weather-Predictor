@@ -16,6 +16,9 @@ MIN_ENS_VAR = 0.25
 MOS_MODELS = ["mos_gfs", "mos_nam", "mos_nbs"]
 
 
+NOWCAST_COLS = ["obs_now", "now_err", "start_gap"]
+
+
 def member_columns(cfg: Config) -> list[str]:
     return [f"f_{m}" for m in MOS_MODELS] + [f"f_om_{m}" for m in cfg.openmeteo.models]
 
@@ -80,13 +83,26 @@ def build_features(
         out = out.join(wide_h, on=DECISION_KEYS, how="left")
     ob = pit.obs_asof(decisions, city)
     out = out.join(ob.drop("obs_last_ts"), on=DECISION_KEYS, how="left")
-    for c in [*member_columns(cfg), "nbs_spread", "gfs_age_h", "obs_max", "obs_last", "obs_n"]:
+    out = out.join(pit.nowcast_asof(decisions, city), on=DECISION_KEYS, how="left")
+    for c in [
+        *member_columns(cfg),
+        "nbs_spread",
+        "gfs_age_h",
+        "obs_max",
+        "obs_last",
+        "obs_n",
+        *NOWCAST_COLS,
+    ]:
         if c not in out.columns:
             out = out.with_columns(pl.lit(None, pl.Float64).alias(c))
-    offsets = {d.id: d.day_offset for d in cfg.decision_times}
+    # "Same day" means the climate day has begun. At the configured decision times this is
+    # the same as "a D decision"; between them (live watch page) it is the correct test for
+    # whether observations of the event's day exist (DECISIONS D-031).
+    day_start = pl.col("date").cast(pl.Datetime("us")).dt.replace_time_zone("UTC") - pl.duration(
+        hours=city.lst_utc_offset_hours
+    )
     out = out.with_columns(
-        same_day=pl.col("decision_id").replace_strict(offsets, default=0, return_dtype=pl.Int32)
-        == 0,
+        same_day=pl.col("decision_ts") >= day_start,
         doy_sin=(pl.col("date").dt.ordinal_day() * (2 * math.pi / 365.25)).sin(),
         doy_cos=(pl.col("date").dt.ordinal_day() * (2 * math.pi / 365.25)).cos(),
         lead_h=(

@@ -118,6 +118,94 @@ class PointInTime:
             .drop("n_hours")
         )
 
+    def nowcast_asof(
+        self, decisions: pl.DataFrame, city: City, *, max_age_hours: float = 3.0
+    ) -> pl.DataFrame:
+        """Inputs describing "how is it going right now" at each decision (DECISIONS D-031).
+
+        * ``obs_now``: latest temperature public at the decision and at most
+          ``max_age_hours`` old (any day, not only the event's climate day);
+        * ``now_err``: ``obs_now`` minus the mean, over Open-Meteo models, of the forecast for
+          the hour nearest to that observation, using only runs public at the decision;
+        * ``start_gap``: mean over models of (forecast max in the first two hours of the
+          climate day) minus (forecast max from hour 6 on): positive when the guidance
+          itself expects the day's high at midnight.
+        """
+        keys = decisions.select(DECISION_KEYS)
+        out = keys
+        temps = self.obs.filter(pl.col("kind") == "temp").select(
+            "city", "available_at", obs_ts="ts", obs_now="temp_f"
+        )
+        latest = (
+            keys.sort("decision_ts")
+            .join_asof(
+                temps.sort("available_at"),
+                left_on="decision_ts",
+                right_on="available_at",
+                by="city",
+                strategy="backward",
+                check_sortedness=False,
+            )
+            .filter(pl.col("obs_ts") >= pl.col("decision_ts") - pl.duration(hours=max_age_hours))
+            .select(*DECISION_KEYS, "obs_ts", "obs_now")
+        )
+        out = out.join(latest.drop("obs_ts"), on=DECISION_KEYS, how="left")
+        if self.forecast_hourly.is_empty():
+            return out.with_columns(
+                now_err=pl.lit(None, pl.Float64), start_gap=pl.lit(None, pl.Float64)
+            )
+        lat = self.cfg.latency_hours.openmeteo
+        lat_df = pl.DataFrame({"model": list(lat), "latency_h": [float(v) for v in lat.values()]})
+
+        def eligible(grid: pl.DataFrame) -> pl.DataFrame:
+            """Freshest forecast per (decision, model, valid hour) public at the decision."""
+            j = grid.join(self.forecast_hourly, on=["city", "valid_ts"]).join(lat_df, on="model")
+            j = j.with_columns(
+                available_at=pl.col("valid_ts")
+                - pl.duration(hours=24 * pl.col("offset_days"))
+                + pl.duration(minutes=(pl.col("latency_h") * 60).cast(pl.Int64))
+            ).filter(
+                (pl.col("available_at") <= pl.col("decision_ts")) & (pl.col("offset_days") >= 1)
+            )
+            return (
+                j.sort("offset_days")
+                .group_by([*DECISION_KEYS, "model", "valid_ts"], maintain_order=True)
+                .first()
+            )
+
+        # Forecast for the hour of the latest observation.
+        g_now = latest.with_columns(valid_ts=pl.col("obs_ts").dt.round("1h"))
+        fc_now = (
+            eligible(g_now.select(*DECISION_KEYS, "valid_ts"))
+            .group_by(DECISION_KEYS)
+            .agg(_fc_now=pl.col("temp_f").mean())
+        )
+        out = (
+            out.join(fc_now, on=DECISION_KEYS, how="left")
+            .with_columns(now_err=pl.col("obs_now") - pl.col("_fc_now"))
+            .drop("_fc_now")
+        )
+        # Shape of the forecast day: first two hours against hour 6 onwards.
+        d = keys.with_columns(_start=_day_start_expr(city.lst_utc_offset_hours))
+        hours = pl.DataFrame({"_h": list(range(24))}, schema={"_h": pl.Int64})
+        grid = d.join(hours, how="cross").with_columns(
+            valid_ts=pl.col("_start") + pl.duration(hours=pl.col("_h"))
+        )
+        per_model = (
+            eligible(grid)
+            .group_by([*DECISION_KEYS, "model"])
+            .agg(
+                _early=pl.col("temp_f").filter(pl.col("_h") < 2).max(),
+                _rest=pl.col("temp_f").filter(pl.col("_h") >= 6).max(),
+                _n=pl.len(),
+            )
+            .filter(pl.col("_n") == 24)
+        )
+        gap = per_model.group_by(DECISION_KEYS).agg(
+            start_gap=(pl.col("_early") - pl.col("_rest")).mean()
+        )
+        return out.join(gap, on=DECISION_KEYS, how="left")
+
     # --------------------------------------------------------------- observations
     def obs_asof(self, decisions: pl.DataFrame, city: City) -> pl.DataFrame:
         """Observations of the event's climate day that were public at each decision.

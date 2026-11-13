@@ -16,7 +16,7 @@ from kwe.data.point_in_time import DECISION_KEYS, PointInTime
 from kwe.data.storage import read_table
 from kwe.eval.calibration import pit_value
 from kwe.eval.scores import crps_pmf
-from kwe.features import build_features, decision_grid, member_columns
+from kwe.features import NOWCAST_COLS, build_features, decision_grid, member_columns
 from kwe.log import get_logger
 from kwe.markets.implied_probs import add_implied
 from kwe.models.base import Model, walk_forward
@@ -86,6 +86,8 @@ def model_factories(cfg: Config) -> dict[str, Callable[[], Model]]:
     members = member_columns(cfg)
     same_day = {d.id for d in cfg.decision_times if d.day_offset == 0}
     gbm_features = [*members, *[c.replace("f_", "bias_", 1) for c in members], *GBM_EXTRA]
+    if cfg.experimental.gbm_nowcast_features:
+        gbm_features += NOWCAST_COLS
 
     def named(model: Model, name: str) -> Model:
         model.model_id = name

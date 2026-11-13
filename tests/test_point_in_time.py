@@ -260,3 +260,132 @@ def test_prices_asof_uses_only_candles_that_closed_before_decision(cfg):
     assert out["yes_ask"].to_list() == [0.44, 0.44, None]  # 17:00 candle never leaks; stale -> null
     vol = pit.volume_window(q.head(1), interval_min=60, hours=1)
     assert vol["window_volume"][0] == 30.0
+
+
+# ------------------------------------------------------------------ nowcast inputs (D-031)
+def _decision(d: dt.date, ts: dt.datetime) -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "city": ["nyc"],
+            "date": [d],
+            "decision_id": ["D-1 20:00"],
+            "decision_ts": [ts],
+            "event_ticker": ["E"],
+        },
+        schema={
+            "city": pl.String,
+            "date": pl.Date,
+            "decision_id": pl.String,
+            "decision_ts": TS,
+            "event_ticker": pl.String,
+        },
+    )
+
+
+def _hourly(rows):
+    return pl.DataFrame(
+        rows,
+        orient="row",
+        schema={
+            "model": pl.String,
+            "city": pl.String,
+            "valid_ts": TS,
+            "offset_days": pl.Int32,
+            "temp_f": pl.Float64,
+        },
+    )
+
+
+def test_leak_nowcast_uses_only_observations_public_at_the_decision(cfg):
+    city = cfg.cities["nyc"]
+    as_of = u(2025, 6, 11, 0, 0)  # 20:00 EDT on 10 June, deciding about 11 June
+    ob = obs(
+        [
+            ("nyc", "KNYC", u(2025, 6, 10, 22, 51), u(2025, 6, 10, 23, 1), 80.0, "temp"),
+            # Taken before the decision but disseminated one second after it: must be ignored.
+            ("nyc", "KNYC", u(2025, 6, 10, 23, 51), as_of + dt.timedelta(seconds=1), 99.0, "temp"),
+        ]
+    )
+    out = make_pit(cfg, ob=ob).nowcast_asof(_decision(dt.date(2025, 6, 11), as_of), city)
+    assert out["obs_now"][0] == 80.0
+
+
+def test_nowcast_ignores_stale_observations_and_six_hour_groups(cfg):
+    city = cfg.cities["nyc"]
+    as_of = u(2025, 6, 11, 0, 0)
+    ob = obs(
+        [
+            ("nyc", "KNYC", u(2025, 6, 10, 19, 51), u(2025, 6, 10, 20, 1), 80.0, "temp"),  # 4 h old
+            ("nyc", "KNYC", u(2025, 6, 10, 23, 51), u(2025, 6, 10, 23, 58), 91.0, "max6h"),
+        ]
+    )
+    out = make_pit(cfg, ob=ob).nowcast_asof(_decision(dt.date(2025, 6, 11), as_of), city)
+    assert out["obs_now"][0] is None and out["now_err"][0] is None
+
+
+def test_leak_nowcast_error_and_start_gap_respect_forecast_latency(cfg):
+    """``now_err`` and ``start_gap`` may only use forecast runs public at the decision."""
+    city = cfg.cities["nyc"]
+    d = dt.date(2025, 6, 11)
+    start, _ = climate_day_bounds(d, city.lst_utc_offset_hours)
+    lat = dt.timedelta(hours=cfg.latency_hours.openmeteo["gfs_seamless"])
+    rows = []
+    for h in range(24):
+        ts = start + dt.timedelta(hours=h)
+        # The fresher run (offset 1) has a warm first hour; the older run (offset 2) is flat.
+        rows.append(("gfs_seamless", "nyc", ts, 1, 80.0 if h == 0 else 70.0))
+        rows.append(("gfs_seamless", "nyc", ts, 2, 70.0))
+    obs_hour = u(2025, 6, 10, 23, 0)
+    rows.append(("gfs_seamless", "nyc", obs_hour, 1, 60.0))  # fresher forecast for "now"
+    rows.append(("gfs_seamless", "nyc", obs_hour, 2, 65.0))  # older forecast for "now"
+    ob = obs([("nyc", "KNYC", u(2025, 6, 10, 22, 51), u(2025, 6, 10, 23, 1), 75.0, "temp")])
+    pit = make_pit(cfg, hourly=_hourly(rows), ob=ob)
+
+    # Offset-1 value for the observation hour becomes public at obs_hour - 24h + latency,
+    # long before this decision; the offset-1 value for the first hour of the day does not.
+    first_hour_public = start - dt.timedelta(hours=24) + lat
+    before = pit.nowcast_asof(_decision(d, first_hour_public - dt.timedelta(seconds=1)), city)
+    after = pit.nowcast_asof(_decision(d, first_hour_public), city)
+    assert before["start_gap"][0] == pytest.approx(0.0)  # warm first hour not yet public
+    assert after["start_gap"][0] == pytest.approx(10.0)
+    # At 20:00 local the observation is public; its hour's freshest eligible forecast is 60.
+    evening = pit.nowcast_asof(_decision(d, u(2025, 6, 11, 0, 0)), city)
+    assert evening["obs_now"][0] == 75.0
+    assert evening["now_err"][0] == pytest.approx(75.0 - 60.0)
+
+
+def test_same_day_flag_follows_the_climate_day_not_the_decision_label(cfg):
+    """Between decision times (live page) a "D-1" label after midnight is still the event day."""
+    from kwe.features import build_features
+
+    city = cfg.cities["nyc"]
+    d = dt.date(2025, 1, 15)
+    start, _ = climate_day_bounds(d, city.lst_utc_offset_hours)
+    ob = obs(
+        [
+            (
+                "nyc",
+                "KNYC",
+                start + dt.timedelta(minutes=20),
+                start + dt.timedelta(minutes=30),
+                51.0,
+                "temp",
+            )
+        ]
+    )
+    pit = make_pit(cfg, ob=ob)
+    pit.labels = pl.DataFrame(
+        schema={
+            "city": pl.String,
+            "date": pl.Date,
+            "tmax_f": pl.Int32,
+            "known_at": TS,
+            "kalshi_lower_f": pl.Int32,
+            "kalshi_upper_f": pl.Int32,
+            "settlement_source": pl.String,
+        }
+    )
+    before = build_features(cfg, pit, "nyc", city, _decision(d, start - dt.timedelta(hours=1)))
+    after = build_features(cfg, pit, "nyc", city, _decision(d, start + dt.timedelta(hours=1)))
+    assert before["same_day"][0] is False and before["obs_max"][0] is None
+    assert after["same_day"][0] is True and after["obs_max"][0] == 51.0

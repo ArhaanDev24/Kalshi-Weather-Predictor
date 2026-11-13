@@ -7,7 +7,13 @@ from pathlib import Path
 import pytest
 
 from kwe.config import Config, Paths
-from kwe.live.paper_trader import best_levels, current_decision, write_logs
+from kwe.live.paper_trader import (
+    best_levels,
+    current_decision,
+    pending_decision,
+    recorded_decisions,
+    write_logs,
+)
 from tests.conftest import load_fixture
 
 UTC = dt.UTC
@@ -160,3 +166,66 @@ def test_segments_never_overlap(cfg):
     assert s.segment(s.validation_start - dt.timedelta(days=1)) == "train"
     share = ((s.holdout_end - s.holdout_start).days + 1) / ((s.holdout_end - s.start).days + 1)
     assert 0.17 < share < 0.23
+
+
+def test_late_scheduled_run_records_its_decision_time_once(cfg, tmp_path):
+    """GitHub's cron fires hours late: the run must still record, once, and say how late."""
+    city = cfg.cities["nyc"]
+    date = dt.date(2026, 11, 12)
+    noon = next(d for d in cfg.decision_times if d.id == "D 12:00").timestamp(date, city.tz)
+    kw = {"event_ticker": "KXHIGHNY-26NOV12"}
+    # On time, and a few minutes early, count as the decision time itself.
+    assert pending_decision(cfg, city, date, noon, done=set(), **kw) == ("D 12:00", 0.0)
+    early = noon - dt.timedelta(minutes=10)
+    assert pending_decision(cfg, city, date, early, done=set(), **kw) == ("D 12:00", 0.0)
+    # 1 h 46 min late (a real GitHub delay): still recorded as D 12:00, with the delay.
+    late = noon + dt.timedelta(minutes=106)
+    assert pending_decision(cfg, city, date, late, done=set(), **kw) == ("D 12:00", 106.0)
+    # Already recorded: a second late run for the same decision time records nothing.
+    done = {("KXHIGHNY-26NOV12", "D 12:00")}
+    assert pending_decision(cfg, city, date, late, done=done, **kw) is None
+    # Once the next decision time arrives it is the pending one; missed ones are not back-filled.
+    three = next(d for d in cfg.decision_times if d.id == "D 15:00").timestamp(date, city.tz)
+    assert pending_decision(cfg, city, date, three, done=done, **kw) == ("D 15:00", 0.0)
+    # Before the first decision time of an event there is nothing to record.
+    first = min(d.timestamp(date, city.tz) for d in cfg.decision_times)
+    assert (
+        pending_decision(cfg, city, date, first - dt.timedelta(hours=2), done=set(), **kw) is None
+    )
+
+
+def test_recorded_decisions_are_read_from_the_book_logs(cfg, tmp_path):
+    c = with_paths(cfg, tmp_path)
+    assert recorded_decisions(c) == set()
+    now = dt.datetime(2026, 11, 12, 18, 48, tzinfo=dt.UTC)
+    book = {
+        "run_ts": now,
+        "event_ticker": "KXHIGHNY-26NOV12",
+        "market_ticker": "KXHIGHNY-26NOV12-B61.5",
+        "lower_f": 61,
+        "upper_f": 62,
+        "yes_bid": 0.3,
+        "yes_ask": 0.31,
+        "yes_bid_size": 5.0,
+        "yes_ask_size": 5.0,
+        "p_model": 0.4,
+        "p_signal": 0.35,
+        "decision_id": "D 12:00",
+        "minutes_late": 106.0,
+    }
+    write_logs(c, now, [], [book], [])
+    assert recorded_decisions(c) == {("KXHIGHNY-26NOV12", "D 12:00")}
+
+
+def test_holdout_refuses_an_experimental_model_variant(cfg, tmp_path):
+    from kwe.pipeline_analysis import holdout_guard
+
+    c = with_paths(cfg, tmp_path)
+    (tmp_path / "tables").mkdir(parents=True)
+    (tmp_path / "tables" / "frozen.json").write_text(json.dumps({"signal": "gbm"}))
+    v2 = c.model_copy(
+        update={"experimental": c.experimental.model_copy(update={"gbm_nowcast_features": True})}
+    )
+    with pytest.raises(RuntimeError, match="must not be scored"):
+        holdout_guard(v2)
+    assert not (tmp_path / "tables" / "holdout_log.json").exists()

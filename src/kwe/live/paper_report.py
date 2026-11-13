@@ -14,12 +14,17 @@ from kwe.ingest.kalshi import KalshiClient
 from kwe.live.paper_trader import ORDER_SCHEMA
 from kwe.util import fnum
 
+ON_TIME_MINUTES = 25.0  # same window as the paper trader's DECISION_WINDOW_MIN
+
 
 def load_orders(cfg: Config) -> pl.DataFrame:
     files = sorted((cfg.path("paper") / "orders").glob("*.parquet"))
     frames = [pl.read_parquet(f) for f in files]
     frames = [f for f in frames if f.height]
-    return pl.concat(frames) if frames else pl.DataFrame(schema=ORDER_SCHEMA)
+    # Older log files predate the ``minutes_late`` column; it is null for them.
+    if not frames:
+        return pl.DataFrame(schema=ORDER_SCHEMA)
+    return pl.concat(frames, how="diagonal_relaxed")
 
 
 def market_result(client: KalshiClient, ticker: str) -> str | None:
@@ -64,6 +69,18 @@ def run(cfg: Config) -> dict[str, Any]:
             "realised_edge_per_contract": fnum(done["pnl"].sum()) / qty,
         }
         out["live"] = live
+        # Scheduled runs can be late; report punctual and late fills separately.
+        if "minutes_late" in done.columns:
+            late = pl.col("minutes_late").fill_null(0.0) > ON_TIME_MINUTES
+            by_timing = {}
+            for name, sub in (("on_time", done.filter(~late)), ("late", done.filter(late))):
+                if sub.height:
+                    by_timing[name] = {
+                        "orders": sub.height,
+                        "realised_edge_per_contract": fnum(sub["pnl"].sum())
+                        / fnum(sub["qty"].sum()),
+                    }
+            out["by_timing"] = by_timing
         bt_path = cfg.path("tables") / "backtest_holdout.json"
         if bt_path.exists():
             bt = json.loads(bt_path.read_text())["summary"]

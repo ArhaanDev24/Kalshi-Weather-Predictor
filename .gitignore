@@ -16,3 +16,4 @@ reports/.quarto/
 *.egg-info/
 data/cities/
 data/stress/
+data/v2/

@@ -588,21 +588,7 @@ def backtest_validation(cfg: Config) -> dict[str, Any]:
 
     primary = json.loads((cfg.path("tables") / "primary_model.json").read_text())["primary_model"]
     base_model = signal.removeprefix("blend_")
-    blend_params: dict[str, list[float]] = {}
-    both = panel.filter(pl.col("p_mkt").is_not_null() & pl.col("y").is_not_null()).drop_nulls(
-        f"p_{base_model}"
-    )
-    for d in cfg.decision_times:
-        sub = both.filter(pl.col("decision_id") == d.id)
-        if sub["event_ticker"].n_unique() >= BLEND_MIN_EVENTS:
-            blend_params[d.id] = encompassing_regression(
-                sub,
-                model_col=f"p_{base_model}",
-                market_col="p_mkt",
-                y_col="y",
-                cluster_col="event_ticker",
-                floor=cfg.models.prob_floor,
-            )["params"]
+    blend_params = validation_blend_params(cfg, panel, base_model)
     frozen = {
         "primary_model": primary,
         "blend_params": blend_params,
@@ -686,6 +672,28 @@ def backtest_final(cfg: Config, segment: str) -> dict[str, Any]:
 
 
 # ----------------------------------------------------------------- holdout guard
+def validation_blend_params(
+    cfg: Config, panel: pl.DataFrame, base_model: str
+) -> dict[str, list[float]]:
+    """Encompassing-regression weights of model and market per decision time (for live use)."""
+    blend_params: dict[str, list[float]] = {}
+    both = panel.filter(pl.col("p_mkt").is_not_null() & pl.col("y").is_not_null()).drop_nulls(
+        f"p_{base_model}"
+    )
+    for d in cfg.decision_times:
+        sub = both.filter(pl.col("decision_id") == d.id)
+        if sub["event_ticker"].n_unique() >= BLEND_MIN_EVENTS:
+            blend_params[d.id] = encompassing_regression(
+                sub,
+                model_col=f"p_{base_model}",
+                market_col="p_mkt",
+                y_col="y",
+                cluster_col="event_ticker",
+                floor=cfg.models.prob_floor,
+            )["params"]
+    return blend_params
+
+
 def frozen_hash(cfg: Config) -> str:
     """Hash of everything that must not change once the holdout has been evaluated."""
     payload = {
@@ -714,6 +722,11 @@ def holdout_guard(cfg: Config) -> str:
     Re-running with *identical* frozen parameters is a reproduction (allowed and logged).
     Any change to models, strategy or splits after the first evaluation is refused.
     """
+    if cfg.experimental.gbm_nowcast_features:
+        raise RuntimeError(
+            "experimental.gbm_nowcast_features is on: this model variant was chosen after the "
+            "holdout had been evaluated and must not be scored on it (DECISIONS D-031)."
+        )
     path = cfg.path("tables") / "holdout_log.json"
     log_entries: list[dict[str, Any]] = json.loads(path.read_text()) if path.exists() else []
     h = frozen_hash(cfg)
@@ -1066,6 +1079,119 @@ def stress(cfg: Config, source_tables: Any) -> dict[str, Any]:
         make_panel(cfg, segment)
         res = corrected_protocol(cfg, segment)
         out[segment] = {k: res[k] for k in ("unit", "trailing_cap")}
+    return out
+
+
+def variant_validation(cfg: Config, base: Config) -> dict[str, Any]:
+    """Evaluate a model variant on VALIDATION ONLY against the frozen model (D-031).
+
+    Signal and threshold are copied from ``base`` and not re-selected. The holdout is never
+    read. Writes the usual validation tables under this config's paths, a side-by-side
+    comparison, and a ``frozen.json`` whose blend weights are re-estimated on validation with
+    the variant (for the live paper trader only).
+    """
+    import shutil
+
+    from kwe.pipeline_research import build_feature_table, train
+
+    if not cfg.experimental.gbm_nowcast_features:
+        raise RuntimeError("variant_validation expects a config with an experimental flag on")
+    tables = cfg.path("tables")
+    tables.mkdir(parents=True, exist_ok=True)
+    for name in ("frozen.json", "primary_model.json", "variant_registry.jsonl"):
+        shutil.copy(base.path("tables") / name, tables / name)
+    frozen = json.loads((tables / "frozen.json").read_text())
+    primary = json.loads((tables / "primary_model.json").read_text())["primary_model"]
+    model = frozen["signal"].removeprefix("blend_")
+    build_feature_table(cfg)
+    train(cfg, "validation")
+    panel = make_panel(cfg, "validation")
+    evaluate_skill(cfg, "validation")
+    evaluate_market(cfg, "validation", primary=primary)
+    unit = corrected_protocol(cfg, "validation")["unit"]
+    frozen["blend_params"] = validation_blend_params(cfg, panel, model)
+    frozen["model_variant"] = "gbm_nowcast_features (D-031): validation only, never on holdout"
+    (tables / "frozen.json").write_text(json.dumps(frozen, indent=2) + "\n")
+
+    # Side-by-side with the frozen model on the same validation days.
+    off = next(iter(cfg.cities.values())).lst_utc_offset_hours
+    lst = pl.col("ts") + pl.duration(hours=off)
+    obs = read_table(cfg, "obs").filter(pl.col("kind") == "temp")
+    day = (
+        obs.with_columns(date=lst.dt.date(), hr=lst.dt.hour())
+        .group_by("city", "date")
+        .agg(
+            early=pl.col("temp_f").filter(pl.col("hr") < 2).max(),
+            rest=pl.col("temp_f").filter(pl.col("hr") >= 6).max(),
+        )
+        .with_columns(midnight_high=pl.col("early") >= pl.col("rest"))
+        .drop_nulls("midnight_high")
+    )
+    rows: list[dict[str, Any]] = []
+    for name, c in (("frozen", base), ("variant", cfg)):
+        ps = pl.read_parquet(c.path("results") / "pmf_scores_validation.parquet").filter(
+            pl.col("model_id") == model
+        )
+        es = pl.read_parquet(c.path("results") / "event_scores_validation.parquet")
+        gap = (
+            es.filter(pl.col("forecaster").is_in([model, "mkt"]))
+            .pivot("forecaster", index=["city", "date", "decision_id"], values="log_loss")
+            .drop_nulls()
+            .with_columns(ll_gap=pl.col(model) - pl.col("mkt"))
+        )
+        j = ps.join(day.select("city", "date", "midnight_high"), on=["city", "date"])
+        g = gap.join(day.select("city", "date", "midnight_high"), on=["city", "date"])
+        for did in ["all", *[d.id for d in cfg.decision_times]]:
+            for mh in ("all", True, False):
+                a, b = j, g
+                if did != "all":
+                    a, b = (
+                        a.filter(pl.col("decision_id") == did),
+                        b.filter(pl.col("decision_id") == did),
+                    )
+                if mh != "all":
+                    a, b = (
+                        a.filter(pl.col("midnight_high") == mh),
+                        b.filter(pl.col("midnight_high") == mh),
+                    )
+                rows.append(
+                    {
+                        "model": name,
+                        "decision_id": did,
+                        "days": "all" if mh == "all" else ("midnight_high" if mh else "other"),
+                        "n": a.height,
+                        "crps": float(a["crps"].mean()) if a.height else None,  # type: ignore[arg-type]
+                        "mae": float(a["abs_err"].mean()) if a.height else None,  # type: ignore[arg-type]
+                        "n_with_market": b.height,
+                        "log_loss_minus_market": float(b["ll_gap"].mean())  # type: ignore[arg-type]
+                        if b.height
+                        else None,
+                    }
+                )
+    comp = pl.DataFrame(rows, infer_schema_length=None)
+    comp.write_csv(tables / "variant_vs_frozen_validation.csv")
+
+    def crps(name: str, did: str) -> float:
+        r = comp.filter(
+            (pl.col("model") == name) & (pl.col("decision_id") == did) & (pl.col("days") == "all")
+        )
+        return float(r["crps"][0])
+
+    day_before = [d.id for d in cfg.decision_times if d.day_offset < 0]
+    checks = {did: crps("variant", did) < crps("frozen", did) for did in ["all", *day_before]}
+    base_unit = json.loads(
+        (base.path("tables") / "backtest_corrected_validation.json").read_text()
+    )["unit"]
+    out = {
+        "adoption_rule": "variant CRPS lower pooled and at every day-before decision time",
+        "checks": checks,
+        "adopt_for_live": all(checks.values()),
+        "crps": {
+            did: {"frozen": crps("frozen", did), "variant": crps("variant", did)} for did in checks
+        },
+        "unit_validation": {"frozen": base_unit, "variant": unit},
+    }
+    (tables / "variant_decision.json").write_text(json.dumps(out, indent=2, default=str) + "\n")
     return out
 
 

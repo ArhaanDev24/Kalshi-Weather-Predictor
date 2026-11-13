@@ -219,6 +219,16 @@ def paper_report() -> None:
 
 
 @app.command()
+def variant(
+    base_config: str = typer.Option("config.yaml", help="Config of the frozen model."),
+) -> None:
+    """Validation-only evaluation of a model variant (use with KWE_CONFIG=config.v2.yaml)."""
+    from kwe.pipeline_analysis import variant_validation
+
+    _show("variant", variant_validation(load_config(), load_config(base_config)))
+
+
+@app.command()
 def watch(
     port: int = typer.Option(8787, help="Local port for the page."),
     refresh: float = typer.Option(30.0, help="Seconds between order-book refreshes."),

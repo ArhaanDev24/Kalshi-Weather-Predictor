@@ -1,19 +1,16 @@
 # Scheduled paper trading. READ-ONLY: this job never authenticates with Kalshi and never
 # places orders. It logs the orders the frozen strategy would have sent at the live ask.
 #
-# Cron is in UTC. Decision times are local wall-clock (America/New_York), so each one is
-# scheduled twice (EDT = UTC-4, EST = UTC-5); `kwe paper-trade` exits without trading unless
-# the current local time is within 25 minutes of a configured decision time.
-#
-#   local 07:00 -> 11:02 / 12:02 UTC     local 15:00 -> 19:02 / 20:02 UTC
-#   local 12:00 -> 16:02 / 17:02 UTC     local 20:00 -> 00:02 / 01:02 UTC
+# Decision times are local wall-clock (America/New_York): 12:00 and 20:00 the day before,
+# 07:00, 12:00 and 15:00 on the day. The job runs hourly; `kwe paper-trade` records each
+# event's most recent decision time once and does nothing if it is already recorded.
 name: paper-trade
 on:
   schedule:
-    - cron: "2 11,12 * * *"
-    - cron: "2 16,17 * * *"
-    - cron: "2 19,20 * * *"
-    - cron: "2 0,1 * * *"
+    # GitHub starts scheduled workflows late, often by hours. The trader therefore runs
+    # hourly and records each decision time once, at the first run after it, logging how
+    # many minutes late that run was (see pending_decision in src/kwe/live/paper_trader.py).
+    - cron: "7 * * * *"
     - cron: "32 14 * * *"     # daily settlement + paper-report
   workflow_dispatch:
     inputs:

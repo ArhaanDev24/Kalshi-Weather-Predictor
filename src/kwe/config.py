@@ -142,6 +142,13 @@ class GbmCfg(_Model):
     min_child_samples: int
 
 
+class ExperimentalCfg(_Model):
+    """Variants that are not part of the frozen, holdout-evaluated configuration."""
+
+    # GBM with nowcast inputs (DECISIONS D-031). Never evaluated on the holdout.
+    gbm_nowcast_features: bool = False
+
+
 class WalkForwardCfg(_Model):
     retrain_every_days: int
 
@@ -208,6 +215,7 @@ class Config(_Model):
     evaluation: EvalCfg
     backtest: BacktestCfg
     fees: FeesCfg
+    experimental: ExperimentalCfg = ExperimentalCfg()
 
     def path(self, name: str) -> Path:
         p: Path = getattr(self.paths, name)
