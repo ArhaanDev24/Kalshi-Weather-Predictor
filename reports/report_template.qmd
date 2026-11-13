@@ -1,7 +1,12 @@
 ---
 title: "Kalshi Weather Edge: Probabilistic Temperature Forecasts vs. Prediction-Market Prices"
 subtitle: "Are Kalshi's daily high-temperature markets efficiently priced?"
-author: "Arhaan Khan"
+author:
+  - name: Arhaan Khan
+    email: arhaankhan7b@gmail.com
+    orcid: 0009-0006-2662-9001
+    affiliations:
+      - name: Independent Researcher
 date: "November 2026"
 format:
   html:

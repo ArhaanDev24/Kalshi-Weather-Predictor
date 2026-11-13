@@ -1,8 +1,9 @@
 """Report figures, rendered with matplotlib from the result tables.
 
-Style follows one small system: a validated categorical palette assigned to entities in a
-fixed order (the colour follows the forecaster, never its rank), 2px lines, hairline grid,
-ink-coloured text, a legend for every multi-series chart plus direct end labels.
+Black and white throughout, so the paper prints and photocopies cleanly: a series is
+identified by its line style and marker shape (fixed per forecaster, never by rank), with
+grey levels only as a secondary cue. 2px lines, hairline grid, a legend for every
+multi-series chart plus direct end labels.
 """
 
 from __future__ import annotations
@@ -20,22 +21,51 @@ import polars as pl
 
 from kwe.config import Config
 
-SURFACE = "#fcfcfb"
-INK = "#0b0b0b"
-INK_2 = "#52514e"
-GRID = "#e6e5e1"
-# Fixed entity -> colour mapping (palette validated with the dataviz skill's validator).
+SURFACE = "#ffffff"
+INK = "#000000"
+INK_2 = "#3c3c3c"
+GRID = "#d9d9d9"
+# Fixed entity -> grey level. Shape and dash pattern (STYLES) carry the identity.
 COLORS = {
-    "gbm": "#2a78d6",
-    "emos": "#eb6834",
-    "mos": "#1baf7a",
-    "raw_ensemble": "#eda100",
-    "emos_pure": "#e87ba4",
-    "climatology": "#8a8983",
-    "mkt": INK,
-    "blend_gbm": "#6250d6",
-    "blend_emos": "#6250d6",
+    "gbm": "#000000",
+    "emos": "#4d4d4d",
+    "mos": "#6e6e6e",
+    "raw_ensemble": "#6e6e6e",
+    "emos_pure": "#8c8c8c",
+    "climatology": "#a6a6a6",
+    "mkt": "#000000",
+    "blend_gbm": "#2b2b2b",
+    "blend_emos": "#2b2b2b",
 }
+# (line style, marker, filled marker?)
+STYLES: dict[str, tuple[Any, str, bool]] = {
+    "gbm": ("-", "o", True),
+    "emos": ((0, (5, 2)), "s", True),
+    "mos": ((0, (1, 1.5)), "^", True),
+    "raw_ensemble": ((0, (5, 2, 1, 2)), "D", False),
+    "emos_pure": ((0, (3, 1.5)), "v", False),
+    "climatology": ((0, (1, 3)), "x", True),
+    "mkt": ((0, (4, 2)), "s", False),
+    "blend_gbm": ((0, (6, 2, 1, 2)), "P", True),
+    "blend_emos": ((0, (6, 2, 1, 2)), "P", True),
+}
+
+
+def _series_kw(key: str) -> dict[str, Any]:
+    """Matplotlib keywords that identify one forecaster without colour."""
+    ls, marker, filled = STYLES[key]
+    c = COLORS[key]
+    return {
+        "color": c,
+        "linestyle": ls,
+        "marker": marker,
+        "markersize": 5.5,
+        "markerfacecolor": c if filled else SURFACE,
+        "markeredgecolor": c,
+        "markeredgewidth": 1.3,
+    }
+
+
 LABELS = {
     "gbm": "GBM quantile",
     "emos": "EMOS",
@@ -47,7 +77,8 @@ LABELS = {
     "blend_gbm": "Model+market blend",
     "blend_emos": "Model+market blend",
 }
-DIVERGING = ("#c2532d", "#d9d8d3", "#2a78d6")
+# Sequential greys for the sensitivity heat map: dark = loss, white = profit.
+DIVERGING = ("#4d4d4d", "#bdbdbd", "#ffffff")
 
 
 def style() -> None:
@@ -124,17 +155,7 @@ def _line_with_ci(
 ) -> None:
     c = COLORS[key]
     ax.fill_between(x, lo, hi, color=c, alpha=0.10, linewidth=0)
-    ax.plot(
-        x,
-        y,
-        color=c,
-        marker="o",
-        markersize=5,
-        markeredgecolor=SURFACE,
-        markeredgewidth=1.5,
-        label=LABELS[key],
-        linestyle="--" if key == "mkt" else "-",
-    )
+    ax.plot(x, y, label=LABELS[key], **_series_kw(key))
     if label_end:
         ax.annotate(
             LABELS[key],
@@ -228,17 +249,7 @@ def fig_reliability(cfg: Config) -> None:
             key = fc.removeprefix("p_")
             c = COLORS[key]
             ax.fill_between(g["mean_p"], g["lo"], g["hi"], color=c, alpha=0.12, linewidth=0)
-            ax.plot(
-                g["mean_p"],
-                g["obs_freq"],
-                color=c,
-                marker="o",
-                markersize=5,
-                markeredgecolor=SURFACE,
-                markeredgewidth=1.5,
-                label=LABELS[key],
-                linestyle="--" if key == "mkt" else "-",
-            )
+            ax.plot(g["mean_p"], g["obs_freq"], label=LABELS[key], **_series_kw(key))
         ax.set_xlabel("forecast probability (bin mean)")
         ax.set_xlim(0, 1)
         ax.set_ylim(0, 1)
@@ -264,12 +275,10 @@ def fig_favourite_longshot(cfg: Config) -> None:
             y,
             yerr=err,
             fmt="o",
-            color=COLORS["mkt"],
+            color=INK,
             markersize=6,
-            markeredgecolor=SURFACE,
-            markeredgewidth=1.5,
-            elinewidth=1.5,
-            capsize=0,
+            elinewidth=1.3,
+            capsize=3,
         )
         ax.set_xticks(
             x,
@@ -306,12 +315,13 @@ def fig_encompassing(cfg: Config, model: str) -> None:
                 np.array(xs) + off,
                 ys,
                 yerr=[ys - lo, hi - ys],
-                fmt="o",
-                color=COLORS[name],
+                fmt=STYLES[name][1],
+                color=INK,
                 markersize=6,
-                markeredgecolor=SURFACE,
-                markeredgewidth=1.5,
-                elinewidth=1.5,
+                markerfacecolor=INK if STYLES[name][2] else SURFACE,
+                markeredgewidth=1.3,
+                elinewidth=1.3,
+                capsize=3,
                 label=f"weight on {LABELS[name]}",
             )
         ax.set_xticks(range(len(leads)), leads)
@@ -340,15 +350,7 @@ def fig_event_study(cfg: Config) -> None:
         ax.fill_between(
             g["horizon_min"], g["lo"], g["hi"], color=COLORS["gbm"], alpha=0.12, linewidth=0
         )
-        ax.plot(
-            g["horizon_min"],
-            g["beta"],
-            color=COLORS["gbm"],
-            marker="o",
-            markersize=5,
-            markeredgecolor=SURFACE,
-            markeredgewidth=1.5,
-        )
+        ax.plot(g["horizon_min"], g["beta"], **_series_kw("gbm"))
         ax.set_title(names.get(kind, kind))
         ax.set_xlabel("minutes from information becoming public")
     axes[0].set_ylabel("share of model update in price (beta)")
@@ -405,7 +407,15 @@ def fig_sensitivity(cfg: Config) -> None:
         ax.set_yticks(range(z.shape[0]), [f"{v:.2f}" for v in piv["edge_threshold"]])
         for i in range(z.shape[0]):
             for j in range(z.shape[1]):
-                ax.text(j, i, f"{z[i, j]:,.0f}", ha="center", va="center", fontsize=7, color=INK)
+                ax.text(
+                    j,
+                    i,
+                    f"{z[i, j]:,.0f}",
+                    ha="center",
+                    va="center",
+                    fontsize=7,
+                    color=SURFACE if z[i, j] < -0.5 * vmax else INK,
+                )
         ax.set_title(f"fees x{f:g}")
         ax.set_xlabel("extra slippage per contract")
     np.atleast_1d(axes)[0].set_ylabel("edge threshold")
@@ -428,7 +438,7 @@ def fig_pit(cfg: Config, model: str) -> None:
     fig, axes = plt.subplots(1, len(leads), figsize=(2.3 * len(leads), 2.6), sharey=True)
     for ax, d in zip(axes, leads, strict=True):
         g = t.filter((pl.col("model") == model) & (pl.col("decision_id") == d)).sort("bin")
-        ax.bar(g["bin"], g["freq"], width=0.82, color=COLORS[model])
+        ax.bar(g["bin"], g["freq"], width=0.82, color="#8c8c8c", edgecolor=INK, linewidth=0.6)
         ax.axhline(1 / max(g.height, 1), color=INK_2, linewidth=1)
         ax.set_title(d)
         ax.set_xticks([])

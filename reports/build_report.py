@@ -312,6 +312,27 @@ def build() -> Path:
     return path
 
 
+def author_metadata(path: Path) -> list[str]:
+    """Pandoc arguments for the author block.
+
+    The front matter uses Quarto's structured author (name, affiliation, email, ORCID).
+    Plain pandoc cannot print that, so each author becomes three title-block lines.
+    """
+    import yaml
+
+    front = yaml.safe_load(path.read_text().split("---")[1])
+    args: list[str] = []
+    for a in front.get("author", []):
+        lines = [a["name"], *[x["name"] for x in a.get("affiliations", [])]]
+        contact = " · ".join(
+            x for x in (a.get("email"), f"ORCID: {a['orcid']}" if a.get("orcid") else None) if x
+        )
+        for line in [*lines, contact]:
+            if line:
+                args += ["--metadata", f"author={line}"]
+    return args
+
+
 def render(path: Path) -> None:
     if shutil.which("quarto"):
         subprocess.run(["quarto", "render", str(path)], check=True, cwd=HERE)
@@ -333,6 +354,7 @@ def render(path: Path) -> None:
             "--embed-resources",
             "--metadata",
             "pagetitle=Kalshi Weather Edge",
+            *author_metadata(path),
             "--css",
             str(HERE / "report.css"),
             "-o",

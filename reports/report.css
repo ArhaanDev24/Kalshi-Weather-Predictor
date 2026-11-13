@@ -1,6 +1,7 @@
-:root { --ink:#0b0b0b; --ink2:#52514e; --rule:#e6e5e1; --surface:#fcfcfb; }
+:root { --ink:#000; --ink2:#333; --rule:#bbb; --surface:#fff; }
 html { background: var(--surface); }
-body { font: 15px/1.55 -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+/* Black and white: serif body, black ink, grey rules only. */
+body { font: 15.5px/1.55 "Latin Modern Roman", "CMU Serif", "Times New Roman", Times, Georgia, serif;
        color: var(--ink); max-width: 860px; margin: 2.2rem auto; padding: 0 16px; }
 h1 { font-size: 1.7rem; line-height: 1.25; margin-bottom: .2rem; }
 h2 { font-size: 1.2rem; margin-top: 2.2rem; border-bottom: 1px solid var(--rule); padding-bottom: .25rem; }
@@ -14,8 +15,12 @@ th { color: var(--ink2); font-weight: 600; }
 img { max-width: 100%; }
 figure { margin: 1.2rem 0; }
 figcaption, p.caption { color: var(--ink2); font-size: 13px; }
-code { font-size: 12.5px; background: #f1f0ec; padding: 1px 4px; border-radius: 3px; }
+code { font-size: 12.5px; background: #eee; padding: 1px 4px; border-radius: 3px; }
 blockquote { border-left: 3px solid var(--rule); margin-left: 0; padding-left: 14px; color: var(--ink2); }
 nav#TOC { font-size: 13px; color: var(--ink2); }
 nav#TOC a { color: var(--ink2); text-decoration: none; }
 @media print { body { font-size: 11px; max-width: none; margin: 0; } table { font-size: 9px; } th, td { padding: 3px 5px; } h2 { break-after: avoid; } figure, table { break-inside: avoid; } }
+a, a:visited { color: #000; }
+p.author { margin: 0; color: var(--ink2); }
+p.author:first-of-type { color: var(--ink); font-weight: 700; font-size: 1.05rem; margin-top: .5rem; }
+p.date { margin-bottom: 1rem; }
