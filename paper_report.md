@@ -1,3 +1,3 @@
 # Paper trading vs backtest
 
-Orders logged: 1; settled: 0; still open: 1.
+Orders logged: 3; settled: 0; still open: 3.
