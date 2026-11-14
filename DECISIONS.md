@@ -422,3 +422,14 @@ breakdowns are run for the six replication cities. Both rules count only two-sid
 spread within the 30c limit used for the market forecast; a first run that also counted
 one-sided placeholder asks (99c with no bid) gave a meaningless -58c for favourites and was
 discarded before anything was written up.
+
+## D-034 Data-snooping test over the strategy search (2026-11-14, declared before running)
+The Deflated Sharpe Ratio in the paper counts the 186 variants of the validation search but
+uses their Sharpe ratios under the original, forward-looking sizing, and no Reality Check or
+SPA test was possible because daily P&L was not stored per variant. Plan: re-run every one
+of the 186 registered variants on **validation** at one contract per signal (the corrected
+protocol of D-023: no liquidity cap, at most one contract per fill), keep each variant's
+daily P&L over the validation calendar, and apply White's Reality Check and Hansen's SPA test
+against a benchmark of zero profit with a stationary bootstrap (mean block 7 days, 2,000
+resamples, seed from config). Hansen's consistent p-value is the headline. Nothing is
+selected or changed as a result, and the holdout is not used.

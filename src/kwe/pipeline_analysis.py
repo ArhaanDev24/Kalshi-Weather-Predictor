@@ -1383,6 +1383,82 @@ def unit_breakdowns(cfg: Config, segment: str) -> dict[str, Any]:
     return out
 
 
+def search_spa(cfg: Config) -> dict[str, Any]:
+    """Reality Check and SPA test over every variant of the validation search (D-034).
+
+    Each registered variant is re-run on validation at one contract per signal, so no
+    variant's result depends on the forward-looking cap. Returns the test and writes it, plus
+    each variant's unit-size summary, to the tables directory.
+    """
+    from kwe.backtest.spa import spa_test
+
+    fees = fee_schedule(cfg)
+    panel = pl.read_parquet(panel_path(cfg, "validation")).with_columns(_unlimited=pl.lit(1e12))
+    cal = calendar(cfg, "validation")
+    registry = [
+        json.loads(line)
+        for line in (cfg.path("tables") / "variant_registry.jsonl").read_text().splitlines()
+        if line.strip()
+    ]
+    keep = {
+        "decision_ids",
+        "edge_threshold",
+        "extra_slippage",
+        "fee_multiplier",
+        "min_price",
+        "max_price",
+        "kelly_fraction",
+        "whole_contracts",
+    }
+    series: list[np.ndarray[Any, np.dtype[np.float64]]] = []
+    rows: list[dict[str, Any]] = []
+    for i, v in enumerate(registry):
+        over = {k: val for k, val in v["params"].items() if k in keep}
+        params = BtParams.from_config(
+            cfg,
+            f"spa|{v['params']['strategy_id']}",
+            **over,
+            max_contracts=1.0,
+            liquidity_col="_unlimited",
+        )
+        trades = run_backtest(panel, fees, params, prob_col=f"p_{v['model_id']}")
+        daily = daily_pnl(trades, cal)["pnl"].to_numpy().astype(np.float64)
+        series.append(daily)
+        n = trades.height
+        rows.append(
+            {
+                "variant": i,
+                "strategy_id": v["params"]["strategy_id"],
+                "signal": v["model_id"],
+                "n_trades": n,
+                "pnl_per_contract": float(trades["pnl"].sum()) / n if n else None,
+                "mean_daily_pnl": float(daily.mean()),
+            }
+        )
+        log.info("spa.variant", i=i, of=len(registry), trades=n)
+    x = np.column_stack(series)
+    e = cfg.evaluation
+    res = spa_test(x, reps=e.bootstrap_reps, mean_block=float(e.block_days), seed=cfg.seed)
+    best = rows[res["best_variant"]] if res["n_variants_dropped_constant"] == 0 else None
+    frozen = json.loads(frozen_path(cfg).read_text())
+    frozen_id = f"{frozen['signal']}|edge_threshold={frozen['edge_threshold']}"
+    res["best"] = best
+    res["frozen_strategy_id"] = frozen_id
+    res["frozen_rank_by_mean"] = 1 + sum(
+        r["mean_daily_pnl"]
+        > next((q["mean_daily_pnl"] for q in rows if q["strategy_id"] == frozen_id), np.inf)
+        for r in rows
+    )
+    res["n_registry"] = len(registry)
+    pl.DataFrame(rows, infer_schema_length=None).write_csv(
+        cfg.path("tables") / "spa_variants_validation.csv"
+    )
+    (cfg.path("tables") / "spa_validation.json").write_text(
+        json.dumps(res, indent=2, default=str) + "\n"
+    )
+    return res
+
+
 def unit_by_city_period(cfg: Config) -> pl.DataFrame:
     """Unit-size edge per contract by city and calendar period (descriptive, no selection).
 

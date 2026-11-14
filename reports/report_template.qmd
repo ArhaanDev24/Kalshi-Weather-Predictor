@@ -7,7 +7,7 @@ author:
     affiliations:
       - name: Independent Researcher
 date: "November 2026"
-footer: "Preprint v1 · November 2026 · © 2026 Arhaan Khan · CC BY-NC-ND 4.0"
+footer: "Preprint v1 · November 2026 · © 2026 Arhaan Khan · CC BY 4.0"
 keywords: "{{keywords}}"
 jel: "G14, C53, G13, C52"
 lang: en
