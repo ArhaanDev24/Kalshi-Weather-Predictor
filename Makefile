@@ -3,7 +3,7 @@ UV ?= uv
 RUN := $(UV) run
 
 .PHONY: setup ingest validate-data features train evaluate backtest robustness holdout corrected event-study \
-        figures report paper-trade paper-report watch test lint typecheck all
+        figures report paper-trade paper-report watch sim replay sim-bundle test lint typecheck all
 
 setup:            ## install the pinned environment (and Quarto/TinyTeX if missing)
 	$(UV) sync
@@ -48,6 +48,15 @@ paper-trade:      ## log hypothetical orders at live asks (never places real ord
 
 watch:            ## live terminal-style page at http://127.0.0.1:8787 (read-only)
 	$(RUN) kwe watch
+
+sim:              ## simulator: live order books + replay of the recorded history (read-only)
+	$(RUN) kwe sim
+
+replay:           ## replay of the recorded history only; works offline
+	$(RUN) kwe replay
+
+sim-bundle:       ## collect the recorded data the replay needs into data/sim/
+	$(RUN) kwe sim-bundle
 
 paper-report:
 	$(RUN) kwe paper-report

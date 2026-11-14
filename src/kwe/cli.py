@@ -245,5 +245,36 @@ def watch(
     serve(cfg, host=host, port=port, refresh_s=refresh, model_refresh_min=model_refresh)
 
 
+@app.command()
+def sim(
+    port: int = typer.Option(8787, help="Local port for the page."),
+    cities: str = typer.Option("nyc", help="Live cities: comma-separated ids, or 'all'."),
+    host: str = typer.Option("127.0.0.1", help="Interface to bind (local only by default)."),
+) -> None:
+    """Simulator: live mode (real-time books) plus replay of the recorded history."""
+    from kwe.live.watch import serve, with_cities
+
+    serve(with_cities(load_config(), cities), host=host, port=port)
+
+
+@app.command()
+def replay(
+    port: int = typer.Option(8787, help="Local port for the page."),
+    host: str = typer.Option("127.0.0.1", help="Interface to bind (local only by default)."),
+) -> None:
+    """Replay only: step through the recorded history; needs no internet connection."""
+    from kwe.live.watch import serve
+
+    serve(load_config(), host=host, port=port, live=False)
+
+
+@app.command("sim-bundle")
+def sim_bundle() -> None:
+    """Collect the recorded data the replay needs into data/sim/ (from the pipeline outputs)."""
+    from kwe.sim.replay import build_bundle
+
+    _show("sim-bundle", build_bundle())
+
+
 if __name__ == "__main__":
     app()

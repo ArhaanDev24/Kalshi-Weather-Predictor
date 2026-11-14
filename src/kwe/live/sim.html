@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalshi Weather Edge Simulator</title>
+<style>
+  /* Default: the blue DOS-era screen (CGA palette). ?theme=green gives a green phosphor CRT. */
+  :root {
+    --page: #00003a;
+    --bg: #0000aa;
+    --bg-edge: #000088;
+    --bezel: #5555ff;
+    --fg: #c8c8c8;
+    --hi: #ffffff;
+    --dim: #55ffff;
+    --amber: #ffff55;
+    --red: #ff5555;
+    --ink: #0000aa;
+    --glow: rgba(255, 255, 255, 0.22);
+    --scan: rgba(0, 0, 40, 0.20);
+  }
+  :root[data-theme="green"] {
+    --page: #000;
+    --bg: #0a140c;
+    --bg-edge: #020302;
+    --bezel: #123a1d;
+    --fg: #35e06a;
+    --hi: #b6ffcb;
+    --dim: #1f8a43;
+    --amber: #ffb000;
+    --red: #ff5a4d;
+    --ink: #031006;
+    --glow: rgba(53, 224, 106, 0.45);
+    --scan: rgba(0, 0, 0, 0.28);
+  }
+
+  /* ---------- app chrome ---------- */
+  .tabs { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; position: relative; z-index: 3; flex-wrap: wrap; }
+  .tab { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--dim); padding: 2px 12px; cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--hi); color: var(--ink); border-color: var(--hi); font-weight: 700; }
+  .tab:disabled { opacity: .45; cursor: not-allowed; }
+  .brand { color: var(--hi); font-weight: 700; margin-right: auto; text-shadow: 0 0 6px var(--glow); }
+  .view[hidden] { display: none; }
+  .controls { position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 10px; }
+  .controls label { color: var(--dim); display: inline-flex; gap: 6px; align-items: center; }
+  .controls select, .controls input, .controls button {
+    font: inherit; font-size: 14px; color: var(--hi); background: var(--bg-edge); border: 1px solid var(--dim);
+    padding: 2px 6px; border-radius: 0;
+  }
+  .controls input[type="number"] { width: 5.5em; }
+  .controls button { cursor: pointer; min-width: 2.6em; }
+  .controls button.primary { background: var(--amber); color: #1a1000; border-color: var(--amber); font-weight: 700; }
+  .controls button[aria-pressed="true"] { background: var(--hi); color: var(--ink); }
+  .controls select:focus-visible, .controls input:focus-visible, .controls button:focus-visible, .tab:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .scrub { position: relative; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+  .scrub input[type="range"] { flex: 1; accent-color: var(--amber); }
+  .scrub .pos { color: var(--dim); min-width: 13ch; text-align: right; }
+  .charts { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 6px 0 4px; }
+  .chart { border: 1px solid var(--dim); padding: 6px 8px 4px; }
+  .chart h3 { margin: 0 0 4px; font-size: 13px; color: var(--hi); font-weight: 700; letter-spacing: .02em; }
+  .chart canvas { width: 100%; height: 190px; display: block; }
+  .chart .legend { font-size: 12px; color: var(--dim); }
+  @media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--page); }
+  body {
+    color: var(--fg);
+    font-family: "IBM Plex Mono", "DejaVu Sans Mono", "Cascadia Mono", Menlo, Consolas,
+      "Courier New", monospace;
+    font-size: 15px;
+    line-height: 1.35;
+    padding: 16px;
+  }
+  .crt {
+    position: relative;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 22px 24px 28px;
+    background: radial-gradient(ellipse at center, var(--bg) 0%, var(--bg) 62%, var(--bg-edge) 100%);
+    border: 2px solid var(--bezel);
+    border-radius: 18px;
+    box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.55), 0 0 60px var(--glow),
+      inset 0 0 70px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+  /* scanlines */
+  .crt::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px,
+      var(--scan) 3px, rgba(0,0,0,0) 4px);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .scroll { overflow-x: auto; position: relative; z-index: 1; }
+  pre {
+    margin: 0;
+    font: inherit;
+    white-space: pre;
+    text-shadow: 0 0 6px var(--glow);
+    min-width: max-content;
+  }
+  .hi { color: var(--hi); font-weight: 700; }
+  .dim { color: var(--dim); }
+  .amber { color: var(--amber); }
+  .red { color: var(--red); }
+  .inv { background: var(--hi); color: var(--ink); text-shadow: none; font-weight: 700; }
+  .inv.amber { background: var(--amber); color: #1a1000; }
+  .inv.red { background: var(--red); color: #1a0200; }
+  .cursor { animation: blink 1.05s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes flicker { 0%, 100% { opacity: 1; } 48% { opacity: 0.985; } 50% { opacity: 0.94; } 52% { opacity: 0.99; } }
+  .crt { animation: flicker 6s infinite; }
+  @media (prefers-reduced-motion: reduce) {
+    .crt, .cursor { animation: none; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 12px; padding: 8px; }
+    .crt { padding: 14px 12px 18px; border-radius: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="crt">
+  <nav class="tabs" role="tablist" aria-label="Mode">
+    <span class="brand">KALSHI WEATHER EDGE // SIMULATOR</span>
+    <button class="tab" role="tab" id="tab-live" aria-selected="true" aria-controls="view-live">F1 LIVE</button>
+    <button class="tab" role="tab" id="tab-replay" aria-selected="false" aria-controls="view-replay">F2 REPLAY</button>
+  </nav>
+  <section class="view" id="view-live" role="tabpanel" aria-labelledby="tab-live">
+    <div class="scroll"><pre id="screen">BOOTING ...</pre></div>
+  </section>
+  <section class="view" id="view-replay" role="tabpanel" aria-labelledby="tab-replay" hidden>
+    <form class="controls" id="run-form" autocomplete="off">
+      <label>City <select id="r-city"></select></label>
+      <label>Period <select id="r-seg">
+        <option value="holdout">Holdout (Nov 2025 - Nov 2026)</option>
+        <option value="validation">Validation (Dec 2022 - Oct 2025)</option>
+        <option value="both">Both</option></select></label>
+      <label>Signal <select id="r-signal"></select></label>
+      <label>Threshold <input id="r-thr" type="number" min="0" max="30" step="0.5" value="3"> ¢</label>
+      <label>Sizing <select id="r-sizing"></select></label>
+      <button type="submit" class="primary" id="r-run">RUN</button>
+      <button type="button" id="r-frozen" title="Reset to the paper's frozen strategy">FROZEN</button>
+    </form>
+    <div class="controls" aria-label="Playback">
+      <button type="button" id="b-start" title="First (Home)">|&lt;</button>
+      <button type="button" id="b-back" title="Previous decision (Left)">&lt;</button>
+      <button type="button" id="b-play" class="primary" title="Play / pause (Space)" aria-pressed="false">PLAY</button>
+      <button type="button" id="b-fwd" title="Next decision (Right)">&gt;</button>
+      <button type="button" id="b-end" title="Last (End)">&gt;|</button>
+      <label>Speed <select id="b-speed">
+        <option value="1">1 decision/s</option><option value="3">3/s</option><option value="6" selected>6/s</option>
+        <option value="12">12/s</option><option value="25">25/s</option></select></label>
+      <label>Go to date <input id="b-date" type="date"></label>
+    </div>
+    <div class="scrub"><input id="b-scrub" type="range" min="0" max="0" value="0" aria-label="Position in replay"><span class="pos" id="b-pos">0 / 0</span></div>
+    <div class="scroll"><pre id="replay-top">select a city and period, then RUN</pre></div>
+    <div class="charts">
+      <div class="chart"><h3>Forecast distribution at this decision</h3><canvas id="c-dist" width="560" height="190"></canvas>
+        <div class="legend">bars: model probability per °F · boxes: market price per bucket · line: observed max so far</div></div>
+      <div class="chart"><h3>Cumulative P&amp;L of settled trades</h3><canvas id="c-eq" width="560" height="190"></canvas>
+        <div class="legend">dollars, by settlement date; only results known at this point are shown</div></div>
+    </div>
+    <div class="scroll"><pre id="replay-bottom"></pre></div>
+  </section>
+</div>
+<script>
+"use strict";
+if (new URLSearchParams(location.search).get("theme") === "green") document.documentElement.dataset.theme = "green";
+const W = 112;
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const span = (cls, s) => `<span class="${cls}">${esc(s)}</span>`;
+const padR = (s, n) => String(s).padEnd(n).slice(0, Math.max(n, String(s).length));
+const padL = (s, n) => String(s).padStart(n);
+const rule = (ch = "─") => span("dim", ch.repeat(W));
+const px = (v) => (v == null ? "  -- " : v.toFixed(2));
+const pct = (v) => (v == null ? "  --" : (v * 100).toFixed(1).padStart(5));
+const cents = (v) => (v == null ? "   --" : ((v >= 0 ? "+" : "") + (v * 100).toFixed(1)).padStart(6));
+const money = (v) => (v == null ? "--" : (v < 0 ? "-$" : "+$") + Math.abs(v).toFixed(2));
+const ago = (iso, now) => {
+  if (!iso) return "never";
+  const s = Math.max(0, Math.round((now - new Date(iso)) / 1000));
+  return s < 90 ? `${s}s ago` : `${Math.round(s / 60)}m ago`;
+};
+const bar = (p, n = 16) => {
+  const k = Math.max(0, Math.min(n, Math.round((p || 0) * n)));
+  return "█".repeat(k) + "░".repeat(n - k);
+};
+
+let last = null, failed = 0;
+
+function render(st, offline) {
+  const now = new Date(st.now);
+  const L = [];
+  const clock = now.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+  const title = "LIVE // REAL-TIME KALSHI ORDER BOOKS";
+  L.push(span("hi", title) + " ".repeat(Math.max(1, W - title.length - clock.length)) + span("hi", clock));
+  L.push(span("inv amber", " READ-ONLY ") + " " + span("amber", "no orders are ever placed. hypothetical fills only."));
+  L.push(span("dim", `signal ${st.signal} · threshold ${(st.edge_threshold * 100).toFixed(1)}c after fees · ` +
+    `${st.kelly_fraction}x Kelly on $${Number(st.bankroll).toLocaleString()} · fills capped at displayed depth`));
+  const cls = offline ? "inv red" : st.status === "LIVE" ? "inv" : st.status.startsWith("ERROR") ? "inv red" : "inv amber";
+  L.push(span(cls, ` ${offline ? "NO LINK TO WATCHER" : st.status} `) +
+    `  books ${ago(st.books_asof, now)} (every ${st.refresh_s}s)  ·  model ${ago(st.model_asof, now)} ` +
+    `(every ${Math.round(st.model_refresh_s / 60)}m)`);
+  L.push(rule("═"));
+
+  if (!st.events.length) {
+    L.push("");
+    L.push(st.status === "LIVE"
+      ? span("amber", "  no open events could be priced. see the log below.")
+      : "  fetching forecasts and observations and refitting the model. this takes a minute or two ...");
+    L.push("");
+  }
+  for (const ev of st.events) {
+    L.push("");
+    L.push(span("hi", `> ${ev.event_ticker}`) + `   ${ev.city}   settles on the high of ${ev.date}`);
+    L.push(`  model high ${span("hi", ev.pmf_mean.toFixed(1) + "°F")} ± ${ev.pmf_std.toFixed(1)}` +
+      `   raw guidance mean ${ev.guidance_mean == null ? "--" : ev.guidance_mean.toFixed(1) + "°F"}` +
+      (ev.guidance_n ? ` (${ev.guidance_n} sources)` : "") +
+      `   observed max so far ${ev.obs_max == null ? "--" : span("hi", Math.round(ev.obs_max) + "°F")}`);
+    L.push(span("dim", `  blend weights of decision time "${ev.decision_id}" (between decision times this is indicative only)`));
+    L.push("");
+    L.push(span("dim", "  BUCKET      BID    ASK   SIZE b/a     MKT%  MODEL%  BLEND%  BLEND                EDGE Y  EDGE N   SIGNAL"));
+    for (const b of ev.buckets) {
+      const size = `${Math.round(b.bid_size)}/${Math.round(b.ask_size)}`;
+      const ey = b.edge_yes, en = b.edge_no;
+      const ecls = (e) => (e != null && e > st.edge_threshold ? "amber" : e != null && e < 0 ? "dim" : "");
+      let row = "  " + span("hi", padR(b.label + "°", 9)) + "  " + px(b.bid) + "   " + px(b.ask) + "   " +
+        padR(size, 11) + pct(b.p_market) + "   " + pct(b.p_model) + "   " + pct(b.p_signal) + "  " +
+        span("dim", "") + bar(b.p_signal) + "    " +
+        span(ecls(ey), cents(ey)) + "  " + span(ecls(en), cents(en)) + "   ";
+      row += b.action ? span("inv amber", ` ${b.action} `) : span("dim", "·");
+      L.push(row);
+    }
+    for (const n of ev.notes) L.push("  " + span("amber", "! " + n.replace(ev.event_ticker + ": ", "")));
+  }
+
+  L.push("");
+  L.push(rule());
+  L.push(span("hi", "ORDERS THE STRATEGY WOULD SEND RIGHT NOW") + span("dim", "   (edge in cents per contract after fees)"));
+  if (!st.orders.length) L.push(span("dim", "  none. no bucket clears the threshold at the current asks."));
+  for (const o of st.orders) {
+    L.push("  " + span("amber", `BUY ${o.side.toUpperCase().padEnd(3)} ${padL(Math.round(o.qty), 4)} x ${padR(o.market_ticker, 28)}`) +
+      ` @ ${o.price.toFixed(2)}  fee $${o.fee.toFixed(2)}  edge ${cents(o.edge).trim()}c  depth ${Math.round(o.displayed_depth)}` +
+      (o.qty < o.qty_desired ? span("dim", `  (wanted ${Math.round(o.qty_desired)})`) : ""));
+  }
+
+  L.push("");
+  L.push(rule());
+  L.push(span("hi", "SESSION BLOTTER") + span("dim", "   simulated, this session only"));
+  L.push(span("dim", "  one fill per signal per decision time, at the ask. marked at the bid, before any exit fee."));
+  if (!st.positions.length) {
+    L.push(span("dim", "  empty. a line appears here the first time a signal clears the threshold."));
+  } else {
+    L.push(span("dim", "  OPENED    SIDE   QTY  MARKET                        ENTRY   MARK       P&L"));
+    for (const p of st.positions) {
+      const t = new Date(p.opened).toISOString().slice(11, 19);
+      const pc = p.pnl == null ? "" : p.pnl >= 0 ? "hi" : "red";
+      L.push(`  ${t}  ${padR(p.side.toUpperCase(), 4)} ${padL(Math.round(p.qty), 5)}  ${padR(p.market_ticker, 28)}  ` +
+        `${p.price.toFixed(2)}   ${px(p.mark)}  ` + span(pc, padL(money(p.pnl), 9)));
+    }
+    const tc = st.pnl_total >= 0 ? "hi" : "red";
+    L.push("  " + " ".repeat(52) + span("dim", "SESSION P&L  ") + span(tc, padL(money(st.pnl_total), 9)));
+  }
+
+  L.push("");
+  L.push(rule());
+  L.push(span("hi", "LOG"));
+  for (const line of st.log.slice(-12)) {
+    const c = line.includes("ERROR") ? "red" : line.includes("SIM FILL") ? "amber" : "dim";
+    L.push("  " + span(c, line));
+  }
+  L.push("");
+  L.push(`> ${span("cursor", "█")}`);
+  document.getElementById("screen").innerHTML = L.join("\n");
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    last = await r.json();
+    failed = 0;
+    render(last, false);
+  } catch (e) {
+    failed += 1;
+    if (last && failed > 2) render(last, true);
+  }
+}
+
+/* ===================================================================== app */
+let INFO = { live: true, replay: false };
+let liveTimer = null;
+function startLive() {
+  if (liveTimer || !INFO.live) return;
+  poll();
+  liveTimer = setInterval(poll, 2000);
+}
+function showTab(name) {
+  for (const t of ["live", "replay"]) {
+    document.getElementById("tab-" + t).setAttribute("aria-selected", String(t === name));
+    document.getElementById("view-" + t).hidden = t !== name;
+  }
+  if (name === "live") startLive();
+  if (name === "replay") replayInit();
+  history.replaceState(null, "", name === "replay" ? "#replay" : "#live");
+}
+document.getElementById("tab-live").onclick = () => showTab("live");
+document.getElementById("tab-replay").onclick = () => showTab("replay");
+
+/* ================================================================== replay */
+const $ = (id) => document.getElementById(id);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const R = { meta: null, run: null, i: 0, n: 0, frame: null, timer: null, busy: false, inited: false };
+const RW = 112;
+const rrule = (ch = "─") => span("dim", ch.repeat(RW));
+const dollars = (v) => (v == null ? "--" : (v < 0 ? "-$" : "$") + Math.abs(v).toFixed(2));
+const centsC = (v) => (v == null ? "--" : (v >= 0 ? "+" : "") + (v * 100).toFixed(1) + "c");
+const pct0 = (v) => (v == null ? "--" : (v * 100).toFixed(0) + "%");
+const num1 = (v) => (v == null ? "--" : Number(v).toFixed(1));
+
+async function api(path) {
+  const r = await fetch(path, { cache: "no-store" });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+async function replayInit() {
+  if (R.inited) return;
+  R.inited = true;
+  try {
+    R.meta = await api("/api/replay/meta");
+  } catch (e) {
+    $("replay-top").innerHTML = span("red", "REPLAY UNAVAILABLE: " + e.message) + "\n\n" +
+      span("dim", "Build the bundle of recorded data first:  uv run kwe sim-bundle  (needs the pipeline outputs)\n" +
+        "or copy a replay bundle into data/sim/ and restart.");
+    return;
+  }
+  const cs = $("r-city");
+  for (const c of R.meta.cities) cs.add(new Option(c.name, c.id));
+  for (const [k, v] of Object.entries(R.meta.signals)) $("r-signal").add(new Option(v, k));
+  for (const [k, v] of Object.entries(R.meta.sizing)) $("r-sizing").add(new Option(v, k));
+  setFrozen();
+  await runReplay();
+}
+function setFrozen() {
+  $("r-signal").value = R.meta.frozen.signal;
+  $("r-thr").value = (R.meta.frozen.threshold * 100).toFixed(1);
+  $("r-sizing").value = "unit";
+}
+$("r-frozen").onclick = () => { setFrozen(); runReplay(); };
+$("run-form").onsubmit = (e) => { e.preventDefault(); runReplay(); };
+
+async function runReplay() {
+  stop();
+  const q = new URLSearchParams({
+    city: $("r-city").value, segment: $("r-seg").value, signal: $("r-signal").value,
+    threshold: (Number($("r-thr").value) / 100).toString(), sizing: $("r-sizing").value,
+  });
+  $("replay-top").innerHTML = span("amber", "re-running the strategy on the recorded data ...");
+  try {
+    R.run = await api("/api/replay/run?" + q);
+  } catch (e) {
+    $("replay-top").innerHTML = span("red", "RUN FAILED: " + e.message);
+    return;
+  }
+  R.n = R.run.summary.frames;
+  $("b-scrub").max = String(Math.max(0, R.n - 1));
+  const s = R.run.summary;
+  $("b-date").min = s.first.slice(0, 10);
+  $("b-date").max = s.last.slice(0, 10);
+  await go(0);
+}
+
+async function go(i) {
+  if (!R.run || R.busy) return;
+  R.busy = true;
+  try {
+    i = Math.max(0, Math.min(R.n - 1, i));
+    R.frame = await api(`/api/replay/frame?key=${encodeURIComponent(R.run.summary.key)}&i=${i}`);
+    R.i = R.frame.i;
+    $("b-scrub").value = String(R.i);
+    $("b-pos").textContent = `${R.i + 1} / ${R.n}`;
+    drawReplay();
+  } catch (e) {
+    $("replay-top").innerHTML = span("red", "FRAME FAILED: " + e.message);
+    stop();
+  } finally {
+    R.busy = false;
+  }
+}
+function play() {
+  if (!R.run) return;
+  stop();
+  if (R.i >= R.n - 1) go(0);
+  $("b-play").textContent = "PAUSE";
+  $("b-play").setAttribute("aria-pressed", "true");
+  const fps = Number($("b-speed").value);
+  R.timer = setInterval(() => {
+    if (R.busy) return;
+    if (R.i >= R.n - 1) { stop(); return; }
+    go(R.i + 1);
+  }, 1000 / fps);
+}
+function stop() {
+  if (R.timer) clearInterval(R.timer);
+  R.timer = null;
+  $("b-play").textContent = "PLAY";
+  $("b-play").setAttribute("aria-pressed", "false");
+}
+$("b-play").onclick = () => (R.timer ? stop() : play());
+$("b-speed").onchange = () => { if (R.timer) play(); };
+$("b-start").onclick = () => { stop(); go(0); };
+$("b-end").onclick = () => { stop(); go(R.n - 1); };
+$("b-back").onclick = () => { stop(); go(R.i - 1); };
+$("b-fwd").onclick = () => { stop(); go(R.i + 1); };
+$("b-scrub").oninput = (e) => { stop(); go(Number(e.target.value)); };
+$("b-date").onchange = async (e) => {
+  if (!R.run || !e.target.value) return;
+  stop();
+  const j = await api(`/api/replay/seek?key=${encodeURIComponent(R.run.summary.key)}&date=${e.target.value}`);
+  go(j.i);
+};
+document.addEventListener("keydown", (e) => {
+  if ($("view-replay").hidden || ["INPUT", "SELECT"].includes(e.target.tagName)) return;
+  const step = e.shiftKey ? 10 : 1;
+  if (e.key === " ") { e.preventDefault(); R.timer ? stop() : play(); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); stop(); go(R.i + step); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); stop(); go(R.i - step); }
+  else if (e.key === "Home") { stop(); go(0); }
+  else if (e.key === "End") { stop(); go(R.n - 1); }
+});
+
+function drawReplay() {
+  const f = R.frame, s = R.run.summary, st = f.stats;
+  const T = [];
+  const head = `REPLAY // ${f.city.toUpperCase()} // ${f.segment.toUpperCase()}`;
+  T.push(span("hi", head) + " ".repeat(Math.max(1, RW - head.length - f.local.length - 6)) + span("hi", f.local) + span("dim", " local"));
+  T.push(span("inv amber", " RECORDED DATA ") + " " + span("dim",
+    `real Kalshi quotes and results, walk-forward model output; strategy ${s.signal} at ${(s.threshold * 100).toFixed(1)}c, ${s.sizing === "unit" ? "1 contract per signal" : "quarter-Kelly, max 10"}`));
+  T.push(rrule("═"));
+  T.push(span("hi", `> ${f.event}`) + `   settles on the official high of ${f.event_date}   decision ${span("hi", f.decision_id)}` +
+    `   settlement source ${f.settlement_source === "TWC" ? span("amber", "The Weather Company") : "NWS climate report"}`);
+  const isObs = (x) => x.name.startsWith("Observed") || x.name.startsWith("Latest");
+  const fc = f.guidance.filter((x) => !isObs(x)).map((x) => `${x.name} ${num1(x.value)}`).join(" · ");
+  const ob = f.guidance.filter(isObs).map((x) => `${x.name.toLowerCase()} ${num1(x.value)}`).join(" · ");
+  T.push(span("dim", "  forecasts public at this decision (°F): ") + (fc || span("dim", "--")));
+  T.push(span("dim", "  observations of the climate day so far: ") + (ob || span("dim", "none yet (day not started)")));
+  T.push("");
+  T.push(span("dim", "  BUCKET          BID    ASK    MKT%  MODEL%  SIGNAL%  SIGNAL           EDGE Y  EDGE N   ACTION              RESULT"));
+  for (const b of f.buckets) {
+    const ecl = (e) => (e != null && e > s.threshold ? "amber" : e != null && e < 0 ? "dim" : "");
+    let act = b.trade ? span("inv amber", ` BUY ${b.trade.side.toUpperCase()} ${b.trade.qty} @ ${b.trade.price.toFixed(2)} `) : "";
+    let actLen = b.trade ? ` BUY ${b.trade.side.toUpperCase()} ${b.trade.qty} @ ${b.trade.price.toFixed(2)} `.length : 0;
+    if (!b.trade && b.held.length) { act = span("dim", "holding " + b.held.join(", ")); actLen = ("holding " + b.held.join(", ")).length; }
+    const res = b.won == null ? span("dim", "pending") : b.won ? span("inv", " WON ") : span("dim", "lost");
+    T.push("  " + span("hi", padR(b.label, 14)) + "  " + px(b.bid) + "   " + px(b.ask) + "   " +
+      pct(b.p_mkt) + "   " + pct(b.p_model) + "   " + pct(b.p_signal) + "   " + bar(b.p_signal) + "  " +
+      span(ecl(b.edge_yes), cents(b.edge_yes)) + "  " + span(ecl(b.edge_no), cents(b.edge_no)) + "   " +
+      act + " ".repeat(Math.max(1, 20 - actLen)) + res);
+  }
+  $("replay-top").innerHTML = T.join("\n");
+
+  const B = [];
+  B.push(rrule());
+  const pc = st.pnl >= 0 ? "hi" : "red";
+  B.push(span("hi", "RUNNING RESULT") + span("dim", "   settled trades only; nothing after this decision is used"));
+  B.push(`  trades entered ${padL(st.entered, 5)}   settled ${padL(st.settled, 5)}   open ${padL(st.open_positions, 3)}` +
+    `   P&L ${span(pc, dollars(st.pnl))}   per contract ${span(pc, centsC(st.pnl_per_contract))}` +
+    `   hit rate ${pct0(st.hit_rate)}   fees ${dollars(st.fees)}`);
+  B.push(span("dim", `  full run: ${s.trades} trades, ${dollars(s.pnl)}, ${centsC(s.pnl_per_contract)} per contract (revealed only at the end)`));
+  if (f.last_settled) {
+    const L = f.last_settled;
+    B.push("");
+    B.push(span("hi", "LAST SETTLED DAY") + `   ${L.date}   official high ${span("hi", L.tmax_f + "°F")}` +
+      span("dim", ` (${L.source === "TWC" ? "The Weather Company" : "NWS climate report"})`) +
+      `   strategy trades ${L.trades}   day P&L ${span(L.pnl >= 0 ? "hi" : "red", dollars(L.pnl))}`);
+  }
+  B.push("");
+  B.push(rrule());
+  B.push(span("hi", "TRADE TAPE") + span("dim", "   most recent first; P&L appears once the event has settled"));
+  if (!f.tape.length) B.push(span("dim", "  no trades yet."));
+  for (const t of f.tape) {
+    const p = t.pnl == null ? span("dim", "   open") : span(t.pnl >= 0 ? "hi" : "red", padL(dollars(t.pnl), 7));
+    B.push(`  ${t.time}  ${padR(t.side, 3)} ${padL(t.qty, 3)} x ${padR(t.market, 26)} @ ${t.price.toFixed(2)}  edge ${padL(centsC(t.edge), 6)}  ${p}`);
+  }
+  B.push("");
+  B.push(span("dim", "  keys: space play/pause · left/right step · shift+left/right 10 steps · home/end"));
+  $("replay-bottom").innerHTML = B.join("\n");
+  drawDist();
+  drawEquity();
+}
+
+function setupCanvas(cv) {
+  const r = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  const c = cv.getContext("2d");
+  c.setTransform(r, 0, 0, r, 0, 0);
+  c.clearRect(0, 0, w, h);
+  c.font = "11px " + getComputedStyle(document.body).fontFamily;
+  return [c, w, h];
+}
+
+function drawDist() {
+  const f = R.frame, [c, w, h] = setupCanvas($("c-dist"));
+  const fg = css("--fg"), hi = css("--hi"), dim = css("--dim"), amber = css("--amber");
+  const L = 34, Rr = 8, Tp = 8, Bt = 22;
+  const lowers = f.buckets.map((b) => b.lower).filter((x) => x != null);
+  const uppers = f.buckets.map((b) => b.upper).filter((x) => x != null);
+  let t0 = Math.min(...lowers, ...uppers) - 4, t1 = Math.max(...lowers, ...uppers) + 4;
+  if (f.dist) { t0 = Math.min(t0, f.dist.lo); t1 = Math.max(t1, f.dist.lo + f.dist.p.length - 1); }
+  t0 = Math.max(t0, (lowers.length ? Math.min(...lowers) : t0) - 12);
+  t1 = Math.min(t1, (uppers.length ? Math.max(...uppers) : t1) + 12);
+  const X = (t) => L + ((t - t0) / (t1 - t0 + 1)) * (w - L - Rr);
+  const bw = (w - L - Rr) / (t1 - t0 + 1);
+  let pmax = 0.05;
+  if (f.dist) pmax = Math.max(pmax, ...f.dist.p);
+  for (const b of f.buckets) {
+    const lo = b.lower ?? t0, up = b.upper ?? t1;
+    if (b.p_mkt != null) pmax = Math.max(pmax, b.p_mkt / (up - lo + 1));
+  }
+  pmax *= 1.15;
+  const Y = (p) => h - Bt - (p / pmax) * (h - Bt - Tp);
+  c.strokeStyle = dim; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(L, h - Bt + .5); c.lineTo(w - Rr, h - Bt + .5); c.stroke();
+  c.fillStyle = dim;
+  for (let t = Math.ceil(t0 / 5) * 5; t <= t1; t += 5) c.fillText(t + "°", X(t) - 6, h - 6);
+  c.fillText((pmax * 100).toFixed(0) + "%", 2, Tp + 8);
+  if (f.dist) {
+    c.fillStyle = fg;
+    f.dist.p.forEach((p, k) => { const t = f.dist.lo + k; if (t < t0 || t > t1) return; c.fillRect(X(t) + 1, Y(p), Math.max(1, bw - 2), h - Bt - Y(p)); });
+  }
+  c.strokeStyle = amber; c.lineWidth = 1.5;
+  for (const b of f.buckets) {
+    if (b.p_mkt == null) continue;
+    const lo = Math.max(b.lower ?? t0, t0), up = Math.min(b.upper ?? t1, t1);
+    const per = b.p_mkt / ((b.upper ?? t1) - (b.lower ?? t0) + 1);
+    c.strokeRect(X(lo), Y(per), X(up + 1) - X(lo), h - Bt - Y(per));
+    if (b.won) { c.fillStyle = amber; c.globalAlpha = .25; c.fillRect(X(lo), Tp, X(up + 1) - X(lo), h - Bt - Tp); c.globalAlpha = 1; }
+  }
+  const obs = f.guidance.find((x) => x.name === "Observed max so far");
+  if (obs && obs.value != null) {
+    c.strokeStyle = hi; c.setLineDash([4, 3]); c.beginPath();
+    c.moveTo(X(obs.value + .5), Tp); c.lineTo(X(obs.value + .5), h - Bt); c.stroke(); c.setLineDash([]);
+    c.fillStyle = hi; c.fillText("obs max " + obs.value.toFixed(0) + "°", Math.min(X(obs.value) + 4, w - 80), Tp + 10);
+  }
+}
+
+function drawEquity() {
+  const f = R.frame, eq = R.run.equity, [c, w, h] = setupCanvas($("c-eq"));
+  const fg = css("--fg"), hi = css("--hi"), dim = css("--dim"), amber = css("--amber"), red = css("--red");
+  const L = 52, Rr = 10, Tp = 10, Bt = 22;
+  if (!eq.length) { c.fillStyle = dim; c.fillText("no trades in this run", L, h / 2); return; }
+  const d0 = Date.parse(R.run.summary.first.slice(0, 10)), d1 = Date.parse(R.run.summary.last.slice(0, 10)) + 864e5;
+  const known = eq.filter((p) => p.date < f.cum_date);
+  const ys = known.map((p) => p.cum);
+  let ymin = Math.min(0, ...ys), ymax = Math.max(1, ...ys);
+  const pad = (ymax - ymin) * .1 || 1; ymin -= pad; ymax += pad;
+  const X = (d) => L + ((Date.parse(d) - d0) / (d1 - d0)) * (w - L - Rr);
+  const Y = (v) => Tp + (1 - (v - ymin) / (ymax - ymin)) * (h - Tp - Bt);
+  c.strokeStyle = dim; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(L, Y(0) + .5); c.lineTo(w - Rr, Y(0) + .5); c.stroke();
+  c.fillStyle = dim;
+  c.fillText(dollars(ymax).replace(".00", ""), 2, Tp + 8);
+  c.fillText(dollars(ymin).replace(".00", ""), 2, h - Bt);
+  c.fillText(R.run.summary.first.slice(0, 7), L, h - 6);
+  c.fillText(R.run.summary.last.slice(0, 7), w - Rr - 50, h - 6);
+  const sw = "2026-08-14";
+  if (sw > R.run.summary.first.slice(0, 10) && sw < R.run.summary.last.slice(0, 10)) {
+    c.strokeStyle = amber; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(X(sw), Tp); c.lineTo(X(sw), h - Bt); c.stroke(); c.setLineDash([]);
+    c.fillStyle = amber; c.fillText("TWC settlement", X(sw) - 92, h - Bt - 6);
+  }
+  const nowX = X(f.cum_date);
+  c.strokeStyle = dim; c.beginPath(); c.moveTo(nowX, Tp); c.lineTo(nowX, h - Bt); c.stroke();
+  if (known.length) {
+    c.strokeStyle = known[known.length - 1].cum >= 0 ? hi : red; c.lineWidth = 2; c.beginPath();
+    c.moveTo(X(known[0].date), Y(0));
+    for (const p of known) c.lineTo(X(p.date), Y(p.cum));
+    c.stroke();
+    const lastp = known[known.length - 1];
+    c.fillStyle = hi; c.fillText(dollars(lastp.cum), Math.min(X(lastp.date) + 4, w - 60), Y(lastp.cum) - 4);
+  }
+}
+window.addEventListener("resize", () => { if (R.frame) { drawDist(); drawEquity(); } });
+
+/* ==================================================================== boot */
+(async () => {
+  try { INFO = await (await fetch("/api/info", { cache: "no-store" })).json(); } catch (e) { /* older server */ }
+  if (!INFO.live) {
+    document.getElementById("tab-live").disabled = true;
+    document.getElementById("screen").textContent = "live mode is off (started with `kwe replay`).";
+  }
+  if (!INFO.replay) document.getElementById("tab-replay").title = "no replay bundle: run `kwe sim-bundle`";
+  const want = location.hash === "#replay" || !INFO.live ? "replay" : "live";
+  showTab(want);
+})();
+</script>
+</body>
+</html>

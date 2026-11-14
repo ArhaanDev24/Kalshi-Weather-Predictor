@@ -39,7 +39,7 @@ from kwe.log import get_logger
 from kwe.markets.fees import fee_per_contract_approx
 
 log = get_logger(__name__)
-PAGE = Path(__file__).with_name("watch.html")
+PAGE = Path(__file__).with_name("sim.html")
 LOG_LINES = 200
 
 
@@ -311,25 +311,80 @@ class Watcher:
             self.stop.wait(max(1.0, self.refresh_s - (time.monotonic() - t0)))
 
 
-def make_handler(watcher: Watcher) -> type[BaseHTTPRequestHandler]:
+def make_handler(watcher: Any | None, replay: Any | None = None) -> type[BaseHTTPRequestHandler]:
+    """HTTP handler for the simulator: the page, the live state and the replay API.
+
+    ``watcher`` serves live mode (None when started with ``kwe replay``); ``replay`` serves
+    historical replays of the recorded data (None when no bundle is available).
+    """
+    from urllib.parse import parse_qs, urlparse
+
+    lock = threading.Lock()  # strategy re-runs share caches
+
     class Handler(BaseHTTPRequestHandler):
         def _send(self, code: int, ctype: str, body: bytes) -> None:
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(body)
 
+        def _json(self, obj: Any, code: int = 200) -> None:
+            self._send(code, "application/json", json.dumps(obj, default=str).encode())
+
         def do_GET(self) -> None:
-            path = self.path.split("?", 1)[0]
-            if path == "/":
-                self._send(200, "text/html; charset=utf-8", PAGE.read_bytes())
-            elif path == "/api/state":
-                body = json.dumps(watcher.snapshot(), default=str).encode()
-                self._send(200, "application/json", body)
+            url = urlparse(self.path)
+            path, q = url.path, {k: v[0] for k, v in parse_qs(url.query).items()}
+            try:
+                if path == "/":
+                    self._send(200, "text/html; charset=utf-8", PAGE.read_bytes())
+                elif path == "/api/info":
+                    self._json({"live": watcher is not None, "replay": replay is not None})
+                elif path == "/api/state":
+                    if watcher is None:
+                        self._json({"error": "live mode is off"}, 404)
+                    else:
+                        self._json(watcher.snapshot())
+                elif path.startswith("/api/replay/"):
+                    if replay is None:
+                        self._json({"error": "no replay bundle; run `kwe sim-bundle`"}, 404)
+                        return
+                    self._replay(path.removeprefix("/api/replay/"), q)
+                else:
+                    self._send(404, "text/plain", b"not found")
+            except (ValueError, KeyError) as exc:
+                self._json({"error": str(exc)}, 400)
+
+        def _replay(self, what: str, q: dict[str, str]) -> None:
+            import datetime as dt
+
+            assert replay is not None
+            if what == "meta":
+                self._json(replay.meta())
+            elif what == "run":
+                thr = q.get("threshold")
+                with lock:
+                    run = replay.run(
+                        q["city"],
+                        q.get("segment", "holdout"),
+                        q.get("signal") or None,
+                        float(thr) if thr not in (None, "") else None,
+                        q.get("sizing", "unit"),
+                    )
+                self._json({"summary": run.summary(), "equity": run.equity})
+            elif what == "frame":
+                with lock:
+                    run = replay.get_run(q["key"])
+                    self._json(replay.frame(run, int(q.get("i", "0"))))
+            elif what == "seek":
+                with lock:
+                    run = replay.get_run(q["key"])
+                    i = replay.index_for_date(run, dt.date.fromisoformat(q["date"]))
+                self._json({"i": i})
             else:
-                self._send(404, "text/plain", b"not found")
+                self._json({"error": "unknown replay endpoint"}, 404)
 
         def log_message(self, format: str, *args: Any) -> None:  # silence per-request logs
             return
@@ -344,17 +399,38 @@ def serve(
     port: int = 8787,
     refresh_s: float = 30.0,
     model_refresh_min: float = 15.0,
+    live: bool = True,
+    replay: bool = True,
 ) -> None:
-    watcher = Watcher(live_config(cfg), refresh_s=refresh_s, model_refresh_min=model_refresh_min)
-    thread = threading.Thread(target=watcher.loop, name="kwe-watch", daemon=True)
-    thread.start()
-    server = ThreadingHTTPServer((host, port), make_handler(watcher))
-    print(f"kwe watch: open http://{host}:{port}  (Ctrl+C to stop; no orders are ever placed)")
+    """Run the simulator: live mode, replay mode, or both."""
+    rp = None
+    if replay:
+        try:
+            from kwe.sim.replay import Replay
+
+            rp = Replay()
+        except FileNotFoundError as exc:
+            print(f"replay mode off: {exc}")
+    watcher = None
+    if live:
+        watcher = Watcher(
+            live_config(cfg), refresh_s=refresh_s, model_refresh_min=model_refresh_min
+        )
+        threading.Thread(target=watcher.loop, name="kwe-watch", daemon=True).start()
+    if watcher is None and rp is None:
+        raise SystemExit("nothing to serve: live mode is off and there is no replay bundle")
+    server = ThreadingHTTPServer((host, port), make_handler(watcher, rp))
+    modes = " + ".join(m for m, on in (("live", watcher), ("replay", rp)) if on)
+    print(
+        f"Kalshi Weather Edge simulator ({modes}): open http://{host}:{port}"
+        "  (Ctrl+C to stop; read-only, no orders are ever placed)"
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        watcher.stop.set()
+        if watcher is not None:
+            watcher.stop.set()
+            watcher.client.http.close()
         server.server_close()
-        watcher.client.http.close()
