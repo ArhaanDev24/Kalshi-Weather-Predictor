@@ -358,20 +358,34 @@ def fig_event_study(cfg: Config) -> None:
 
 
 def fig_equity(cfg: Config) -> None:
+    import datetime as dt
+
     fig, axes = plt.subplots(1, 2, figsize=(11, 3.6))
+    switch = dt.date(2026, 8, 14)  # first event settled on The Weather Company's data
     for ax, seg in zip(axes, ("validation", "holdout"), strict=True):
-        t = _read(cfg, f"bt_daily_{seg}.csv")
-        ax.set_title(f"Cumulative paper P&L of the frozen strategy - {seg}")
+        t = _read(cfg, f"bt_daily_unit_{seg}.csv")
+        ax.set_title(f"Cumulative P&L, one contract per signal - {seg}")
         ax.axhline(0, color=INK_2, linewidth=1)
         if t is None:
             _pending(ax)
             continue
         dates = t["date"].str.to_date().to_list()
         eq = np.cumsum(t["pnl"].to_numpy())
-        ax.plot(dates, eq, color=COLORS["gbm"])
-        ax.fill_between(dates, 0, eq, color=COLORS["gbm"], alpha=0.10, linewidth=0)
+        ax.plot(dates, eq, color=INK, linewidth=1.6)
+        if dates[0] <= switch <= dates[-1]:
+            ax.axvline(switch, color=INK_2, linewidth=1, linestyle=(0, (4, 2)))
+            ax.annotate(
+                "Weather Company\nsettlement",
+                (switch, ax.get_ylim()[0]),
+                xytext=(-4, 6),
+                textcoords="offset points",
+                ha="right",
+                va="bottom",
+                fontsize=7.5,
+                color=INK_2,
+            )
         ax.annotate(
-            f"${eq[-1]:,.0f}",
+            f"${eq[-1]:,.2f}",
             (dates[-1], eq[-1]),
             xytext=(6, 0),
             textcoords="offset points",
@@ -379,7 +393,7 @@ def fig_equity(cfg: Config) -> None:
             fontsize=8,
             color=INK_2,
         )
-        ax.set_ylabel("dollars ($10,000 notional bankroll)")
+        ax.set_ylabel("dollars (one contract per signal)")
         fig.autofmt_xdate()
     _save(cfg, fig, "fig7_equity")
 

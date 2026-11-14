@@ -1,6 +1,5 @@
 ---
-title: "Kalshi Weather Edge: Probabilistic Temperature Forecasts vs. Prediction-Market Prices"
-subtitle: "Are Kalshi's daily high-temperature markets efficiently priced?"
+title: "Kalshi Weather Edge: Probabilistic Temperature Forecasts versus Prediction-Market Prices"
 author:
   - name: Arhaan Khan
     email: arhaankhan7b@gmail.com
@@ -8,47 +7,66 @@ author:
     affiliations:
       - name: Independent Researcher
 date: "November 2026"
-format:
-  html:
-    toc: true
-    embed-resources: true
-    css: report.css
-  typst:
-    toc: true
-    papersize: us-letter
-execute:
-  enabled: false
+footer: "Preprint v1 · November 2026 · © 2026 Arhaan Khan · CC BY-NC-ND 4.0"
+keywords: "prediction markets; forecast encompassing; probabilistic forecasting; temperature; market efficiency; favourite-longshot bias"
+jel: "G14, C53, G13, C52"
+lang: en
 ---
 
 ## Abstract
 
-I build a point-in-time probabilistic forecast of the daily high temperature that settles Kalshi's New York City market, and compare it with market prices at five fixed times before settlement over 1,921 events (Aug 2021 to Nov 2026), with the last 375 days held out. **Skill:** the best model has a CRPS skill of 0.79 [0.76, 0.82] over climatology on the holdout. **Market vs. model:** the market is the better forecaster at every lead time (holdout log loss 0.94 vs 1.10), and is well calibrated, but the model adds information beyond the price (encompassing weight 0.28 [0.12, 0.43]). **Speed:** prices absorb new observations before they reach a public feed, and barely react to new model bulletins within four hours. **Profitability:** a cost-aware strategy trading a model-market blend, sized without lookahead at one contract per signal, earns +1.3c [-3.1c, +4.3c] per contract on validation and +5.8c [+2.5c, +9.3c] on the holdout. The first is indistinguishable from zero; the second is not, survives a leak investigation and a six-hour latency stress test, and amounts to a few hundred dollars a year at the depth the book actually shows. Applied unchanged to six other cities, which played no part in any choice, it earns +4.3c [+2.2c, +6.3c] before November 2025 (nearly all of those trades are from 2025) and +4.0c [+2.3c, +5.8c] since. I also report a flaw I found in my own first evaluation: a liquidity cap based on post-decision volume, which inflated the original holdout P&L.
+Kalshi lists daily contracts on the official high temperature in New York City. I ask whether their prices contain all the information in a statistical forecast built only from public weather guidance. Using a point-in-time dataset of 1,921 events (August 2021 to November 2026) with bid and ask quotes at five fixed times before settlement, and a final 375-day holdout locked before any model was fitted, I score the market and a gradient-boosted quantile model with proper scoring rules. The market is the better forecaster at every lead time (holdout log loss 0.94 against 1.10) and is well calibrated, but it does not encompass the model: in an encompassing regression the model keeps a weight of 0.28 [0.12, 0.43]. Prices absorb new observations before a public feed shows them but move little within four hours of a new model bulletin. A strategy trading a model-market blend at one contract per signal, after fees and without lookahead, earns +1.3¢ [−3.1¢, +4.3¢] per contract on validation and +5.8¢ [+2.5¢, +9.3¢] on the holdout. Applied unchanged to six other cities that played no part in any choice, it earns +4.9¢ [+2.7¢, +7.2¢] in January-October 2025 and +4.0¢ [+2.3¢, +5.8¢] from November 2025, but only +0.4¢ [−1.9¢, +3.1¢] after the 14 August 2026 settlement change. The edge is small, recent and regime-dependent; I also document and correct a lookahead in my own first backtest.
 
-## 1. Related work
+## Introduction
+
+Prediction-market prices are routinely read as probabilities, and short-dated, frequently repeated contracts are where that reading should work best. Since 2021 the exchange Kalshi has listed a daily contract on the maximum temperature at New York's Central Park, settled on the official climate report: a ladder of mutually exclusive temperature buckets that resolves within about 39 hours of listing. Because the settlement variable is physical and numerical guidance about it is public and free, these contracts allow a clean test of a semi-strong-form question: *does the market price contain all the information in a careful statistical forecast built only from public guidance and observations?*
+
+I answer it with a point-in-time dataset of 1,921 NYC events from August 2021 to November 2026, with bid and ask quotes at five fixed decision times from noon the day before to 15:00 on the day. Every model input is filtered on its publication time, every model is refitted walk-forward, and the last 375 days (1 November 2025 to 10 November 2026) were locked as a holdout before any model was fitted. The market is scored as a forecaster on the same events and timestamps as the models, with proper scoring rules on the full bucket distribution. Five hypotheses are tested: the price is a calibrated probability (H1); it forecasts at least as well as the model (H2); it encompasses the model, so that the model's weight next to the price is zero (H3); it fully reflects observation and model-bulletin news within hours (H4); and a strategy trading on the model's information earns no positive expected profit after costs (H5). H3 and H5 are the primary hypotheses, and the holdout test of H5 is the confirmatory one.
+
+The paper makes five contributions.
+
+::: {.contributions}
+**C1.** *A probabilistic benchmark for the settlement variable.* A gradient-boosted quantile model of the climate-day maximum reaches a holdout CRPS of 0.95 °F against 4.63 for climatology, a skill of 0.79 [0.76, 0.82]; same-day observations provide the largest single gain.
+
+**C2.** *The market is the better forecaster but does not encompass public guidance.* Holdout log loss is 0.94 for the market against 1.10 for the model, and the Diebold-Mariano test favours the market at every decision time. Yet the model keeps an encompassing weight of 0.28 [0.12, 0.43] next to the price, and a walk-forward blend of the two beats the market out of sample by 0.01 to 0.04 nats.
+
+**C3.** *Different kinds of news are priced at different speeds.* On one-minute quotes, prices already reflect 0.47 [0.41, 0.53] of the model's response to a new observed daily maximum when the report becomes public, but only 0.07 [-0.02, 0.15] and 0.13 [0.01, 0.27] of its response to new GFS MOS and NBM bulletins four hours after release.
+
+**C4.** *A lookahead-free, cost-aware trading test with a disclosed correction.* Buying one contract at the quoted ask, after taker fees, whenever the blend exceeds the all-in cost by three cents earns +1.3¢ [−3.1¢, +4.3¢] per contract on validation (662 trades) and +5.8¢ [+2.5¢, +9.3¢] on the holdout (892 trades). Model-free favourite-longshot rules earn nothing. I document and correct a sizing lookahead in my own first evaluation and report every look at the holdout.
+
+**C5.** *Replication across stations and a regime break.* Applied unchanged to six other cities, the strategy earns +4.9¢ [+2.7¢, +7.2¢] per contract in January-October 2025 and +4.0¢ [+2.3¢, +5.8¢] from November 2025, nothing distinguishable from zero in 2023-24, and +0.4¢ [−1.9¢, +3.1¢] after the August 2026 change of settlement source.
+:::
+
+Together these results say the market is an excellent but not fully efficient aggregator of public weather information, and that the inefficiency is small: at the depth the order book shows, the holdout edge is worth $431 [$139, $722] for a year at no more than ten contracts per trade. The closest work, Crosier [1], finds the market-implied point forecast about 10% more accurate than the best public guidance; this paper confirms the market's advantage with proper scores on full distributions and adds C2 to C5. Section 2 reviews related work, Section 3 describes the contracts, Section 4 the data and point-in-time design, Section 5 the models, Section 6 the results, Section 7 robustness and the replication, and Section 8 limitations.
+
+## Related work
 
 **Prediction-market accuracy and bias.** Prediction-market prices are widely read as
-probability forecasts (Wolfers and Zitzewitz, 2006), and they compare well with polls at long
-horizons (Berg, Nelson and Rietz, 2008). Page and Clemen (2013) find that calibration is good
+probability forecasts [2], and they compare well with polls at long
+horizons [3]. Page and Clemen [4] find that calibration is good
 close to expiry and deteriorates with time to expiration, where prices show a
 favourite-longshot pattern. That bias has been attributed to probability misperception
-(Snowberg and Wolfers, 2010) and to the balance of private information and noise (Ottaviani
-and Sørensen, 2010). The contracts studied here expire within about 39 hours of listing, so
+[5] and to the balance of private information and noise
+[6]. The contracts studied here expire within about 39 hours of listing, so
 horizon effects should be small. A growing set of working papers studies Kalshi directly.
-Bürgi, Deng and Whelan (2025) find that Kalshi prices are informative and sharpen toward the
+Bürgi, Deng and Whelan [7] find that Kalshi prices are informative and sharpen toward the
 close, show a favourite-longshot bias concentrated in prices accepted by takers, and imply
-much lower returns for takers than for makers. Diercks, Katz and Wright (2026) find Kalshi's
-macroeconomic contracts competitive with survey and market-implied benchmarks, and Le (2026)
+much lower returns for takers than for makers. Diercks, Katz and Wright [8] find Kalshi's
+macroeconomic contracts competitive with survey and market-implied benchmarks, and Le [9]
 finds that calibration on Kalshi differs by domain. Because takers lose on average on
 Kalshi, every simulated trade here pays the ask and the taker fee, and the strategy is
 compared with random entry and with a model whose forecasts are shuffled across days.
 
 **Weather markets.** The closest refereed precedent is the literature on temperature
-derivatives, which models daily temperature for pricing (Campbell and Diebold, 2005; Benth
-and Šaltytė Benth, 2011). For Kalshi's daily high-temperature contracts, a recent preprint
-(Crosier, 2026; not peer reviewed) reports that the market-implied forecast is about 10% more
+derivatives, which models daily temperature for pricing [10, 11]. For Kalshi's daily high-temperature contracts, a recent preprint
+[1] reports that the market-implied forecast is about 10% more
 accurate than the best public guidance, including the National Blend of Models, over seven
 cities and five years ending in August 2026, and that the guidance moves toward the market
-between postings rather than the reverse. This paper confirms the market's advantage with
+between postings rather than the reverse. A pre-registered practitioner study of 21 daily-high
+series [12] likewise finds the market far better calibrated than a climatological
+model, and a holdout loss of 8.75 cents per contract for a strategy trading that model against
+it; the strategy here differs in trading only where a post-processed forecast blended with
+the price disagrees with the price, but the result is a reminder of the base rate. This paper confirms the market's advantage with
 proper scores on full bucket distributions at five fixed lead times, and differs in three
 ways. First, a formal encompassing test shows that a post-processed model keeps a positive
 weight next to the price, so the market does not fully encompass forecasts built from public
@@ -62,43 +80,39 @@ played no part in any choice; to my knowledge no prior study of these markets do
 (practitioner analyses exist but do not publish a protocol).
 
 **Post-processing temperature forecasts.** Statistical post-processing starts with Model
-Output Statistics (Glahn and Lowry, 1972). Its probabilistic forms include ensemble MOS, a
-non-homogeneous Gaussian regression fitted by minimum CRPS (Gneiting et al., 2005), Bayesian
-model averaging (Raftery et al., 2005), boosted EMOS (Messner, Mayr and Zeileis, 2017),
-quantile regression forests (Taillardat et al., 2016) and neural distributional regression
-(Rasp and Lerch, 2018); Vannitsem, Wilks and Messner (2018) and Vannitsem et al. (2021)
-review the field. The US National Blend of Models is itself a post-processed multi-model
-ensemble (Craven, Rudack and Shafer, 2020). These benchmarks target 2 m temperature at fixed
+Output Statistics [13]. Its probabilistic forms include ensemble MOS, a
+non-homogeneous Gaussian regression fitted by minimum CRPS [14], Bayesian
+model averaging [15], boosted EMOS [16], quantile regression forests
+[17] and neural distributional regression [18]; see
+[19, 20] for reviews. The US National Blend of Models is itself a post-processed multi-model
+ensemble [21]. These benchmarks target 2 m temperature at fixed
 lead times, and operational "maximum temperature" guidance targets a daytime window (7 a.m.
 to 7 p.m. local standard time for MOS). Settlement instead uses the maximum over the whole
-climate day, midnight to midnight local standard time. Crosier (2026) reports that the
-settlement high fell outside the daytime window on 4.6% of city-days; Section 7 finds that
+climate day, midnight to midnight local standard time. Crosier [1] reports that the
+settlement high fell outside the daytime window on 4.6% of city-days; Section 8 finds that
 the high falls in the first two hours of the climate day on about 8% of NYC days (a broader
 definition) and that the model is weakest on those days. Here the climate-day maximum is
 modelled directly, as a distribution over whole degrees Fahrenheit, which reflects the
-rounding of station observations (Rhines et al., 2015).
+rounding of station observations [22].
 
 **Comparing, combining and trading on forecasts.** Forecasts are scored with strictly proper
-rules (Gneiting and Raftery, 2007): the logarithmic score, the ranked probability score
-(Epstein, 1969; Murphy, 1971) and the Brier score with its decomposition (Murphy, 1973), with
-reliability diagrams (Bröcker and Smith, 2007) and PIT histograms (Gneiting, Balabdaoui and
-Raftery, 2007; Czado, Gneiting and Held, 2009). Equal accuracy is tested with the
-Diebold-Mariano statistic (Diebold and Mariano, 1995; Diebold, 2015) on daily score
-differentials. The encompassing test follows Fair and Shiller (1990) and Harvey, Leybourne
-and Newbold (1998), on the log-odds scale (cf. Satopää et al., 2014), and the model-market
+rules [23]: the logarithmic score, the ranked probability score
+[24, 25] and the Brier score with its decomposition [26], with
+reliability diagrams [27] and PIT histograms [28, 29]. Equal accuracy is tested with the
+Diebold-Mariano statistic [30, 31] on daily score
+differentials. The encompassing test follows [32, 33], on the log-odds scale
+[34], and the model-market
 blend is fitted out of sample because linear pools of calibrated forecasts need
-recalibration (Ranjan and Gneiting, 2010). Intervals come from a moving-block bootstrap over
-days (Künsch, 1989). Every strategy variant tried is logged and counted in a Deflated Sharpe
-Ratio (Bailey and López de Prado, 2014), in the spirit of the multiple-testing concerns of
-White (2000) and Harvey, Liu and Zhu (2016) and the backtesting protocol of Arnott, Harvey
-and Markowitz (2019); the point-in-time data layer applies the real-time-data principle of
-Croushore and Stark (2001). Position sizes use fractional Kelly betting (Kelly, 1956; MacLean,
-Thorp and Ziemba, 2010) solved jointly over the mutually exclusive buckets of an event, and
+recalibration [35]. Intervals come from a moving-block bootstrap over
+days [36]. Every strategy variant tried is logged and counted in a Deflated Sharpe
+Ratio [37], in the spirit of the multiple-testing concerns of
+[38, 39] and the backtesting protocol of [40]; the point-in-time data layer applies the real-time-data principle of
+[41]. Position sizes use fractional Kelly betting [42, 43] solved jointly over the mutually exclusive buckets of an event, and
 the headline result uses one contract per signal so that it does not depend on the sizing
 rule. The speed-of-incorporation analysis is an event study in the spirit of Croxson and
-Reade (2014).
+Reade [44].
 
-## 2. Market and settlement mechanics
+## Market and settlement mechanics
 
 Kalshi lists one **event** per city per day ("Highest temperature in NYC on Nov 10, 2026?").
 Since late 2022 an event is a ladder of six mutually exclusive, exhaustive **markets**: two
@@ -112,19 +126,24 @@ three are encoded in the code and its tests:
 1. **The ladder is recent.** From August 2021 to April 2022 a day had only one or two
    "greater than X" threshold markets; four-bucket ladders ran from April to December 2022
    and six-bucket ladders since.
-2. **The settlement source changed.** Until 13 August 2026 the rules named the NWS Daily
-   Climate Report for Central Park. From 14 August 2026 they name The Weather Company
-   (still for the station CLINYC), with the NWS second in the hierarchy. Each event is
-   tagged with its regime, and results are reported for both.
+2. **The settlement source changed.** Until the 13 August 2026 event the rules named the
+   NWS Daily Climate Report for Central Park. From the 14 August 2026 event they name The
+   Weather Company's data for the same station, published for Kalshi on weather.com; a rule
+   added on 2 September 2026 allows expiration to be delayed if the published value contains
+   a material error. Kalshi announced the data partnership on 28 August 2026. The same switch
+   applies to all seven cities studied here. Each event is tagged with its regime, and
+   results are reported for both.
 3. **The climate day is not the calendar day.** NWS climate days run midnight to midnight
    *standard* time: 1 AM to 1 AM local during daylight saving.
 
-Markets open at 10:00 local on the previous day and close at the end of the event day.
-A taker pays a fee of 0.07 · P · (1 − P) per contract, rounded up to the cent on the total;
-there is no fee history for this series in Kalshi's API, so today's schedule is applied
-throughout and varied in sensitivity tests.
+Markets open at 10:00 local on the previous day and close shortly after the end of the
+climate day. A taker buying C contracts at price P pays 0.07 · C · P · (1 − P); Kalshi
+computes the fee to a millionth of a dollar and then rounds the order's charge up to the
+cent, so a single contract costs at least 1¢. The weather series charge no maker fee, and
+Kalshi's fee-change log records no change for them, so the current schedule is applied to
+the whole sample.
 
-## 3. Data and point-in-time methodology
+## Data and point-in-time methodology
 
 **Sources.** Kalshi's public, unauthenticated API (events, markets, results, and hourly and
 1-minute candlesticks, read from both the live and the historical tier and stitched); NWS
@@ -152,7 +171,7 @@ global-model forecasts from Open-Meteo's Previous Runs API.
 | obs: 6-hour max group | 2021-06-01 | 2026-11-11 | 1914 | 0.57 |
 | forecast: Open-Meteo ensemble API | last ~92 days only |  | 0 | nan |
 
-: Data coverage for NYC relative to the 1,925-day span of Kalshi events.
+: Data coverage for NYC relative to the 1,925-day calendar span of Kalshi's NYC series (August 2021 to November 2026).
 
 **Labels.** The label is Kalshi's own settled result. Of 1,921 events, 1,917 could be cross-checked against the NWS climate report and 1 disagreed (0.05%): on 18 June 2025 the archive holds only the afternoon preliminary report (83 °F) while Kalshi settled on the final value (84 °F). In the Weather Company regime all 89 cross-checked days agreed. Two days have no archived climate report and two events were not yet settled. Eleven legacy markets from 2021-22 had inconsistent metadata: seven were excluded and four kept because their rules text reproduces Kalshi's own settlement.
 
@@ -173,7 +192,7 @@ function in it filters on `available_at <= as_of`:
 
 Three leak tests guard this: a forecast stamped one second after the decision must be
 excluded; a model whose forecasts are shuffled across days must lose money; and reading
-quotes one interval late must change the results (on validation data, reading quotes four hours late turns $1,732 into -$898).
+quotes one interval late must change the results (on validation data, reading quotes four hours late turns $1,732 into −$898).
 
 **Decision times.** Five per event, in local time: 12:00 and 20:00 on the day before
 (D-1), and 07:00, 12:00 and 15:00 on the event day (D). Everything is reported per decision
@@ -181,9 +200,9 @@ time.
 
 **Sample split.** Locked before any model was fit: training warm-up to 21 Dec 2022;
 validation 22 Dec 2022 to 31 Oct 2025 (all selection and tuning); holdout 1 Nov 2025 to
-10 Nov 2026 (375 days, 19.5% of dates), evaluated once (logged at 2026-11-12 04:18 UTC; two later, disclosed re-runs with unchanged strategy parameters are described under RQ5).
+10 Nov 2026 (375 days, 19.5% of dates), evaluated once (first at 2026-11-12 04:18 UTC, then examined 4 further times (sizing correction, latency stress test, early-exit test and the breakdowns in this version), each logged with its commit hash and with no parameter chosen on it).
 
-## 4. Models
+## Models
 
 Every model outputs a probability mass function over integer temperatures, from which bucket
 probabilities are summed. All are refit every 30 days on data whose labels were public before
@@ -194,7 +213,7 @@ the first prediction of the fold (strict walk-forward).
 | Climatology | Smoothed empirical distribution of past highs within ±15 days of the date, prior years only |
 | MOS baseline | GFS MOS point forecast plus the empirical error distribution by decision time and season |
 | Raw ensemble | Bias-corrected members, Gaussian kernel density, bandwidth by training likelihood |
-| EMOS (brief spec) | N(a + b·ens_mean + c·MOS, exp(d + e·log ens_var)), minimum-CRPS fit (Gneiting et al. 2005) |
+| EMOS (no observations) | N(a + b·ens_mean + c·MOS, exp(d + e·log ens_var)), minimum-CRPS fit [14] |
 | EMOS + obs | The same, with the running observed maximum as a predictor on same-day decisions and a soft floor at that maximum |
 | GBM quantile | LightGBM, 19 quantiles of the residual from the ensemble mean, sorted and interpolated to a CDF, with the same soft floor |
 
@@ -207,7 +226,7 @@ The running maximum of same-day observations is a floor on the settlement value,
 perfectly hard one: before the holdout the official high settled below the highest METAR
 temperature on 0.6% of days, so 1% of the mass is kept below the floor.
 
-## 5. Results
+## Results
 
 ### RQ1: How skilful is a post-processed forecast?
 
@@ -216,7 +235,7 @@ temperature on 0.6% of days, so 1% of the mass is kept below the floor.
 | Climatology | 4.45 | 4.45 | 4.46 | 4.46 | 4.46 | 4.46 |
 | MOS baseline | 1.80 (0.60) | 1.68 (0.62) | 1.42 (0.68) | 1.37 (0.69) | 1.20 (0.73) | 1.49 (0.67) |
 | Raw ensemble | 1.50 (0.66) | 1.41 (0.68) | 1.20 (0.73) | 1.17 (0.74) | 1.11 (0.75) | 1.28 (0.71) |
-| EMOS (brief spec) | 1.41 (0.68) | 1.32 (0.70) | 1.16 (0.74) | 1.16 (0.74) | 1.16 (0.74) | 1.24 (0.72) |
+| EMOS (no obs.) | 1.41 (0.68) | 1.32 (0.70) | 1.16 (0.74) | 1.16 (0.74) | 1.16 (0.74) | 1.24 (0.72) |
 | EMOS + obs | 1.41 (0.68) | 1.32 (0.70) | 1.10 (0.75) | 1.07 (0.76) | 0.65 (0.85) | 1.11 (0.75) |
 | GBM quantile | 1.34 (0.70) | 1.27 (0.72) | 1.05 (0.76) | 1.02 (0.77) | 0.62 (0.86) | 1.06 (0.76) |
 
@@ -227,19 +246,19 @@ temperature on 0.6% of days, so 1% of the mass is kept below the floor.
 | Climatology | 4.65 | 4.64 | 4.63 | 4.63 | 4.63 | 4.63 |
 | MOS baseline | 1.73 (0.63) | 1.62 (0.65) | 1.40 (0.70) | 1.35 (0.71) | 1.25 (0.73) | 1.47 (0.68) |
 | Raw ensemble | 1.49 (0.68) | 1.41 (0.69) | 1.26 (0.73) | 1.24 (0.73) | 1.24 (0.73) | 1.33 (0.71) |
-| EMOS (brief spec) | 1.25 (0.73) | 1.19 (0.74) | 1.05 (0.77) | 1.03 (0.78) | 1.03 (0.78) | 1.11 (0.76) |
+| EMOS (no obs.) | 1.25 (0.73) | 1.19 (0.74) | 1.05 (0.77) | 1.03 (0.78) | 1.03 (0.78) | 1.11 (0.76) |
 | EMOS + obs | 1.25 (0.73) | 1.19 (0.74) | 0.96 (0.79) | 0.91 (0.80) | 0.61 (0.87) | 0.98 (0.79) |
 | GBM quantile | 1.21 (0.74) | 1.15 (0.75) | 0.96 (0.79) | 0.91 (0.80) | 0.55 (0.88) | 0.95 (0.79) |
 
 : Holdout: same table, evaluated once.
 
-Post-processing works. Pooled over decision times the GBM has a CRPS of 0.95 °F on the holdout against 4.63 for climatology, a skill of 0.79 [0.76, 0.82] (validation: 0.76 [0.74, 0.78]). Skill rises with the decision time, from 0.74 at noon the day before to 0.88 at 15:00 on the day, where the mean absolute error is 0.9 °F. Each step up the ladder helps: MOS plus an error distribution, then pooling models, then EMOS, then letting same-day observations in, which is by far the largest single gain (at 15:00 the brief's EMOS scores 1.03, EMOS with observations 0.61). The GBM beats every simpler model on bucket log loss at every decision time against climatology, MOS and the raw ensemble (Diebold-Mariano p < 0.001); against EMOS with observations it is ahead on validation from 07:00 onward but statistically indistinguishable on the holdout. It earns its place narrowly. PIT histograms are close to flat the day before and show mild under-dispersion on the event day.
+Post-processing works. Pooled over decision times the GBM has a CRPS of 0.95 °F on the holdout against 4.63 for climatology, a skill of 0.79 [0.76, 0.82] (validation: 0.76 [0.74, 0.78]). Skill rises with the decision time, from 0.74 at noon the day before to 0.88 at 15:00 on the day, where the mean absolute error is 0.9 °F. Each step up the ladder helps: MOS plus an error distribution, then pooling models, then EMOS, then letting same-day observations in, which is by far the largest single gain (at 15:00 EMOS without observations scores 1.03, EMOS with observations 0.61). The GBM beats every simpler model on bucket log loss at every decision time against climatology, MOS and the raw ensemble (Diebold-Mariano p < 0.001); against EMOS with observations it is ahead on validation from 07:00 onward but statistically indistinguishable on the holdout. It earns its place narrowly. PIT histograms are close to flat the day before and show mild under-dispersion on the event day.
 
 ![Skill grows with lead time shrinking, and same-day observations are worth more than any modelling choice: CRPS skill vs. climatology by decision time, 95% block-bootstrap bands.](figures/fig1_skill.png)
 
 ### RQ2: How well calibrated is the market?
 
-The answer depends on the era. **On validation (2022-25)** quotes were wide (median spread 5c the day before and 16c at 07:00; raw mids summed to about 1.21), and only 277 of 1044 snapshots at 07:00 had a tight two-sided quote on every bucket. Regressing the outcome on the raw mid gives a slope of 0.88 [0.85, 0.90] and an intercept of -1.1 points: mids overstated probabilities, most of all for buckets priced 30-70c (8 to 12 points too high). That is an overround in wide quotes, not a classic favourite-longshot bias, and it is not tradable at the mid. **On the holdout (Nov 2025 to Nov 2026)** the market is a different object: median spread 1c at every decision time, mids summing to 1.03, every snapshot quoted, and a slope of 1.03 [1.00, 1.07]. Longshots under 15c remain overpriced by 1-2 points (roughly the half-spread plus the overround) and nothing else is distinguishable from calibrated. After normalisation the market's reliability term is 0.001 or less at every decision time and bucket position in both periods: the market is well calibrated, and its resolution grows from 0.03 the day before to 0.10 at 15:00.
+The answer depends on the era. **On validation (2022-25)** quotes were wide (median spread 5¢ the day before and 16¢ at 07:00; raw mids summed to about 1.21), and only 277 of 1044 snapshots at 07:00 had a tight two-sided quote on every bucket. Regressing the outcome on the raw mid gives a slope of 0.88 [0.85, 0.90] and an intercept of -1.1 points: mids overstated probabilities, most of all for buckets priced 30-70¢ (8 to 12 points too high). That is an overround in wide quotes, not a classic favourite-longshot bias, and it is not tradable at the mid. **On the holdout (Nov 2025 to Nov 2026)** the market is a different object: median spread 1¢ at every decision time, mids summing to 1.03, every snapshot quoted, and a slope of 1.03 [1.00, 1.07]. Longshots under 15¢ remain overpriced by 1-2 points (roughly the half-spread plus the overround), contracts above 97¢ are slightly underpriced (+1.2 points [+0.9, +1.4]), and no other bin differs from calibration. After normalisation the market's reliability term is 0.001 or less at every decision time and bucket position in both periods: the market is well calibrated, and its resolution grows from 0.03 the day before to 0.10 at 15:00.
 
 | Price from | to | n | Mean price | Outcome freq. | Diff | lo | hi |
 |---|---|---|---|---|---|---|---|
@@ -311,7 +330,7 @@ wider than 30 cents count as a market forecast).
 
 : Holdout: encompassing regression of the bucket outcome on logit(model) and logit(market), event-clustered.
 
-**The market is the better forecaster at every decision time, in both periods.** Pooled holdout log loss is 0.94 for the market against 1.10 for the GBM; the gap is small the day before (1.27 vs 1.32 at D-1 12:00) and large on the day (0.44 vs 0.70 at 15:00), and the Diebold-Mariano test rejects equality in the market's favour at every decision time. **The model nevertheless knows something the market does not.** In the encompassing regression the model's weight on the holdout is 0.28 [0.12, 0.43] with the market's at 1.00, and it is significantly positive at every decision time (validation: 0.29 [0.20, 0.39], fading to 0.12 and insignificant at 15:00). A blend of the two, with coefficients re-estimated walk-forward, beats the market out of sample: at D-1 12:00 on the holdout its log loss is 1.228 against 1.265 (DM p = 0.000), and it is ahead at all five decision times, significantly at three. The improvement is real and small: about 0.02-0.04 nats.
+**The market is the better forecaster at every decision time, in both periods.** Pooled holdout log loss is 0.94 for the market against 1.10 for the GBM; the gap is small the day before (1.27 vs 1.32 at D-1 12:00) and large on the day (0.44 vs 0.70 at 15:00), and the Diebold-Mariano test rejects equality in the market's favour at every decision time. **The model nevertheless knows something the market does not.** In the encompassing regression the model's weight on the holdout is 0.28 [0.12, 0.43] with the market's at 1.00, and it is significantly positive at every decision time (validation: 0.29 [0.20, 0.39], fading to 0.12 and insignificant at 15:00). A blend of the two, with coefficients re-estimated walk-forward, beats the market out of sample: at D-1 12:00 on the holdout its log loss is 1.228 against 1.265 (DM p = 0.000), and it is ahead at all five decision times, significantly at three. The improvement is real and small: 0.01 to 0.04 nats.
 
 ![The market (dashed) is better than every standalone model at every decision time, and its lead widens on the event day.](figures/fig2_model_vs_market.png)
 
@@ -323,122 +342,122 @@ On 1-minute bid/ask candles (Nov 2025 to Nov 2026, the only period for which the
 
 *Observations.* When a METAR sets a new daily maximum (1,407 bucket-events), the market has already moved by 0.47 [0.41, 0.53] of the model's update at the moment I treat the report as public (ten minutes after its timestamp), up from 0.11 thirty minutes earlier, and it moves no further over the next four hours. The market is therefore at least ten minutes faster than my observation feed, and it sizes the news at about half of what the model does. Half-life: effectively zero.
 
-*Model runs.* When a new GFS MOS bulletin (1,886 bucket-events) or NBM bulletin (1,321) arrives, prices barely respond: the share of the model's update in the price four hours later is 0.07 [-0.02, 0.15] for GFS MOS and 0.13 [0.01, 0.27] for NBM, and it is indistinguishable from zero in the first hour. There is also no drift before the assumed availability time, so the publication latencies are not too generous. The market does not reach half of the model's update within four hours. Either it prices these bulletins from other, earlier sources, or it under-reacts to them; the encompassing result (the model's information is not fully in the price) and the stress test below (the model's edge survives a six-hour delay) both point to slow incorporation of numerical guidance.
+*Model runs.* When a new GFS MOS bulletin (1,886 bucket-events) or NBM bulletin (1,321) arrives, prices barely respond: the share of the model's update in the price four hours later is 0.07 [-0.02, 0.15] for GFS MOS and 0.13 [0.01, 0.27] for NBM, and it is indistinguishable from zero in the first hour. There is also no drift before the assumed availability time, so the publication latencies are not too generous. The market does not reach half of the model's update within four hours. Either it prices these bulletins from other, earlier sources, or it under-reacts to them; the encompassing result (the model's information is not fully in the price) and the stress test below (the model's edge survives a six-hour delay) are consistent with slow incorporation of numerical guidance, although an event study cannot separate under-reaction from earlier pricing of the same information from sources not observed here.
 
 ![Prices jump on new observations before they reach a public feed, and hardly move on new model bulletins: share of the model's probability update reflected in the mid.](figures/fig6_event_study.png)
 
 ### RQ5: Is there money in it after costs?
 
-The strategy buys YES at the ask or NO at one minus the bid when the signal's probability
-exceeds the all-in cost (price plus fee) by a threshold. Positions are sized by quarter-Kelly
-solved jointly over the event's mutually exclusive buckets, capped at 5% of a fixed $10,000
-bankroll per event and 10% per day, filled only up to 10% of the contracts that traded in the
-following hour, and held to settlement.
+The strategy buys YES at the ask, or NO at one minus the bid, when the signal's probability
+exceeds the all-in cost (price plus fee) by a threshold, and holds to settlement. Dollar
+results size positions by quarter-Kelly solved jointly over the event's mutually exclusive
+buckets, capped at 5% of a fixed $10,000 bankroll per event and 10% per day.
 
 Signal and threshold were chosen on validation data only, among 24
 signal-threshold combinations; including the sensitivity grid, 186 variants were
 run in total and all are counted below. The frozen strategy trades the **GBM+market blend** signal
 with a 3-cent threshold.
 
-| Segment | Trades | P&L [95% CI] | ROI on deployed | Hit rate | Sharpe (ann.) | Max DD | Edge/contract pred. / real. |
-|---|---|---|---|---|---|---|---|
-| validation | 411 | $1,732 [-$257, $3,421] | 11.4% [-1.7%, 21.7%] | 64% [58%, 68%] | 1.04 [-0.15, 2.09] | $611 | 6.1c / 7.1c |
-| holdout | 853 | $6,287 [$962, $11,165] | 10.3% [1.6%, 18.5%] | 64% [60%, 68%] | 2.30 [0.34, 4.15] | $1,122 | 6.2c / 5.8c |
-
-: The frozen strategy. Intervals are block-bootstrap 95% (7-day blocks).
-
-| Decision time | Trades | P&L [95% CI] | ROI | Hit rate |
-|---|---|---|---|---|
-| D-1 12:00 | 213 | $553 [-$71, $1,291] | 17.3% | 64% |
-| D-1 20:00 | 166 | $286 [-$747, $1,488] | 5.3% | 60% |
-| D 07:00 | 333 | $2,641 [$593, $4,440] | 11.1% | 66% |
-| D 12:00 | 104 | $2,174 [-$1,409, $5,697] | 12.2% | 59% |
-| D 15:00 | 37 | $633 [-$1,250, $2,115] | 5.8% | 84% |
-
-: Holdout, by the decision time that opened the trade.
-
-**This is the result I trust least, and the reason is in the method.** The strategy was first evaluated exactly as frozen, with fills capped at 10% of the volume traded in the hour *after* each decision. That run is the first table above: $6,287 [$962, $11,165] on the holdout. Checking that result on validation data, I found that the cap itself looks ahead: trades followed by heavy volume were scaled up and trades followed by none were dropped, and realised edge rises with next-hour volume (with a cap on the *previous* hour's volume instead, validation P&L goes from $1,732 to -$255). The numbers in that first table are therefore biased upward and should not be quoted.
-
-The correction was written down and committed before the holdout was re-examined (DECISIONS D-023): same signal and threshold, sizing that uses only information available at the decision. The cleanest version is **one contract per signal**:
+**Evaluation protocol.** The strategy was first evaluated exactly as frozen, with fills capped at 10% of the volume traded in the hour *after* each decision. That cap uses information from after the decision: trades followed by heavy volume were scaled up and trades followed by none were dropped. With a cap on the *previous* hour's volume instead, validation P&L falls from $1,732 to −$255. The original holdout figure ($6,287 [$962, $11,165]) is therefore biased upward and is not used. A corrected protocol was committed before the holdout was re-examined: same signal and threshold, sizing from information available at the decision only. The primary measure is **one contract per signal**, which does not depend on any sizing rule.
 
 | | Trades | P&L per contract [95% CI] | Predicted | Hit rate | Sharpe (ann.) | PSR / DSR |
 |---|---|---|---|---|---|---|
-| Validation | 662 | +1.3c [-3.1c, +4.3c] | +5.3c | 62% | 0.37 [-0.81, 1.39] | 0.73 / 0.27 |
-| Holdout | 892 | +5.8c [+2.5c, +9.3c] | +5.4c | 65% | 3.14 [1.35, 5.07] | 1.00 / 0.99 |
+| Validation | 662 | +1.3¢ [−3.1¢, +4.3¢] | +5.3¢ | 62% | 0.37 [-0.81, 1.39] | 0.73 / 0.27 |
+| Holdout | 892 | +5.8¢ [+2.5¢, +9.3¢] | +5.4¢ | 65% | 3.14 [1.35, 5.07] | 1.00 / 0.99 |
 
-: Lookahead-free evaluation: one contract per signal at the quoted ask, fees included. DSR deflates for the 186 variants tried.
+: One contract per signal at the quoted ask, taker fee included, held to settlement. Intervals are 95% block-bootstrap (7-day blocks). PSR is the probabilistic Sharpe ratio; DSR deflates it for the 186 variants tried during selection, which was done on validation data (so the validation DSR is the one that tests the search).
+
+| Decision time | Validation | Holdout |
+|---|---|---|
+| D-1 12:00 | +0.5¢ [−4.4¢, +4.0¢] (321) | +8.9¢ [+4.4¢, +14.5¢] (244) |
+| D-1 20:00 | −0.6¢ [−6.6¢, +6.6¢] (177) | +2.2¢ [−2.2¢, +8.8¢] (171) |
+| D 07:00 | +7.0¢ [−0.8¢, +13.5¢] (109) | +5.0¢ [+0.5¢, +8.4¢] (333) |
+| D 12:00 | −0.1¢ [−9.3¢, +13.2¢] (46) | +6.5¢ [−2.5¢, +12.3¢] (105) |
+| D 15:00 | +4.9¢ [−7.2¢, +4.9¢] (9) | +7.8¢ [+0.4¢, +18.3¢] (39) |
+
+: P&L per contract [95% CI] (trades) by the decision time that opened the trade, one contract per signal.
+
+| | Validation | Holdout |
+|---|---|---|
+| Bought YES | +2.6¢ [−4.8¢, +7.6¢] (192) | +6.6¢ [+1.9¢, +11.5¢] (362) |
+| Bought NO | +0.8¢ [−3.6¢, +4.2¢] (470) | +5.3¢ [+1.6¢, +9.2¢] (530) |
+| Lower tail bucket | −5.6¢ [−21.2¢, +6.5¢] (69) | +4.1¢ [−2.3¢, +11.2¢] (193) |
+| Middle bucket | +1.0¢ [−4.3¢, +4.3¢] (513) | +6.4¢ [+2.8¢, +10.2¢] (649) |
+| Upper tail bucket | +9.0¢ [+0.4¢, +15.8¢] (80) | +5.5¢ [−5.1¢, +23.5¢] (50) |
+| Entry price 0.0 to 0.2 | −2.8¢ [−9.7¢, +8.5¢] (52) | +0.5¢ [−8.0¢, +10.1¢] (87) |
+| Entry price 0.2 to 0.4 | +0.4¢ [−10.9¢, +7.3¢] (103) | +5.4¢ [−0.4¢, +13.0¢] (179) |
+| Entry price 0.4 to 0.6 | +2.1¢ [−7.0¢, +9.6¢] (109) | +9.8¢ [+1.9¢, +16.6¢] (181) |
+| Entry price 0.6 to 0.8 | +2.1¢ [−3.5¢, +7.0¢] (249) | +8.3¢ [+1.7¢, +14.2¢] (196) |
+| Entry price 0.8 to 1.0 | +1.4¢ [−4.5¢, +5.5¢] (149) | +3.2¢ [+0.6¢, +5.9¢] (249) |
+| Predicted edge 0.03 to 0.05 (mean +3.9¢) | +1.3¢ [−4.9¢, +5.8¢] (301) | +7.4¢ [+3.8¢, +11.1¢] (406) |
+| Predicted edge 0.05 to 0.08 (mean +6.1¢) | −0.3¢ [−8.7¢, +7.6¢] (167) | +5.0¢ [−1.0¢, +11.4¢] (229) |
+| Predicted edge 0.08 to 0.12 (mean +9.6¢) | −5.8¢ [−17.7¢, +1.1¢] (66) | +6.7¢ [−2.4¢, +16.0¢] (73) |
+| Predicted edge 0.12+ (mean +20.0¢) | +10.4¢ [−10.5¢, +23.7¢] (25) | +12.5¢ [+9.1¢, +30.2¢] (36) |
+
+: P&L per contract [95% CI] (trades) by side, bucket position, entry price and predicted edge, one contract per signal.
 
 | | Trades | P&L [95% CI] | ROI on deployed | Sharpe (ann.) | Deployed |
 |---|---|---|---|---|---|
-| Validation, trailing-volume cap | 382 | -$255 [-$1,967, $1,395] | -2.0% | -0.16 [-1.11, 0.94] | $12,841 |
-| Validation, max 10 contracts | 382 | $53 [-$107, $192] | 3.0% | 0.36 [-0.69, 1.31] | $1,804 |
+| Validation, trailing-volume cap | 382 | −$255 [−$1,967, $1,395] | -2.0% | -0.16 [-1.11, 0.94] | $12,841 |
+| Validation, max 10 contracts | 382 | $53 [−$107, $192] | 3.0% | 0.36 [-0.69, 1.31] | $1,804 |
 | Holdout, trailing-volume cap | 852 | $5,247 [$153, $9,925] | 10.5% | 2.05 [0.06, 3.86] | $49,950 |
 | Holdout, max 10 contracts | 853 | $431 [$139, $722] | 9.5% | 2.74 [0.85, 4.70] | $4,545 |
 
-: Dollar P&L of the frozen quarter-Kelly strategy on a $10,000 bankroll with lookahead-free sizing.
+: Dollar P&L of the frozen quarter-Kelly strategy on a $10,000 bankroll with sizing that uses only information available at the decision.
 
-**Reading these.** On validation there is no demonstrable edge: +1.3c [-3.1c, +4.3c] per contract, with intervals that comfortably include zero and a deflated Sharpe of 0.27. On the holdout there is one: +5.8c [+2.5c, +9.3c] per contract across 892 trades, in line with the predicted +5.4c, positive at all five decision times and significantly so at three. The holdout unit-size Sharpe of 3.1 exceeds this project's own red-flag threshold of 3, so I treated it as a suspected leak and investigated (next section). I did not find one. The two periods disagree, and the honest summary is: **no edge is established over the full sample; there is evidence of a small one in the most recent year, when spreads fell to a cent and the model gained three more input models, and one year is a short time.**
+**Reading these.** On validation there is no demonstrable edge: +1.3¢ [−3.1¢, +4.3¢] per contract, an interval that includes zero, and a deflated Sharpe ratio of 0.27. On the holdout the edge is +5.8¢ [+2.5¢, +9.3¢] per contract over 892 trades, close to the predicted +5.4¢, positive at all five decision times and with an interval excluding zero at three. It is positive on both sides and in every bucket position (significantly so for middle buckets), it is not concentrated in cheap contracts, and realised edge is broadly in line with predicted edge; on validation realised edge bears no clear relation to the prediction. The holdout's annualised Sharpe ratio of 3.1 exceeded the threshold of 3 at which a leak investigation had been committed to in advance; that investigation (Section 7) found none. The two periods disagree, and the summary is that **no edge is established over the full sample; there is evidence of a small one in the most recent year**, when quoted spreads fell to about a cent and three more forecast models became available.
 
-**Capacity.** Even taking the holdout at face value the amounts are small. The live order book I snapshotted showed 8 to 14 contracts at the best ask on the evening before, so the ten-contract version is the realistic one: $431 [$139, $722] for the year on about $4,545 deployed. Fees were $1,086 in the trailing-cap run, 17% of gross profit.
+**Is it just the favourite-longshot bias?** Two model-free rules, fixed in advance and applied to every two-sided quote at one contract each, test that. Buying NO on longshots (YES bid 1-15¢) earns −2.8¢ [−3.7¢, −2.0¢] on validation and −0.6¢ [−1.5¢, +0.3¢] on the holdout; buying YES on favourites (YES ask 85-99¢) earns −4.5¢ [−8.2¢, −1.4¢] and +0.2¢ [−2.7¢, +2.6¢]. Neither is profitable after spread and fees, so the strategy's holdout result is not a repackaged price-level bias.
 
-**Baselines (holdout, trailing-volume cap).** Random entry with the same trade count and sizes earns -$1,786 on average (5th to 95th percentile -$5,238 to $900): roughly minus costs. The same strategy fed model forecasts shuffled across days earns -$3,004 (-$4,846 to -$1,110): worse than random, because an uninformed forecast trades against an informed market.
+**Capacity.** The amounts are small. The live order book showed 8 to 14 contracts at the best ask on the evening before an event, so the ten-contract version is the realistic one: $431 [$139, $722] for the year on about $4,545 deployed. Fees were $1,086 in the trailing-cap run, 17% of gross profit.
 
-![Cumulative P&L of the frozen strategy as originally run. Its liquidity cap looks ahead (see text), so the level is biased upward; shown for the record.](figures/fig7_equity.png)
+**Baselines (holdout, trailing-volume cap).** Random entry with the same trade count and sizes earns −$1,786 on average (5th to 95th percentile −$5,238 to $900), roughly minus costs. The same strategy fed model forecasts shuffled across days earns −$3,004 (−$4,846 to −$1,110): worse than random, because an uninformed forecast trades against an informed market.
 
-## 6. Robustness
+![Cumulative P&L in dollars of the frozen strategy at one contract per signal, validation (left) and holdout (right). The vertical line marks the first event settled on The Weather Company's data (14 Aug 2026).](figures/fig7_equity.png)
 
-**Leak investigation (holdout Sharpe above 3).** Five checks, in the order made:
+## Robustness
+
+**Leak investigation.** The holdout Sharpe ratio above 3 triggered five checks, in the order made:
 
 1. *Candle timestamps.* Against complete trade tapes, every candle's volume equals the trades in the window ending at its timestamp, in both the live and the historical tier (827 of 827 one-minute candles, 39 of 39 and 38 of 38 hourly). Quotes are not read from the future. This is now a unit test.
 2. *Staleness.* All 892 holdout fills used a quote from the candle that ended exactly at the decision; none used a carried-forward quote.
-3. *Markouts.* Marked at the mid, positions gain 0.4c after one hour, 2.2c after three, 3.1c after six and 7.5c gross at settlement. A stale or unfillable quote would show its gain at once.
+3. *Markouts.* Marked at the mid, positions gain 0.4¢ after one hour, 2.2¢ after three, 3.1¢ after six and 7.5¢ gross at settlement. A stale or unfillable quote would show its gain at once.
 4. *Input accuracy.* The raw forecast inputs are not unusually accurate in the holdout; their errors in winter 2025-26 are larger than in validation.
-5. *Latency stress test* (declared before it was run). With every forecast assumed public six hours later than in the main run and every observation an hour later, the holdout unit edge is +6.1c [+2.2c, +9.7c] on 685 trades and the validation edge +0.6c [-3.5c, +3.8c]: unchanged. The edge is not produced by treating data as public too early.
+5. *Latency stress test* (declared before it was run). With every forecast assumed public six hours later than in the main run and every observation an hour later, the holdout unit edge is +6.1¢ [+2.2¢, +9.7¢] on 685 trades and the validation edge +0.6¢ [−3.5¢, +3.8¢]: unchanged. The edge is not produced by treating data as public too early.
 
 What I could not verify from inside the project: exactly how Open-Meteo builds its "previous run" values, and the true issuance times of GFS and NAM MOS (the stress test bounds both).
 
-**Execution assumptions (validation, frozen sizing).** Adding one cent of slippage to every fill gives $1,152; doubling fees $660; capping fills at 25 contracts $263. All of these inherit the forward-looking cap and are shown only to rank sensitivities: the strategy is most sensitive to fees, which at 0.07·P·(1−P) are about 1.7c per contract against a predicted edge of 5-6c.
+**Fees.** At 0.07·P·(1−P) per contract, with a one-cent minimum on single-contract orders, the taker fee averaged 1.7¢ per holdout trade against a predicted edge of +5.4¢; it is the largest single cost, and the strategy would not survive a doubling of it.
 
-**Early exit** (declared before it was run). Selling each one-contract entry at the bid at the next decision time, and paying the fee a second time, turns the validation edge of +1.3c into -6.0c [-8.3c, -4.3c] and the holdout edge of +5.8c into -0.6c [-1.9c, +0.7c]. Prices move toward the position too slowly to pay for a second spread and fee within hours; whatever edge there is is collected at settlement.
+**Early exit** (declared before it was run). Selling each one-contract entry at the bid at the next decision time, and paying the fee a second time, turns the validation edge of +1.3¢ into −6.0¢ [−8.3¢, −4.3¢] and the holdout edge of +5.8¢ into −0.6¢ [−1.9¢, +0.7¢]. Prices move toward the position too slowly to pay for a second spread and fee within hours; whatever edge there is is collected at settlement.
 
-**Settlement regime.** In the original holdout run, trades in the NWS regime and in the Weather Company regime (from 14 Aug 2026) were both profitable, and the label cross-check found no disagreement in the new regime.
+**Settlement regime.** From the 14 August 2026 event onward, all seven cities settle on The Weather Company's data instead of the NWS Daily Climate Report. Splitting the holdout there: in NYC the one-contract edge is +5.5¢ [+2.0¢, +9.6¢] on 672 trades before the switch and +6.8¢ [+0.1¢, +13.7¢] on 220 trades after it. In the six replication cities it is +4.8¢ [+2.6¢, +7.0¢] before and +0.4¢ [−1.9¢, +3.1¢] after (699 trades): the replication edge disappears in the new regime. As forecasters, the market keeps its lead in both regimes (NYC log loss 0.98 against 1.15 for the model before, 0.79 against 0.94 after) and the blend stays slightly ahead of the market. Three months is too short to say whether the settlement change, rising volume or chance explains the six-city result. The label cross-check found no disagreement between Kalshi's results and the NWS report in the new regime.
 
-![Validation P&L of the selected signal across threshold, slippage and fee assumptions (original forward-looking cap; for ranking sensitivities only). Fees matter most.](figures/fig8_sensitivity.png)
-
-| Predicted-edge bin | Trades | Predicted | Realised |
-|---|---|---|---|
-| (-inf, 0.03] | 8 | +0.030 | +0.348 |
-| (0.03, 0.05] | 458 | +0.039 | +0.043 |
-| (0.05, 0.08] | 266 | +0.062 | +0.085 |
-| (0.08, 0.12] | 82 | +0.097 | +0.091 |
-| (0.12, 0.2] | 29 | +0.160 | +0.075 |
-| (0.2, inf] | 10 | +0.403 | -0.128 |
-
-: Holdout: predicted vs. realised edge per contract, by predicted-edge bin.
-
-**Other cities (out-of-sample replication).** The NYC-frozen models, signal and threshold were applied unchanged to Denver, Philadelphia, Los Angeles, Miami, Austin and Chicago; nothing was selected on these cities, so both periods are out-of-sample for the strategy. Pooled unit-size edge: +4.3c [+2.2c, +6.3c] per contract on 2,773 trades before November 2025 and +4.0c [+2.3c, +5.8c] on 4,167 trades since.
+**Other cities (out-of-sample replication).** The NYC-frozen models, signal and threshold were applied unchanged to Denver, Philadelphia, Los Angeles, Miami, Austin and Chicago; nothing was selected on these cities, so both periods are out-of-sample for the strategy. Pooled unit-size edge: +4.3¢ [+2.2¢, +6.3¢] per contract on 2,773 trades before November 2025 and +4.0¢ [+2.3¢, +5.8¢] on 4,167 trades since.
 
 | City | 2023 | 2024 | 2025 before holdout | from Nov 2025 |
 |---|---|---|---|---|
-| **All six** | -0.8c [-9.7c, +11.1c] (90) | +1.6c [-2.5c, +6.2c] (330) | +4.9c [+2.7c, +7.2c] (2,353) | +4.0c [+2.2c, +5.7c] (4,167) |
-| Denver | no trades | no trades | +1.2c [-3.0c, +6.0c] (563) | +6.7c [+2.4c, +10.9c] (725) |
-| Philadelphia | no trades | no trades | +5.1c [-1.5c, +11.6c] (304) | +2.5c [-1.9c, +7.0c] (628) |
-| Los Angeles | no trades | no trades | +5.8c [+0.9c, +9.8c] (543) | +5.5c [+2.0c, +9.5c] (809) |
-| Miami | +1.9c [-3.8c, +23.4c] (43) | +6.2c [-0.7c, +14.0c] (96) | +7.7c [+4.1c, +13.0c] (360) | +5.1c [+0.6c, +9.5c] (827) |
-| Austin | +3.3c [-8.8c, +11.9c] (30) | +0.0c [-4.7c, +5.9c] (169) | +8.9c [+3.8c, +14.2c] (387) | +1.2c [-3.0c, +5.6c] (606) |
-| Chicago | -15.1c [-36.5c, +2.1c] (17) | -1.0c [-10.9c, +7.0c] (65) | -0.4c [-7.4c, +6.0c] (196) | +1.7c [-2.9c, +5.3c] (572) |
+| **All six** | −0.8¢ [−9.7¢, +11.1¢] (90) | +1.6¢ [−2.5¢, +6.2¢] (330) | +4.9¢ [+2.7¢, +7.2¢] (2,353) | +4.0¢ [+2.2¢, +5.7¢] (4,167) |
+| Denver | no trades | no trades | +1.2¢ [−3.0¢, +6.0¢] (563) | +6.7¢ [+2.4¢, +10.9¢] (725) |
+| Philadelphia | no trades | no trades | +5.1¢ [−1.5¢, +11.6¢] (304) | +2.5¢ [−1.9¢, +7.0¢] (628) |
+| Los Angeles | no trades | no trades | +5.8¢ [+0.9¢, +9.8¢] (543) | +5.5¢ [+2.0¢, +9.5¢] (809) |
+| Miami | +1.9¢ [−3.8¢, +23.4¢] (43) | +6.2¢ [−0.7¢, +14.0¢] (96) | +7.7¢ [+4.1¢, +13.0¢] (360) | +5.1¢ [+0.6¢, +9.5¢] (827) |
+| Austin | +3.3¢ [−8.8¢, +11.9¢] (30) | +0.0¢ [−4.7¢, +5.9¢] (169) | +8.9¢ [+3.8¢, +14.2¢] (387) | +1.2¢ [−3.0¢, +5.6¢] (606) |
+| Chicago | −15.1¢ [−36.5¢, +2.1¢] (17) | −1.0¢ [−10.9¢, +7.0¢] (65) | −0.4¢ [−7.4¢, +6.0¢] (196) | +1.7¢ [−2.9¢, +5.3¢] (572) |
 
 : Replication cities: P&L per contract after fees, one contract per signal, 95% block-bootstrap interval, number of trades in parentheses. Periods are calendar years, with 2025 split at the holdout boundary.
 
 Three things stand out. First, the edge does not begin in November 2025: it is there, at about the same size, in January to October 2025, a period this strategy never saw for these cities. Second, 2023 and 2024 show nothing, on few trades (three of the six series only start in late 2024 or early 2025). Third, the cities differ: Los Angeles and Miami are clearly positive in both 2025 and the holdout year, Denver only in the latter, Austin only in the former, Philadelphia in neither (positive, but inside its interval), and Chicago is indistinguishable from zero throughout.
 
-The pooled Sharpe ratio of the unit-size strategy since November 2025 is 4.5 [2.5, 6.7], above the level at which the brief requires a leak investigation. Most of that height is arithmetic: about eleven small, nearly independent bets a day across six cities with a four-cent edge each. The checks used for NYC were repeated on the cities all the same. Forecasts shuffled across days lose money (-$19,912 on average) and random entries lose money (-$5,612); reading quotes four hours late changes the result; and selling at the bid at the next decision time instead of holding turns the edge into -4.8c and -1.0c per contract in the two periods, so the profit is not a stale quote that corrects within hours. With every forecast delayed six more hours and observations a full hour, the pooled edge is +3.7c [+1.8c, +5.6c] before November 2025 and +3.9c [+2.3c, +5.6c] since. Kalshi's results agree with the official climate report on all but 9 of 6,573 days.
+The pooled Sharpe ratio of the unit-size strategy since November 2025 is 4.5 [2.5, 6.7], above the level at which a leak investigation had been committed to in advance. Most of that height is arithmetic: about eleven small, nearly independent bets a day across six cities with a four-cent edge each. The checks used for NYC were repeated on the cities all the same. Forecasts shuffled across days lose money (−$19,912 on average) and random entries lose money (−$5,612); reading quotes four hours late changes the result; and selling at the bid at the next decision time instead of holding turns the edge into −4.8¢ and −1.0¢ per contract in the two periods, so the profit is not a stale quote that corrects within hours. With every forecast delayed six more hours and observations a full hour, the pooled edge is +3.7¢ [+1.8¢, +5.6¢] before November 2025 and +3.9¢ [+2.3¢, +5.6¢] since. Kalshi's results agree with the official climate report on all but 9 of 6,573 days.
 
 As a forecaster the market again beats the model: pooled holdout log loss 0.96 against 1.21 for the GBM, whose CRPS skill is 0.78; and the model again carries a positive weight next to the price (0.17 [0.12, 0.22]). Denver and Philadelphia were first run on their own, where they showed +6.3c [+3.0c, +9.8c] since November 2025; their figures here are lower because the model and the model-market blend are fit on all cities of a run together, and six cities give different fits than two. Finally, all seven cities share the same calendar, so this is replication across stations much more than across time: the evidence that the edge persists is about twenty-two months, not several independent years.
 
-## 7. Limitations and threats to validity
+## Limitations and threats to validity
 
-* **A short record.** The positive trading result covers the twelve months from November 2025 in NYC and about twenty-two months (from January 2025) in six replication cities. 2023 and 2024 show no edge, on few trades, and all cities share one calendar.
+* **A short record.** The positive trading result covers the twelve months from November 2025 in NYC and about twenty-two months (from January 2025) in six replication cities. 2023 and 2024 show no edge, on few trades, and all cities share one calendar, so a single 375-day holdout gives limited power against regime change.
+* **Settlement regime.** The settlement source changed on 14 August 2026, inside the holdout. The replication edge is indistinguishable from zero in the three months since, while NYC's is not; three months cannot separate the switch from rising volume or chance.
+* **Multiple testing.** The deflated Sharpe ratio counts the strategy variants run during selection, whose Sharpe ratios were computed under the original, forward-looking sizing. It does not count the later model variant, the replication, the stress test or the early-exit test, and no Reality Check or SPA test was run because daily returns were not stored for every variant.
 * **Quote sizes are unobserved.** Kalshi now allows fractional contracts, so a best ask can be a very small order; one contract per signal may not always have been available at the quoted price.
 * **The holdout was looked at more than once.** It was evaluated once as frozen, then re-run under a corrected, pre-registered sizing rule, then under a latency stress test. No parameter was chosen on it, and every look is logged, but it is no longer a single untouched evaluation.
 * **Not a true ensemble.** No archive of ensemble members was available; spread comes from a handful of deterministic models, three of which only start in early 2024.
@@ -450,103 +469,72 @@ As a forecaster the market again beats the model: pooled holdout log loss 0.96 a
 * **Midnight highs.** On 8.4% of validation days the high falls in the first two hours of the climate day. The evening before, the model's CRPS on those days is 1.74 against 1.22 on other days, and its log-loss gap to the market 0.29 nats against 0.06: it uses no observations for day-before decisions. A variant with three nowcast inputs, selected on validation only, lowers pooled CRPS from 1.058 to 1.025 and the midnight-high figure to 1.63, without closing the gap to the market. It runs in the live paper trader; it was not evaluated on the holdout and no result in this report uses it.
 * **Regime dependence.** The market's microstructure changed (spreads from about five cents to one). An edge that appears with that change may disappear the same way.
 
-## 8. Conclusion
+## Conclusion
 
-Kalshi's NYC high-temperature market is a good forecaster: better than a carefully post-processed blend of public numerical guidance at every lead time, well calibrated, and faster than a public observation feed. It is not fully efficient with respect to that guidance: the model carries a significant weight of about 0.3 next to the price, new model bulletins move prices little within four hours, and a model-market blend forecasts slightly better than the market alone. Whether that is worth money is not settled. In NYC over 2023-25 it was not; over the last year a lookahead-free test shows about 6 cents per contract after fees. Applied unchanged to six other cities, the same strategy shows four to five cents per contract both in January-October 2025 and in the year since, and nothing in 2023-24. That is what an edge that appeared around the start of 2025 would look like; it is about twenty-two months of evidence, at a scale of tens of contracts. The scheduled paper trader, which records live asks and displayed depth, is the way to find out which period is the better guide.
+Kalshi's NYC high-temperature market is a good forecaster: better than a carefully post-processed blend of public numerical guidance at every lead time, well calibrated, and faster than a public observation feed. It is not fully efficient with respect to that guidance: the model carries a significant weight of about 0.3 next to the price, new model bulletins move prices little within four hours, and a model-market blend forecasts slightly better than the market alone. Whether that is worth money is not settled. In NYC over 2023-25 it was not; over the last year a lookahead-free test shows about 6 cents per contract after fees. Applied unchanged to six other cities, the same strategy earns four to five cents per contract from January 2025, nothing in 2023-24, and nothing distinguishable from zero in the three months after Kalshi switched settlement to The Weather Company's data, while NYC's edge persisted over the same months. The evidence for a tradable edge is therefore about twenty-two months long, regime-dependent, and worth tens of contracts per trade. The scheduled paper trader, which records live asks and displayed depth, is the way to find out which period is the better guide.
 
-## References
+## Data and code availability {.unnumbered}
 
-Works marked † are not peer reviewed (working papers and preprints).
+All inputs are public: Kalshi's unauthenticated market-data API, NWS climate reports and
+METAR observations and MOS/NBM guidance via the Iowa Environmental Mesonet, and Open-Meteo's
+previous-runs archive. The code that downloads the data, enforces the point-in-time layer,
+fits the models, runs every test and builds this document from its result tables is
+available from the author's public repository, together with the decision log, the
+holdout-evaluation log (with the hash of the frozen configuration and the commit of every
+look) and the committed result tables. `make setup && make all` reproduces the tables.
 
-* Arnott, R., Harvey, C. R., and Markowitz, H. (2019). A backtesting protocol in the era of
-  machine learning. *Journal of Financial Data Science* 1(1), 64-74.
-* Bailey, D. H., and López de Prado, M. (2014). The deflated Sharpe ratio: Correcting for
-  selection bias, backtest overfitting and non-normality. *Journal of Portfolio Management*
-  40(5), 94-107.
-* Benth, F. E., and Šaltytė Benth, J. (2011). Weather derivatives and stochastic modelling of
-  temperature. *International Journal of Stochastic Analysis*, 576791.
-* Berg, J. E., Nelson, F. D., and Rietz, T. A. (2008). Prediction market accuracy in the long
-  run. *International Journal of Forecasting* 24(2), 285-300.
-* Bröcker, J., and Smith, L. A. (2007). Increasing the reliability of reliability diagrams.
-  *Weather and Forecasting* 22(3), 651-661.
-* † Bürgi, C., Deng, W., and Whelan, K. (2025). Makers and takers: The economics of the
-  Kalshi prediction market. CEPR Discussion Paper 20631; SSRN 5502658.
-* Campbell, S. D., and Diebold, F. X. (2005). Weather forecasting for weather derivatives.
-  *Journal of the American Statistical Association* 100, 6-16.
-* Craven, J. P., Rudack, D. E., and Shafer, P. E. (2020). National Blend of Models: A
-  statistically post-processed multi-model ensemble. *Journal of Operational Meteorology*
-  8(1). doi:10.15191/nwajom.2020.0801.
-* † Crosier, A. W. (2026). Prediction markets beat the weather forecast on tomorrow's high
-  temperature. arXiv:2609.23969.
-* Croushore, D., and Stark, T. (2001). A real-time data set for macroeconomists. *Journal of
-  Econometrics* 105(1), 111-130.
-* Croxson, K., and Reade, J. J. (2014). Information and efficiency: Goal arrival in soccer
-  betting. *Economic Journal* 124(575), 62-91.
-* Czado, C., Gneiting, T., and Held, L. (2009). Predictive model assessment for count data.
-  *Biometrics* 65(4), 1254-1261.
-* Diebold, F. X. (2015). Comparing predictive accuracy, twenty years later: A personal
-  perspective on the use and abuse of Diebold-Mariano tests. *Journal of Business & Economic
-  Statistics* 33(1).
-* Diebold, F. X., and Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of
-  Business & Economic Statistics* 13(3), 253-263.
-* † Diercks, A. M., Katz, J. D., and Wright, J. H. (2026). Kalshi and the rise of macro
-  markets. Finance and Economics Discussion Series 2026-010, Federal Reserve Board.
-* Epstein, E. S. (1969). A scoring system for probability forecasts of ranked categories.
-  *Journal of Applied Meteorology* 8(6), 985-987.
-* Fair, R. C., and Shiller, R. J. (1990). Comparing information in forecasts from
-  econometric models. *American Economic Review* 80(3), 375-389.
-* Glahn, H. R., and Lowry, D. A. (1972). The use of model output statistics (MOS) in
-  objective weather forecasting. *Journal of Applied Meteorology* 11, 1203-1211.
-* Gneiting, T., Balabdaoui, F., and Raftery, A. E. (2007). Probabilistic forecasts,
-  calibration and sharpness. *Journal of the Royal Statistical Society B* 69(2), 243-268.
-* Gneiting, T., and Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and
-  estimation. *Journal of the American Statistical Association* 102(477), 359-378.
-* Gneiting, T., Raftery, A. E., Westveld, A. H., and Goldman, T. (2005). Calibrated
-  probabilistic forecasting using ensemble model output statistics and minimum CRPS
-  estimation. *Monthly Weather Review* 133(5), 1098-1118.
-* Harvey, C. R., Liu, Y., and Zhu, H. (2016). ... and the cross-section of expected returns.
-  *Review of Financial Studies* 29(1), 5-68.
-* Harvey, D. I., Leybourne, S. J., and Newbold, P. (1998). Tests for forecast encompassing.
-  *Journal of Business & Economic Statistics* 16(2), 254-259.
-* Kelly, J. L. (1956). A new interpretation of information rate. *Bell System Technical
-  Journal* 35(4), 917-926.
-* Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations.
-  *Annals of Statistics* 17(3), 1217-1241.
-* † Le, N. A. (2026). Decomposing crowd wisdom. arXiv:2602.19520.
-* MacLean, L. C., Thorp, E. O., and Ziemba, W. T. (2010). Long-term capital growth: The good
-  and bad properties of the Kelly and fractional Kelly criteria. *Quantitative Finance*
-  10(7), 681-687.
-* Messner, J. W., Mayr, G. J., and Zeileis, A. (2017). Nonhomogeneous boosting for predictor
-  selection in ensemble postprocessing. *Monthly Weather Review* 145(1), 137-147.
-* Murphy, A. H. (1971). A note on the ranked probability score. *Journal of Applied
-  Meteorology* 10(1), 155-156.
-* Murphy, A. H. (1973). A new vector partition of the probability score. *Journal of Applied
-  Meteorology* 12(4), 595-600.
-* Ottaviani, M., and Sørensen, P. N. (2010). Noise, information, and the favorite-longshot
-  bias in parimutuel predictions. *American Economic Journal: Microeconomics* 2(1), 58-85.
-* Page, L., and Clemen, R. T. (2013). Do prediction markets produce well-calibrated
-  probability forecasts? *Economic Journal* 123(568), 491-513.
-* Raftery, A. E., Gneiting, T., Balabdaoui, F., and Polakowski, M. (2005). Using Bayesian
-  model averaging to calibrate forecast ensembles. *Monthly Weather Review* 133, 1155-1174.
-* Ranjan, R., and Gneiting, T. (2010). Combining probability forecasts. *Journal of the Royal
-  Statistical Society B* 72(1), 71-91.
-* Rasp, S., and Lerch, S. (2018). Neural networks for postprocessing ensemble weather
-  forecasts. *Monthly Weather Review* 146(11), 3885-3900.
-* Rhines, A., Tingley, M. P., McKinnon, K. A., and Huybers, P. (2015). Decoding the precision
-  of historical temperature observations. *Quarterly Journal of the Royal Meteorological
-  Society* 141(693), 2923-2933.
-* Satopää, V. A., et al. (2014). Combining multiple probability predictions using a simple logit model.
-  *International Journal of Forecasting* 30(2), 344-356.
-* Snowberg, E., and Wolfers, J. (2010). Explaining the favorite-long shot bias: Is it
-  risk-love or misperceptions? *Journal of Political Economy* 118(4), 723-746.
-* Taillardat, M., Mestre, O., Zamo, M., and Naveau, P. (2016). Calibrated ensemble forecasts
-  using quantile regression forests and ensemble model output statistics. *Monthly Weather
-  Review* 144(6), 2375-2393.
-* Vannitsem, S., Wilks, D. S., and Messner, J. W., eds. (2018). *Statistical Postprocessing
-  of Ensemble Forecasts*. Elsevier.
-* Vannitsem, S., et al. (2021). Statistical postprocessing for weather forecasts: Review,
-  challenges, and avenues in a big data world. *Bulletin of the American Meteorological
-  Society* 102(3), E681-E699.
-* White, H. (2000). A reality check for data snooping. *Econometrica* 68(5), 1097-1126.
-* † Wolfers, J., and Zitzewitz, E. (2006). Interpreting prediction market prices as
-  probabilities. NBER Working Paper 12200.
+## Competing interests and funding {.unnumbered}
+
+This research received no external funding. All analysis used public, unauthenticated data,
+and the paper-trading software described here never places orders.
+
+## References {.unnumbered}
+
+Works marked † are working papers or preprints and have not been peer reviewed.
+
+<ol class="refs">
+<li><span class="refnum">[1]</span>^†^ A. W. Crosier. Prediction markets beat the weather forecast on tomorrow's high temperature. arXiv:2609.23969, 2026.</li>
+<li><span class="refnum">[2]</span>^†^ J. Wolfers and E. Zitzewitz. Interpreting prediction market prices as probabilities. NBER Working Paper 12200, 2006.</li>
+<li><span class="refnum">[3]</span>J. E. Berg, F. D. Nelson, and T. A. Rietz. Prediction market accuracy in the long run. *International Journal of Forecasting*, 24(2):285–300, 2008.</li>
+<li><span class="refnum">[4]</span>L. Page and R. T. Clemen. Do prediction markets produce well-calibrated probability forecasts? *Economic Journal*, 123(568):491–513, 2013.</li>
+<li><span class="refnum">[5]</span>E. Snowberg and J. Wolfers. Explaining the favorite–long shot bias: Is it risk-love or misperceptions? *Journal of Political Economy*, 118(4):723–746, 2010.</li>
+<li><span class="refnum">[6]</span>M. Ottaviani and P. N. Sørensen. Noise, information, and the favorite-longshot bias in parimutuel predictions. *American Economic Journal: Microeconomics*, 2(1):58–85, 2010.</li>
+<li><span class="refnum">[7]</span>^†^ C. Bürgi, W. Deng, and K. Whelan. Makers and takers: The economics of the Kalshi prediction market. CEPR Discussion Paper 20631, 2025. SSRN 5502658.</li>
+<li><span class="refnum">[8]</span>^†^ A. M. Diercks, J. D. Katz, and J. H. Wright. Kalshi and the rise of macro markets. Finance and Economics Discussion Series 2026-010, Board of Governors of the Federal Reserve System, 2026. doi: 10.17016/FEDS.2026.010.</li>
+<li><span class="refnum">[9]</span>^†^ N. A. Le. Decomposing crowd wisdom. arXiv:2602.19520, 2026.</li>
+<li><span class="refnum">[10]</span>S. D. Campbell and F. X. Diebold. Weather forecasting for weather derivatives. *Journal of the American Statistical Association*, 100:6–16, 2005. doi: 10.1198/016214504000001051.</li>
+<li><span class="refnum">[11]</span>F. E. Benth and J. Šaltytė Benth. Weather derivatives and stochastic modelling of temperature. *International Journal of Stochastic Analysis*, 2011:576791, 2011.</li>
+<li><span class="refnum">[12]</span>^†^ anaborne (pseudonymous). kalshi-temperature-calibration: a pre-registered test of a climatological model against Kalshi daily-high markets. GitHub repository, https://github.com/anaborne/kalshi-temperature-calibration, August 2026.</li>
+<li><span class="refnum">[13]</span>H. R. Glahn and D. A. Lowry. The use of model output statistics (MOS) in objective weather forecasting. *Journal of Applied Meteorology*, 11:1203–1211, 1972. doi: 10.1175/1520-0450(1972)011<1203:TUOMOS>2.0.CO;2.</li>
+<li><span class="refnum">[14]</span>T. Gneiting, A. E. Raftery, A. H. Westveld, and T. Goldman. Calibrated probabilistic forecasting using ensemble model output statistics and minimum CRPS estimation. *Monthly Weather Review*, 133(5):1098–1118, 2005. doi: 10.1175/MWR2904.1.</li>
+<li><span class="refnum">[15]</span>A. E. Raftery, T. Gneiting, F. Balabdaoui, and M. Polakowski. Using Bayesian model averaging to calibrate forecast ensembles. *Monthly Weather Review*, 133(5):1155–1174, 2005. doi: 10.1175/MWR2906.1.</li>
+<li><span class="refnum">[16]</span>J. W. Messner, G. J. Mayr, and A. Zeileis. Nonhomogeneous boosting for predictor selection in ensemble postprocessing. *Monthly Weather Review*, 145(1):137–147, 2017.</li>
+<li><span class="refnum">[17]</span>M. Taillardat, O. Mestre, M. Zamo, and P. Naveau. Calibrated ensemble forecasts using quantile regression forests and ensemble model output statistics. *Monthly Weather Review*, 144(6):2375–2393, 2016.</li>
+<li><span class="refnum">[18]</span>S. Rasp and S. Lerch. Neural networks for postprocessing ensemble weather forecasts. *Monthly Weather Review*, 146(11):3885–3900, 2018.</li>
+<li><span class="refnum">[19]</span>S. Vannitsem, D. S. Wilks, and J. W. Messner, editors. *Statistical Postprocessing of Ensemble Forecasts*. Elsevier, 2018.</li>
+<li><span class="refnum">[20]</span>S. Vannitsem et al. Statistical postprocessing for weather forecasts: Review, challenges, and avenues in a big data world. *Bulletin of the American Meteorological Society*, 102(3):E681–E699, 2021.</li>
+<li><span class="refnum">[21]</span>J. P. Craven, D. E. Rudack, and P. E. Shafer. National Blend of Models: A statistically post-processed multi-model ensemble. *Journal of Operational Meteorology*, 8(1), 2020. doi: 10.15191/nwajom.2020.0801.</li>
+<li><span class="refnum">[22]</span>A. Rhines, M. P. Tingley, K. A. McKinnon, and P. Huybers. Decoding the precision of historical temperature observations. *Quarterly Journal of the Royal Meteorological Society*, 141(693):2923–2933, 2015.</li>
+<li><span class="refnum">[23]</span>T. Gneiting and A. E. Raftery. Strictly proper scoring rules, prediction, and estimation. *Journal of the American Statistical Association*, 102(477):359–378, 2007. doi: 10.1198/016214506000001437.</li>
+<li><span class="refnum">[24]</span>E. S. Epstein. A scoring system for probability forecasts of ranked categories. *Journal of Applied Meteorology*, 8(6):985–987, 1969.</li>
+<li><span class="refnum">[25]</span>A. H. Murphy. A note on the ranked probability score. *Journal of Applied Meteorology*, 10(1):155–156, 1971. doi: 10.1175/1520-0450(1971)010<0155:ANOTRP>2.0.CO;2.</li>
+<li><span class="refnum">[26]</span>A. H. Murphy. A new vector partition of the probability score. *Journal of Applied Meteorology*, 12(4):595–600, 1973.</li>
+<li><span class="refnum">[27]</span>J. Bröcker and L. A. Smith. Increasing the reliability of reliability diagrams. *Weather and Forecasting*, 22(3):651–661, 2007. doi: 10.1175/WAF993.1.</li>
+<li><span class="refnum">[28]</span>T. Gneiting, F. Balabdaoui, and A. E. Raftery. Probabilistic forecasts, calibration and sharpness. *Journal of the Royal Statistical Society: Series B*, 69(2):243–268, 2007.</li>
+<li><span class="refnum">[29]</span>C. Czado, T. Gneiting, and L. Held. Predictive model assessment for count data. *Biometrics*, 65(4):1254–1261, 2009.</li>
+<li><span class="refnum">[30]</span>F. X. Diebold and R. S. Mariano. Comparing predictive accuracy. *Journal of Business & Economic Statistics*, 13(3):253–263, 1995.</li>
+<li><span class="refnum">[31]</span>F. X. Diebold. Comparing predictive accuracy, twenty years later: A personal perspective on the use and abuse of Diebold–Mariano tests. *Journal of Business & Economic Statistics*, 33(1), 2015. doi: 10.1080/07350015.2014.983236.</li>
+<li><span class="refnum">[32]</span>R. C. Fair and R. J. Shiller. Comparing information in forecasts from econometric models. *American Economic Review*, 80(3):375–389, 1990.</li>
+<li><span class="refnum">[33]</span>D. I. Harvey, S. J. Leybourne, and P. Newbold. Tests for forecast encompassing. *Journal of Business & Economic Statistics*, 16(2):254–259, 1998.</li>
+<li><span class="refnum">[34]</span>V. A. Satopää et al. Combining multiple probability predictions using a simple logit model. *International Journal of Forecasting*, 30(2):344–356, 2014.</li>
+<li><span class="refnum">[35]</span>R. Ranjan and T. Gneiting. Combining probability forecasts. *Journal of the Royal Statistical Society: Series B*, 72(1):71–91, 2010.</li>
+<li><span class="refnum">[36]</span>H. R. Künsch. The jackknife and the bootstrap for general stationary observations. *Annals of Statistics*, 17(3):1217–1241, 1989.</li>
+<li><span class="refnum">[37]</span>D. H. Bailey and M. López de Prado. The deflated Sharpe ratio: Correcting for selection bias, backtest overfitting, and non-normality. *Journal of Portfolio Management*, 40(5):94–107, 2014. doi: 10.3905/jpm.2014.40.5.094.</li>
+<li><span class="refnum">[38]</span>H. White. A reality check for data snooping. *Econometrica*, 68(5):1097–1126, 2000.</li>
+<li><span class="refnum">[39]</span>C. R. Harvey, Y. Liu, and H. Zhu. … and the cross-section of expected returns. *Review of Financial Studies*, 29(1):5–68, 2016.</li>
+<li><span class="refnum">[40]</span>R. Arnott, C. R. Harvey, and H. Markowitz. A backtesting protocol in the era of machine learning. *Journal of Financial Data Science*, 1(1):64–74, 2019.</li>
+<li><span class="refnum">[41]</span>D. Croushore and T. Stark. A real-time data set for macroeconomists. *Journal of Econometrics*, 105(1):111–130, 2001.</li>
+<li><span class="refnum">[42]</span>J. L. Kelly. A new interpretation of information rate. *Bell System Technical Journal*, 35(4):917–926, 1956.</li>
+<li><span class="refnum">[43]</span>L. C. MacLean, E. O. Thorp, and W. T. Ziemba. Long-term capital growth: The good and bad properties of the Kelly and fractional Kelly criteria. *Quantitative Finance*, 10(7):681–687, 2010.</li>
+<li><span class="refnum">[44]</span>K. Croxson and J. J. Reade. Information and efficiency: Goal arrival in soccer betting. *Economic Journal*, 124(575):62–91, 2014. doi: 10.1111/ecoj.12033.</li>
+</ol>

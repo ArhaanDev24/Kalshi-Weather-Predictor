@@ -62,6 +62,7 @@ in both periods, Chicago is flat throughout. Because pooling six cities gives a 
 4.5, I repeated the leak checks there (shuffled forecasts lose money, early exit loses money, and
 delaying every forecast six more hours leaves +3.7 and +3.9 cents) and found no leak. All seven cities share
 one calendar, so this is about twenty-two months of evidence, not several independent years.
+**After the switch to The Weather Company's settlement data on 14 August 2026, the six-city edge disappears (+0.4c [-1.9c, +3.1c] on 699 trades) while NYC's holds (+6.8c [+0.1c, +13.7c] on 220).** Model-free favourite-longshot rules earn nothing in any period, so the edge is not that bias in disguise (DECISIONS D-033).
 
 **8. I caught a flaw in my own first backtest.**
 The first version capped trade size at a share of the volume traded in the hour *after* each

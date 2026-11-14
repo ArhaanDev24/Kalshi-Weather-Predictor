@@ -1,0 +1,160 @@
+# Reference list for the paper. Keys are cited in report_template.qmd as [@key] (narrative:
+# "Page and Clemen [@page2013]"); build_report.py numbers them by first appearance.
+# `nonpeer: true` marks working papers and preprints (shown with a dagger).
+# Every entry was graded "verified" in reports/Kalshi weather market literature.md unless
+# noted; partially verified details are left out rather than guessed.
+arnott2019: >-
+  R. Arnott, C. R. Harvey, and H. Markowitz. A backtesting protocol in the era of machine
+  learning. *Journal of Financial Data Science*, 1(1):64–74, 2019.
+bailey2014: >-
+  D. H. Bailey and M. López de Prado. The deflated Sharpe ratio: Correcting for selection bias,
+  backtest overfitting, and non-normality. *Journal of Portfolio Management*, 40(5):94–107,
+  2014. doi: 10.3905/jpm.2014.40.5.094.
+benth2011: >-
+  F. E. Benth and J. Šaltytė Benth. Weather derivatives and stochastic modelling of
+  temperature. *International Journal of Stochastic Analysis*, 2011:576791, 2011.
+berg2008: >-
+  J. E. Berg, F. D. Nelson, and T. A. Rietz. Prediction market accuracy in the long run.
+  *International Journal of Forecasting*, 24(2):285–300, 2008.
+brocker2007: >-
+  J. Bröcker and L. A. Smith. Increasing the reliability of reliability diagrams. *Weather and
+  Forecasting*, 22(3):651–661, 2007. doi: 10.1175/WAF993.1.
+burgi2025:
+  nonpeer: true
+  text: >-
+    C. Bürgi, W. Deng, and K. Whelan. Makers and takers: The economics of the Kalshi
+    prediction market. CEPR Discussion Paper 20631, 2025. SSRN 5502658.
+campbell2005: >-
+  S. D. Campbell and F. X. Diebold. Weather forecasting for weather derivatives. *Journal of
+  the American Statistical Association*, 100:6–16, 2005. doi: 10.1198/016214504000001051.
+craven2020: >-
+  J. P. Craven, D. E. Rudack, and P. E. Shafer. National Blend of Models: A statistically
+  post-processed multi-model ensemble. *Journal of Operational Meteorology*, 8(1), 2020.
+  doi: 10.15191/nwajom.2020.0801.
+crosier2026:
+  nonpeer: true
+  text: >-
+    A. W. Crosier. Prediction markets beat the weather forecast on tomorrow's high
+    temperature. arXiv:2609.23969, 2026.
+croushore2001: >-
+  D. Croushore and T. Stark. A real-time data set for macroeconomists. *Journal of
+  Econometrics*, 105(1):111–130, 2001.
+croxson2014: >-
+  K. Croxson and J. J. Reade. Information and efficiency: Goal arrival in soccer betting.
+  *Economic Journal*, 124(575):62–91, 2014. doi: 10.1111/ecoj.12033.
+czado2009: >-
+  C. Czado, T. Gneiting, and L. Held. Predictive model assessment for count data.
+  *Biometrics*, 65(4):1254–1261, 2009.
+diebold1995: >-
+  F. X. Diebold and R. S. Mariano. Comparing predictive accuracy. *Journal of Business &
+  Economic Statistics*, 13(3):253–263, 1995.
+diebold2015: >-
+  F. X. Diebold. Comparing predictive accuracy, twenty years later: A personal perspective on
+  the use and abuse of Diebold–Mariano tests. *Journal of Business & Economic Statistics*,
+  33(1), 2015. doi: 10.1080/07350015.2014.983236.
+diercks2026:
+  nonpeer: true
+  text: >-
+    A. M. Diercks, J. D. Katz, and J. H. Wright. Kalshi and the rise of macro markets. Finance
+    and Economics Discussion Series 2026-010, Board of Governors of the Federal Reserve
+    System, 2026. doi: 10.17016/FEDS.2026.010.
+epstein1969: >-
+  E. S. Epstein. A scoring system for probability forecasts of ranked categories. *Journal of
+  Applied Meteorology*, 8(6):985–987, 1969.
+fair1990: >-
+  R. C. Fair and R. J. Shiller. Comparing information in forecasts from econometric models.
+  *American Economic Review*, 80(3):375–389, 1990.
+glahn1972: >-
+  H. R. Glahn and D. A. Lowry. The use of model output statistics (MOS) in objective weather
+  forecasting. *Journal of Applied Meteorology*, 11:1203–1211, 1972.
+  doi: 10.1175/1520-0450(1972)011<1203:TUOMOS>2.0.CO;2.
+gneiting2005: >-
+  T. Gneiting, A. E. Raftery, A. H. Westveld, and T. Goldman. Calibrated probabilistic
+  forecasting using ensemble model output statistics and minimum CRPS estimation. *Monthly
+  Weather Review*, 133(5):1098–1118, 2005. doi: 10.1175/MWR2904.1.
+gneiting2007a: >-
+  T. Gneiting, F. Balabdaoui, and A. E. Raftery. Probabilistic forecasts, calibration and
+  sharpness. *Journal of the Royal Statistical Society: Series B*, 69(2):243–268, 2007.
+gneiting2007b: >-
+  T. Gneiting and A. E. Raftery. Strictly proper scoring rules, prediction, and estimation.
+  *Journal of the American Statistical Association*, 102(477):359–378, 2007.
+  doi: 10.1198/016214506000001437.
+harvey1998: >-
+  D. I. Harvey, S. J. Leybourne, and P. Newbold. Tests for forecast encompassing. *Journal of
+  Business & Economic Statistics*, 16(2):254–259, 1998.
+harvey2016: >-
+  C. R. Harvey, Y. Liu, and H. Zhu. … and the cross-section of expected returns. *Review of
+  Financial Studies*, 29(1):5–68, 2016.
+kelly1956: >-
+  J. L. Kelly. A new interpretation of information rate. *Bell System Technical Journal*,
+  35(4):917–926, 1956.
+kunsch1989: >-
+  H. R. Künsch. The jackknife and the bootstrap for general stationary observations. *Annals
+  of Statistics*, 17(3):1217–1241, 1989.
+le2026:
+  nonpeer: true
+  text: >-
+    N. A. Le. Decomposing crowd wisdom. arXiv:2602.19520, 2026.
+maclean2010: >-
+  L. C. MacLean, E. O. Thorp, and W. T. Ziemba. Long-term capital growth: The good and bad
+  properties of the Kelly and fractional Kelly criteria. *Quantitative Finance*,
+  10(7):681–687, 2010.
+messner2017: >-
+  J. W. Messner, G. J. Mayr, and A. Zeileis. Nonhomogeneous boosting for predictor selection
+  in ensemble postprocessing. *Monthly Weather Review*, 145(1):137–147, 2017.
+murphy1971: >-
+  A. H. Murphy. A note on the ranked probability score. *Journal of Applied Meteorology*,
+  10(1):155–156, 1971. doi: 10.1175/1520-0450(1971)010<0155:ANOTRP>2.0.CO;2.
+murphy1973: >-
+  A. H. Murphy. A new vector partition of the probability score. *Journal of Applied
+  Meteorology*, 12(4):595–600, 1973.
+ottaviani2010: >-
+  M. Ottaviani and P. N. Sørensen. Noise, information, and the favorite-longshot bias in
+  parimutuel predictions. *American Economic Journal: Microeconomics*, 2(1):58–85, 2010.
+page2013: >-
+  L. Page and R. T. Clemen. Do prediction markets produce well-calibrated probability
+  forecasts? *Economic Journal*, 123(568):491–513, 2013.
+raftery2005: >-
+  A. E. Raftery, T. Gneiting, F. Balabdaoui, and M. Polakowski. Using Bayesian model
+  averaging to calibrate forecast ensembles. *Monthly Weather Review*, 133(5):1155–1174,
+  2005. doi: 10.1175/MWR2906.1.
+ranjan2010: >-
+  R. Ranjan and T. Gneiting. Combining probability forecasts. *Journal of the Royal
+  Statistical Society: Series B*, 72(1):71–91, 2010.
+rasp2018: >-
+  S. Rasp and S. Lerch. Neural networks for postprocessing ensemble weather forecasts.
+  *Monthly Weather Review*, 146(11):3885–3900, 2018.
+rhines2015: >-
+  A. Rhines, M. P. Tingley, K. A. McKinnon, and P. Huybers. Decoding the precision of
+  historical temperature observations. *Quarterly Journal of the Royal Meteorological
+  Society*, 141(693):2923–2933, 2015.
+satopaa2014: >-
+  V. A. Satopää et al. Combining multiple probability predictions using a simple logit
+  model. *International Journal of Forecasting*, 30(2):344–356, 2014.
+snowberg2010: >-
+  E. Snowberg and J. Wolfers. Explaining the favorite–long shot bias: Is it risk-love or
+  misperceptions? *Journal of Political Economy*, 118(4):723–746, 2010.
+taillardat2016: >-
+  M. Taillardat, O. Mestre, M. Zamo, and P. Naveau. Calibrated ensemble forecasts using
+  quantile regression forests and ensemble model output statistics. *Monthly Weather
+  Review*, 144(6):2375–2393, 2016.
+vannitsem2018: >-
+  S. Vannitsem, D. S. Wilks, and J. W. Messner, editors. *Statistical Postprocessing of
+  Ensemble Forecasts*. Elsevier, 2018.
+vannitsem2021: >-
+  S. Vannitsem et al. Statistical postprocessing for weather forecasts: Review, challenges,
+  and avenues in a big data world. *Bulletin of the American Meteorological Society*,
+  102(3):E681–E699, 2021.
+white2000: >-
+  H. White. A reality check for data snooping. *Econometrica*, 68(5):1097–1126, 2000.
+wolfers2006:
+  nonpeer: true
+  text: >-
+    J. Wolfers and E. Zitzewitz. Interpreting prediction market prices as probabilities. NBER
+    Working Paper 12200, 2006.
+anaborne2026:
+  nonpeer: true
+  text: >-
+    anaborne (pseudonymous). kalshi-temperature-calibration: a pre-registered test of a
+    climatological model against Kalshi daily-high markets. GitHub repository,
+    https://github.com/anaborne/kalshi-temperature-calibration, August 2026.

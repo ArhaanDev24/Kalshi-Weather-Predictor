@@ -406,3 +406,19 @@ fills separately. A late fill uses information as of the run, not as of the deci
 so it is a forward test of the strategy but not of the backtest's exact timing; only the
 on-time subset is comparable with the backtest by decision time.
 
+
+## D-033 Revision for the preprint: breakdowns of existing results (2026-11-14, declared before running)
+A referee-style review found that several tables in the paper still came from the superseded
+forward-looking sizing run, and that the holdout was never split at the 14 Aug 2026
+settlement switch. Planned, before computing anything: (1) one-contract-per-signal results by
+side, bucket position, entry-price bin and predicted-edge bin, for validation and holdout,
+replacing the superseded breakdowns; (2) holdout split at 14 Aug 2026 (NWS vs The Weather
+Company settlement) for P&L and for model/market/blend log loss; (3) two model-free
+favourite-longshot rules at one contract per quote, thresholds fixed now and not varied:
+buy NO when the YES bid is 1-15c, buy YES when the YES ask is 85-99c. All are descriptive
+breakdowns of trades and scores already produced by the frozen strategy; nothing is selected.
+The holdout part is logged in `holdout_log.json` as a further disclosed look, and the same
+breakdowns are run for the six replication cities. Both rules count only two-sided quotes with a
+spread within the 30c limit used for the market forecast; a first run that also counted
+one-sided placeholder asks (99c with no bid) gave a meaningless -58c for favourites and was
+discarded before anything was written up.

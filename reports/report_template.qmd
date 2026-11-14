@@ -1,6 +1,5 @@
 ---
-title: "Kalshi Weather Edge: Probabilistic Temperature Forecasts vs. Prediction-Market Prices"
-subtitle: "Are Kalshi's daily high-temperature markets efficiently priced?"
+title: "Kalshi Weather Edge: Probabilistic Temperature Forecasts versus Prediction-Market Prices"
 author:
   - name: Arhaan Khan
     email: arhaankhan7b@gmail.com
@@ -8,47 +7,48 @@ author:
     affiliations:
       - name: Independent Researcher
 date: "November 2026"
-format:
-  html:
-    toc: true
-    embed-resources: true
-    css: report.css
-  typst:
-    toc: true
-    papersize: us-letter
-execute:
-  enabled: false
+footer: "Preprint v1 · November 2026 · © 2026 Arhaan Khan · CC BY-NC-ND 4.0"
+keywords: "{{keywords}}"
+jel: "G14, C53, G13, C52"
+lang: en
 ---
 
 ## Abstract
 
 {{abstract}}
 
-## 1. Related work
+## Introduction
+
+{{intro_text}}
+
+## Related work
 
 **Prediction-market accuracy and bias.** Prediction-market prices are widely read as
-probability forecasts (Wolfers and Zitzewitz, 2006), and they compare well with polls at long
-horizons (Berg, Nelson and Rietz, 2008). Page and Clemen (2013) find that calibration is good
+probability forecasts [@wolfers2006], and they compare well with polls at long
+horizons [@berg2008]. Page and Clemen [@page2013] find that calibration is good
 close to expiry and deteriorates with time to expiration, where prices show a
 favourite-longshot pattern. That bias has been attributed to probability misperception
-(Snowberg and Wolfers, 2010) and to the balance of private information and noise (Ottaviani
-and Sørensen, 2010). The contracts studied here expire within about 39 hours of listing, so
+[@snowberg2010] and to the balance of private information and noise
+[@ottaviani2010]. The contracts studied here expire within about 39 hours of listing, so
 horizon effects should be small. A growing set of working papers studies Kalshi directly.
-Bürgi, Deng and Whelan (2025) find that Kalshi prices are informative and sharpen toward the
+Bürgi, Deng and Whelan [@burgi2025] find that Kalshi prices are informative and sharpen toward the
 close, show a favourite-longshot bias concentrated in prices accepted by takers, and imply
-much lower returns for takers than for makers. Diercks, Katz and Wright (2026) find Kalshi's
-macroeconomic contracts competitive with survey and market-implied benchmarks, and Le (2026)
+much lower returns for takers than for makers. Diercks, Katz and Wright [@diercks2026] find Kalshi's
+macroeconomic contracts competitive with survey and market-implied benchmarks, and Le [@le2026]
 finds that calibration on Kalshi differs by domain. Because takers lose on average on
 Kalshi, every simulated trade here pays the ask and the taker fee, and the strategy is
 compared with random entry and with a model whose forecasts are shuffled across days.
 
 **Weather markets.** The closest refereed precedent is the literature on temperature
-derivatives, which models daily temperature for pricing (Campbell and Diebold, 2005; Benth
-and Šaltytė Benth, 2011). For Kalshi's daily high-temperature contracts, a recent preprint
-(Crosier, 2026; not peer reviewed) reports that the market-implied forecast is about 10% more
+derivatives, which models daily temperature for pricing [@campbell2005; @benth2011]. For Kalshi's daily high-temperature contracts, a recent preprint
+[@crosier2026] reports that the market-implied forecast is about 10% more
 accurate than the best public guidance, including the National Blend of Models, over seven
 cities and five years ending in August 2026, and that the guidance moves toward the market
-between postings rather than the reverse. This paper confirms the market's advantage with
+between postings rather than the reverse. A pre-registered practitioner study of 21 daily-high
+series [@anaborne2026] likewise finds the market far better calibrated than a climatological
+model, and a holdout loss of 8.75 cents per contract for a strategy trading that model against
+it; the strategy here differs in trading only where a post-processed forecast blended with
+the price disagrees with the price, but the result is a reminder of the base rate. This paper confirms the market's advantage with
 proper scores on full bucket distributions at five fixed lead times, and differs in three
 ways. First, a formal encompassing test shows that a post-processed model keeps a positive
 weight next to the price, so the market does not fully encompass forecasts built from public
@@ -62,43 +62,39 @@ played no part in any choice; to my knowledge no prior study of these markets do
 (practitioner analyses exist but do not publish a protocol).
 
 **Post-processing temperature forecasts.** Statistical post-processing starts with Model
-Output Statistics (Glahn and Lowry, 1972). Its probabilistic forms include ensemble MOS, a
-non-homogeneous Gaussian regression fitted by minimum CRPS (Gneiting et al., 2005), Bayesian
-model averaging (Raftery et al., 2005), boosted EMOS (Messner, Mayr and Zeileis, 2017),
-quantile regression forests (Taillardat et al., 2016) and neural distributional regression
-(Rasp and Lerch, 2018); Vannitsem, Wilks and Messner (2018) and Vannitsem et al. (2021)
-review the field. The US National Blend of Models is itself a post-processed multi-model
-ensemble (Craven, Rudack and Shafer, 2020). These benchmarks target 2 m temperature at fixed
+Output Statistics [@glahn1972]. Its probabilistic forms include ensemble MOS, a
+non-homogeneous Gaussian regression fitted by minimum CRPS [@gneiting2005], Bayesian
+model averaging [@raftery2005], boosted EMOS [@messner2017], quantile regression forests
+[@taillardat2016] and neural distributional regression [@rasp2018]; see
+[@vannitsem2018; @vannitsem2021] for reviews. The US National Blend of Models is itself a post-processed multi-model
+ensemble [@craven2020]. These benchmarks target 2 m temperature at fixed
 lead times, and operational "maximum temperature" guidance targets a daytime window (7 a.m.
 to 7 p.m. local standard time for MOS). Settlement instead uses the maximum over the whole
-climate day, midnight to midnight local standard time. Crosier (2026) reports that the
-settlement high fell outside the daytime window on 4.6% of city-days; Section 7 finds that
+climate day, midnight to midnight local standard time. Crosier [@crosier2026] reports that the
+settlement high fell outside the daytime window on 4.6% of city-days; Section 8 finds that
 the high falls in the first two hours of the climate day on about 8% of NYC days (a broader
 definition) and that the model is weakest on those days. Here the climate-day maximum is
 modelled directly, as a distribution over whole degrees Fahrenheit, which reflects the
-rounding of station observations (Rhines et al., 2015).
+rounding of station observations [@rhines2015].
 
 **Comparing, combining and trading on forecasts.** Forecasts are scored with strictly proper
-rules (Gneiting and Raftery, 2007): the logarithmic score, the ranked probability score
-(Epstein, 1969; Murphy, 1971) and the Brier score with its decomposition (Murphy, 1973), with
-reliability diagrams (Bröcker and Smith, 2007) and PIT histograms (Gneiting, Balabdaoui and
-Raftery, 2007; Czado, Gneiting and Held, 2009). Equal accuracy is tested with the
-Diebold-Mariano statistic (Diebold and Mariano, 1995; Diebold, 2015) on daily score
-differentials. The encompassing test follows Fair and Shiller (1990) and Harvey, Leybourne
-and Newbold (1998), on the log-odds scale (cf. Satopää et al., 2014), and the model-market
+rules [@gneiting2007b]: the logarithmic score, the ranked probability score
+[@epstein1969; @murphy1971] and the Brier score with its decomposition [@murphy1973], with
+reliability diagrams [@brocker2007] and PIT histograms [@gneiting2007a; @czado2009]. Equal accuracy is tested with the
+Diebold-Mariano statistic [@diebold1995; @diebold2015] on daily score
+differentials. The encompassing test follows [@fair1990; @harvey1998], on the log-odds scale
+[@satopaa2014], and the model-market
 blend is fitted out of sample because linear pools of calibrated forecasts need
-recalibration (Ranjan and Gneiting, 2010). Intervals come from a moving-block bootstrap over
-days (Künsch, 1989). Every strategy variant tried is logged and counted in a Deflated Sharpe
-Ratio (Bailey and López de Prado, 2014), in the spirit of the multiple-testing concerns of
-White (2000) and Harvey, Liu and Zhu (2016) and the backtesting protocol of Arnott, Harvey
-and Markowitz (2019); the point-in-time data layer applies the real-time-data principle of
-Croushore and Stark (2001). Position sizes use fractional Kelly betting (Kelly, 1956; MacLean,
-Thorp and Ziemba, 2010) solved jointly over the mutually exclusive buckets of an event, and
+recalibration [@ranjan2010]. Intervals come from a moving-block bootstrap over
+days [@kunsch1989]. Every strategy variant tried is logged and counted in a Deflated Sharpe
+Ratio [@bailey2014], in the spirit of the multiple-testing concerns of
+[@white2000; @harvey2016] and the backtesting protocol of [@arnott2019]; the point-in-time data layer applies the real-time-data principle of
+[@croushore2001]. Position sizes use fractional Kelly betting [@kelly1956; @maclean2010] solved jointly over the mutually exclusive buckets of an event, and
 the headline result uses one contract per signal so that it does not depend on the sizing
 rule. The speed-of-incorporation analysis is an event study in the spirit of Croxson and
-Reade (2014).
+Reade [@croxson2014].
 
-## 2. Market and settlement mechanics
+## Market and settlement mechanics
 
 Kalshi lists one **event** per city per day ("Highest temperature in NYC on Nov 10, 2026?").
 Since late 2022 an event is a ladder of six mutually exclusive, exhaustive **markets**: two
@@ -112,19 +108,24 @@ three are encoded in the code and its tests:
 1. **The ladder is recent.** From August 2021 to April 2022 a day had only one or two
    "greater than X" threshold markets; four-bucket ladders ran from April to December 2022
    and six-bucket ladders since.
-2. **The settlement source changed.** Until 13 August 2026 the rules named the NWS Daily
-   Climate Report for Central Park. From 14 August 2026 they name The Weather Company
-   (still for the station CLINYC), with the NWS second in the hierarchy. Each event is
-   tagged with its regime, and results are reported for both.
+2. **The settlement source changed.** Until the 13 August 2026 event the rules named the
+   NWS Daily Climate Report for Central Park. From the 14 August 2026 event they name The
+   Weather Company's data for the same station, published for Kalshi on weather.com; a rule
+   added on 2 September 2026 allows expiration to be delayed if the published value contains
+   a material error. Kalshi announced the data partnership on 28 August 2026. The same switch
+   applies to all seven cities studied here. Each event is tagged with its regime, and
+   results are reported for both.
 3. **The climate day is not the calendar day.** NWS climate days run midnight to midnight
    *standard* time: 1 AM to 1 AM local during daylight saving.
 
-Markets open at 10:00 local on the previous day and close at the end of the event day.
-A taker pays a fee of 0.07 · P · (1 − P) per contract, rounded up to the cent on the total;
-there is no fee history for this series in Kalshi's API, so today's schedule is applied
-throughout and varied in sensitivity tests.
+Markets open at 10:00 local on the previous day and close shortly after the end of the
+climate day. A taker buying C contracts at price P pays 0.07 · C · P · (1 − P); Kalshi
+computes the fee to a millionth of a dollar and then rounds the order's charge up to the
+cent, so a single contract costs at least 1¢. The weather series charge no maker fee, and
+Kalshi's fee-change log records no change for them, so the current schedule is applied to
+the whole sample.
 
-## 3. Data and point-in-time methodology
+## Data and point-in-time methodology
 
 **Sources.** Kalshi's public, unauthenticated API (events, markets, results, and hourly and
 1-minute candlesticks, read from both the live and the historical tier and stitched); NWS
@@ -133,7 +134,7 @@ global-model forecasts from Open-Meteo's Previous Runs API.
 
 {{coverage_table}}
 
-: Data coverage for NYC relative to the 1,925-day span of Kalshi events.
+: Data coverage for NYC relative to the 1,925-day calendar span of Kalshi's NYC series (August 2021 to November 2026).
 
 **Labels.** The label is Kalshi's own settled result. {{labels_sentence}}
 
@@ -164,7 +165,7 @@ time.
 validation 22 Dec 2022 to 31 Oct 2025 (all selection and tuning); holdout 1 Nov 2025 to
 10 Nov 2026 (375 days, 19.5% of dates), evaluated once ({{holdout_log_sentence}}).
 
-## 4. Models
+## Models
 
 Every model outputs a probability mass function over integer temperatures, from which bucket
 probabilities are summed. All are refit every 30 days on data whose labels were public before
@@ -175,7 +176,7 @@ the first prediction of the fold (strict walk-forward).
 | Climatology | Smoothed empirical distribution of past highs within ±15 days of the date, prior years only |
 | MOS baseline | GFS MOS point forecast plus the empirical error distribution by decision time and season |
 | Raw ensemble | Bias-corrected members, Gaussian kernel density, bandwidth by training likelihood |
-| EMOS (brief spec) | N(a + b·ens_mean + c·MOS, exp(d + e·log ens_var)), minimum-CRPS fit (Gneiting et al. 2005) |
+| EMOS (no observations) | N(a + b·ens_mean + c·MOS, exp(d + e·log ens_var)), minimum-CRPS fit [@gneiting2005] |
 | EMOS + obs | The same, with the running observed maximum as a predictor on same-day decisions and a soft floor at that maximum |
 | GBM quantile | LightGBM, 19 quantiles of the residual from the ensemble mean, sorted and interpolated to a CDF, with the same soft floor |
 
@@ -188,7 +189,7 @@ The running maximum of same-day observations is a floor on the settlement value,
 perfectly hard one: before the holdout the official high settled below the highest METAR
 temperature on 0.6% of days, so 1% of the mass is kept below the floor.
 
-## 5. Results
+## Results
 
 ### RQ1: How skilful is a post-processed forecast?
 
@@ -252,142 +253,51 @@ wider than 30 cents count as a market forecast).
 
 ### RQ5: Is there money in it after costs?
 
-The strategy buys YES at the ask or NO at one minus the bid when the signal's probability
-exceeds the all-in cost (price plus fee) by a threshold. Positions are sized by quarter-Kelly
-solved jointly over the event's mutually exclusive buckets, capped at 5% of a fixed $10,000
-bankroll per event and 10% per day, filled only up to 10% of the contracts that traded in the
-following hour, and held to settlement.
+The strategy buys YES at the ask, or NO at one minus the bid, when the signal's probability
+exceeds the all-in cost (price plus fee) by a threshold, and holds to settlement. Dollar
+results size positions by quarter-Kelly solved jointly over the event's mutually exclusive
+buckets, capped at 5% of a fixed $10,000 bankroll per event and 10% per day.
 
 Signal and threshold were chosen on validation data only, among {{n_signal_variants}}
 signal-threshold combinations; including the sensitivity grid, {{n_variants}} variants were
 run in total and all are counted below. The frozen strategy trades the **{{signal}}** signal
 with a {{threshold}}-cent threshold.
 
-{{bt_table}}
-
-: The frozen strategy. Intervals are block-bootstrap 95% (7-day blocks).
-
-{{bt_by_lead_holdout}}
-
-: Holdout, by the decision time that opened the trade.
-
 {{rq5_text}}
 
 ![{{fig7_caption}}](figures/fig7_equity.png)
 
-## 6. Robustness
+## Robustness
 
 {{robustness_text}}
 
-![{{fig8_caption}}](figures/fig8_sensitivity.png)
-
-{{edge_cal_holdout}}
-
-: Holdout: predicted vs. realised edge per contract, by predicted-edge bin.
-
 {{cities_text}}
 
-## 7. Limitations and threats to validity
+## Limitations and threats to validity
 
 {{limitations_text}}
 
-## 8. Conclusion
+## Conclusion
 
 {{conclusion_text}}
 
-## References
+## Data and code availability {.unnumbered}
 
-Works marked † are not peer reviewed (working papers and preprints).
+All inputs are public: Kalshi's unauthenticated market-data API, NWS climate reports and
+METAR observations and MOS/NBM guidance via the Iowa Environmental Mesonet, and Open-Meteo's
+previous-runs archive. The code that downloads the data, enforces the point-in-time layer,
+fits the models, runs every test and builds this document from its result tables is
+available from the author's public repository, together with the decision log, the
+holdout-evaluation log (with the hash of the frozen configuration and the commit of every
+look) and the committed result tables. `make setup && make all` reproduces the tables.
 
-* Arnott, R., Harvey, C. R., and Markowitz, H. (2019). A backtesting protocol in the era of
-  machine learning. *Journal of Financial Data Science* 1(1), 64-74.
-* Bailey, D. H., and López de Prado, M. (2014). The deflated Sharpe ratio: Correcting for
-  selection bias, backtest overfitting and non-normality. *Journal of Portfolio Management*
-  40(5), 94-107.
-* Benth, F. E., and Šaltytė Benth, J. (2011). Weather derivatives and stochastic modelling of
-  temperature. *International Journal of Stochastic Analysis*, 576791.
-* Berg, J. E., Nelson, F. D., and Rietz, T. A. (2008). Prediction market accuracy in the long
-  run. *International Journal of Forecasting* 24(2), 285-300.
-* Bröcker, J., and Smith, L. A. (2007). Increasing the reliability of reliability diagrams.
-  *Weather and Forecasting* 22(3), 651-661.
-* † Bürgi, C., Deng, W., and Whelan, K. (2025). Makers and takers: The economics of the
-  Kalshi prediction market. CEPR Discussion Paper 20631; SSRN 5502658.
-* Campbell, S. D., and Diebold, F. X. (2005). Weather forecasting for weather derivatives.
-  *Journal of the American Statistical Association* 100, 6-16.
-* Craven, J. P., Rudack, D. E., and Shafer, P. E. (2020). National Blend of Models: A
-  statistically post-processed multi-model ensemble. *Journal of Operational Meteorology*
-  8(1). doi:10.15191/nwajom.2020.0801.
-* † Crosier, A. W. (2026). Prediction markets beat the weather forecast on tomorrow's high
-  temperature. arXiv:2609.23969.
-* Croushore, D., and Stark, T. (2001). A real-time data set for macroeconomists. *Journal of
-  Econometrics* 105(1), 111-130.
-* Croxson, K., and Reade, J. J. (2014). Information and efficiency: Goal arrival in soccer
-  betting. *Economic Journal* 124(575), 62-91.
-* Czado, C., Gneiting, T., and Held, L. (2009). Predictive model assessment for count data.
-  *Biometrics* 65(4), 1254-1261.
-* Diebold, F. X. (2015). Comparing predictive accuracy, twenty years later: A personal
-  perspective on the use and abuse of Diebold-Mariano tests. *Journal of Business & Economic
-  Statistics* 33(1).
-* Diebold, F. X., and Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of
-  Business & Economic Statistics* 13(3), 253-263.
-* † Diercks, A. M., Katz, J. D., and Wright, J. H. (2026). Kalshi and the rise of macro
-  markets. Finance and Economics Discussion Series 2026-010, Federal Reserve Board.
-* Epstein, E. S. (1969). A scoring system for probability forecasts of ranked categories.
-  *Journal of Applied Meteorology* 8(6), 985-987.
-* Fair, R. C., and Shiller, R. J. (1990). Comparing information in forecasts from
-  econometric models. *American Economic Review* 80(3), 375-389.
-* Glahn, H. R., and Lowry, D. A. (1972). The use of model output statistics (MOS) in
-  objective weather forecasting. *Journal of Applied Meteorology* 11, 1203-1211.
-* Gneiting, T., Balabdaoui, F., and Raftery, A. E. (2007). Probabilistic forecasts,
-  calibration and sharpness. *Journal of the Royal Statistical Society B* 69(2), 243-268.
-* Gneiting, T., and Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and
-  estimation. *Journal of the American Statistical Association* 102(477), 359-378.
-* Gneiting, T., Raftery, A. E., Westveld, A. H., and Goldman, T. (2005). Calibrated
-  probabilistic forecasting using ensemble model output statistics and minimum CRPS
-  estimation. *Monthly Weather Review* 133(5), 1098-1118.
-* Harvey, C. R., Liu, Y., and Zhu, H. (2016). ... and the cross-section of expected returns.
-  *Review of Financial Studies* 29(1), 5-68.
-* Harvey, D. I., Leybourne, S. J., and Newbold, P. (1998). Tests for forecast encompassing.
-  *Journal of Business & Economic Statistics* 16(2), 254-259.
-* Kelly, J. L. (1956). A new interpretation of information rate. *Bell System Technical
-  Journal* 35(4), 917-926.
-* Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations.
-  *Annals of Statistics* 17(3), 1217-1241.
-* † Le, N. A. (2026). Decomposing crowd wisdom. arXiv:2602.19520.
-* MacLean, L. C., Thorp, E. O., and Ziemba, W. T. (2010). Long-term capital growth: The good
-  and bad properties of the Kelly and fractional Kelly criteria. *Quantitative Finance*
-  10(7), 681-687.
-* Messner, J. W., Mayr, G. J., and Zeileis, A. (2017). Nonhomogeneous boosting for predictor
-  selection in ensemble postprocessing. *Monthly Weather Review* 145(1), 137-147.
-* Murphy, A. H. (1971). A note on the ranked probability score. *Journal of Applied
-  Meteorology* 10(1), 155-156.
-* Murphy, A. H. (1973). A new vector partition of the probability score. *Journal of Applied
-  Meteorology* 12(4), 595-600.
-* Ottaviani, M., and Sørensen, P. N. (2010). Noise, information, and the favorite-longshot
-  bias in parimutuel predictions. *American Economic Journal: Microeconomics* 2(1), 58-85.
-* Page, L., and Clemen, R. T. (2013). Do prediction markets produce well-calibrated
-  probability forecasts? *Economic Journal* 123(568), 491-513.
-* Raftery, A. E., Gneiting, T., Balabdaoui, F., and Polakowski, M. (2005). Using Bayesian
-  model averaging to calibrate forecast ensembles. *Monthly Weather Review* 133, 1155-1174.
-* Ranjan, R., and Gneiting, T. (2010). Combining probability forecasts. *Journal of the Royal
-  Statistical Society B* 72(1), 71-91.
-* Rasp, S., and Lerch, S. (2018). Neural networks for postprocessing ensemble weather
-  forecasts. *Monthly Weather Review* 146(11), 3885-3900.
-* Rhines, A., Tingley, M. P., McKinnon, K. A., and Huybers, P. (2015). Decoding the precision
-  of historical temperature observations. *Quarterly Journal of the Royal Meteorological
-  Society* 141(693), 2923-2933.
-* Satopää, V. A., et al. (2014). Combining multiple probability predictions using a simple logit model.
-  *International Journal of Forecasting* 30(2), 344-356.
-* Snowberg, E., and Wolfers, J. (2010). Explaining the favorite-long shot bias: Is it
-  risk-love or misperceptions? *Journal of Political Economy* 118(4), 723-746.
-* Taillardat, M., Mestre, O., Zamo, M., and Naveau, P. (2016). Calibrated ensemble forecasts
-  using quantile regression forests and ensemble model output statistics. *Monthly Weather
-  Review* 144(6), 2375-2393.
-* Vannitsem, S., Wilks, D. S., and Messner, J. W., eds. (2018). *Statistical Postprocessing
-  of Ensemble Forecasts*. Elsevier.
-* Vannitsem, S., et al. (2021). Statistical postprocessing for weather forecasts: Review,
-  challenges, and avenues in a big data world. *Bulletin of the American Meteorological
-  Society* 102(3), E681-E699.
-* White, H. (2000). A reality check for data snooping. *Econometrica* 68(5), 1097-1126.
-* † Wolfers, J., and Zitzewitz, E. (2006). Interpreting prediction market prices as
-  probabilities. NBER Working Paper 12200.
+## Competing interests and funding {.unnumbered}
+
+This research received no external funding. All analysis used public, unauthenticated data,
+and the paper-trading software described here never places orders.
+
+## References {.unnumbered}
+
+Works marked † are working papers or preprints and have not been peer reviewed.
+
+{{references}}

@@ -51,6 +51,7 @@ pooled Sharpe ratio since November 2025 is 4.5 [2.5, 6.7], high enough that I re
 checks on these cities (shuffled forecasts, late quotes, early exit, and every forecast delayed
 six more hours, which leaves +3.7c [+1.8c, +5.6c] and +3.9c [+2.3c, +5.6c]); none found a leak. All seven cities share one calendar, so this is about twenty-two months of
 evidence replicated across stations, not several independent years.
+**After the switch to The Weather Company's settlement data on 14 August 2026, the six-city edge disappears (+0.4c [-1.9c, +3.1c] on 699 trades) while NYC's holds (+6.8c [+0.1c, +13.7c] on 220).** Model-free favourite-longshot rules earn nothing in any period, so the edge is not that bias in disguise (DECISIONS D-033).
 
 Things to know before quoting any of this:
 

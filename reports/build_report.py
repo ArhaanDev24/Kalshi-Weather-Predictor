@@ -3,8 +3,8 @@
 The Quarto document contains no executable code: every number is substituted here from a
 committed table in ``reports/tables/``, so the document cannot drift from the results.
 
-Rendering: Quarto (HTML + PDF) when it is installed; otherwise pandoc (HTML) and headless
-Chromium via Playwright (PDF).
+Rendering: pandoc (HTML, with the preprint template and stylesheet) and headless Chromium
+via Playwright (PDF). Citations are numbered from references.yaml.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ NAMES = {
     "climatology": "Climatology",
     "mos": "MOS baseline",
     "raw_ensemble": "Raw ensemble",
-    "emos_pure": "EMOS (brief spec)",
+    "emos_pure": "EMOS (no obs.)",
     "emos": "EMOS + obs",
     "gbm": "GBM quantile",
     "mkt": "**Kalshi market**",
@@ -300,90 +300,159 @@ def context() -> dict[str, str]:
     return c
 
 
+CITE = re.compile(r"\[((?:@[\w-]+)(?:\s*;\s*@[\w-]+)*)\]")
+
+
+def number_citations(text: str) -> str:
+    """Replace ``[@a; @b]`` with numbered citations ``[1, 2]`` in order of first appearance.
+
+    The reference list is generated from ``references.yaml`` and replaces the
+    ``{{references}}`` placeholder, so it can never cite a work that is not listed, nor list
+    one that is not cited. Working papers and preprints are marked with a dagger.
+    """
+    import yaml
+
+    db = yaml.safe_load((HERE / "references.yaml").read_text())
+    order: list[str] = []
+
+    def number(m: re.Match[str]) -> str:
+        keys = [k.strip().lstrip("@") for k in m.group(1).split(";")]
+        nums = []
+        for k in keys:
+            if k not in db:
+                raise SystemExit(f"citation [@{k}] is not in references.yaml")
+            if k not in order:
+                order.append(k)
+            nums.append(order.index(k) + 1)
+        return "[" + ", ".join(str(n) for n in sorted(nums)) + "]"
+
+    body = CITE.sub(number, text)
+    items = []
+    for i, k in enumerate(order, 1):
+        e = db[k]
+        txt = e["text"] if isinstance(e, dict) else e
+        dagger = "^†^ " if isinstance(e, dict) and e.get("nonpeer") else ""
+        items.append(f'<li><span class="refnum">[{i}]</span>{dagger}{" ".join(txt.split())}</li>')
+    refs = '<ol class="refs">\n' + "\n".join(items) + "\n</ol>"
+    return body.replace("{{references}}", refs)
+
+
 def build() -> Path:
     template = (HERE / "report_template.qmd").read_text()
     ctx = context()
-    missing = sorted(set(re.findall(r"\{\{(\w+)\}\}", template)) - set(ctx))
+    keep = {"references"}
+    missing = sorted(set(re.findall(r"\{\{(\w+)\}\}", template)) - set(ctx) - keep)
     if missing:
         raise SystemExit(f"report template placeholders without values: {missing}")
-    out = re.sub(r"\{\{(\w+)\}\}", lambda m: ctx[m.group(1)], template)
+    out = re.sub(
+        r"\{\{(\w+)\}\}", lambda m: m.group(0) if m.group(1) in keep else ctx[m.group(1)], template
+    )
+    out = number_citations(out)
     path = HERE / "report.qmd"
     path.write_text(out)
     return path
 
 
-def author_metadata(path: Path) -> list[str]:
-    """Pandoc arguments for the author block.
-
-    The front matter uses Quarto's structured author (name, affiliation, email, ORCID).
-    Plain pandoc cannot print that, so each author becomes three title-block lines.
-    """
+def split_abstract(path: Path) -> tuple[Path, Path]:
+    """Move the ``## Abstract`` section into front-matter metadata for the title page."""
     import yaml
 
-    front = yaml.safe_load(path.read_text().split("---")[1])
-    args: list[str] = []
-    for a in front.get("author", []):
-        lines = [a["name"], *[x["name"] for x in a.get("affiliations", [])]]
-        contact = " · ".join(
-            x for x in (a.get("email"), f"ORCID: {a['orcid']}" if a.get("orcid") else None) if x
-        )
-        for line in [*lines, contact]:
-            if line:
-                args += ["--metadata", f"author={line}"]
-    return args
+    text = path.read_text()
+    _, front, body = text.split("---", 2)
+    m = re.search(r"^## Abstract[^\n]*\n(.*?)(?=^## )", body, re.S | re.M)
+    meta = yaml.safe_load(front)
+    if m:
+        meta["abstract"] = m.group(1).strip()
+        body = body[: m.start()] + body[m.end() :]
+    meta_path = path.with_name("report_meta.yaml")
+    meta_path.write_text(yaml.safe_dump(meta, allow_unicode=True, sort_keys=False))
+    body_path = path.with_name("report_body.md")
+    body_path.write_text(body)
+    return meta_path, body_path
+
+
+def pandoc_cmd() -> list[str] | None:
+    if shutil.which("pandoc"):
+        return ["pandoc"]
+    if shutil.which("quarto"):
+        return ["quarto", "pandoc"]
+    return None
 
 
 def render(path: Path) -> None:
-    if shutil.which("quarto"):
-        subprocess.run(["quarto", "render", str(path)], check=True, cwd=HERE)
+    """HTML with pandoc and the preprint template; PDF with headless Chromium.
+
+    The layout (preprint.css) uses CSS page-margin boxes for the first-page licence line and
+    the page numbers, which Chromium supports.
+    """
+    import yaml
+
+    pandoc = pandoc_cmd()
+    if pandoc is None:
+        print("pandoc not found: report.qmd written but not rendered.")
         return
+    meta_path, body_path = split_abstract(path)
+    meta = yaml.safe_load(meta_path.read_text())
+    footer = meta.get("footer", "")
+    css_footer = HERE / "report_footer.css"
+    css_footer.write_text(
+        "@page :first { @bottom-center { content: "
+        + json.dumps(footer, ensure_ascii=False)
+        + "; } }\n"
+    )
     html = path.with_suffix(".html")
-    if not shutil.which("pandoc"):
-        print("Neither quarto nor pandoc found: report.qmd written but not rendered.")
-        return
-    subprocess.run(
-        [
-            "pandoc",
-            str(path),
-            "-f",
-            "markdown",
-            "-t",
-            "html5",
-            "--standalone",
-            "--toc",
-            "--embed-resources",
-            "--metadata",
-            "pagetitle=Kalshi Weather Edge",
-            *author_metadata(path),
-            "--css",
-            str(HERE / "report.css"),
-            "-o",
-            str(html),
-        ],
-        check=True,
-        cwd=HERE,
+    try:
+        subprocess.run(
+            [
+                *pandoc,
+                str(body_path),
+                "-f",
+                "markdown",
+                "-t",
+                "html5",
+                "--standalone",
+                "--template",
+                str(HERE / "preprint.html"),
+                "--metadata-file",
+                str(meta_path),
+                "--number-sections",
+                "--shift-heading-level-by=-1",
+                "--embed-resources",
+                "--css",
+                str(HERE / "preprint.css"),
+                "--css",
+                str(css_footer),
+                "--metadata",
+                "pagetitle=" + meta["title"],
+                "-o",
+                str(html),
+            ],
+            check=True,
+            cwd=HERE,
+        )
+    finally:
+        for p in (meta_path, body_path, css_footer):
+            p.unlink(missing_ok=True)
+    pdf = path.with_suffix(".pdf")
+    script = (
+        "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();"
+        "const p=await b.newPage();await p.goto('file://'+process.argv[1]);"
+        "await p.pdf({path:process.argv[2],preferCSSPageSize:true,tagged:true,outline:true});"
+        "await b.close();})()"
     )
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        script = (
-            "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();"
-            "const p=await b.newPage();await p.goto('file://'+process.argv[1]);"
-            "await p.pdf({path:process.argv[2],format:'Letter',printBackground:true,"
-            "margin:{top:'18mm',bottom:'18mm',left:'16mm',right:'16mm'}});await b.close();})()"
-        )
         if shutil.which("node"):
-            subprocess.run(
-                ["node", "-e", script, str(html), str(path.with_suffix(".pdf"))],
-                check=False,
-                cwd=HERE,
-            )
+            subprocess.run(["node", "-e", script, str(html), str(pdf)], check=False, cwd=HERE)
+        else:
+            print("No Chromium available: report.html written, PDF not rendered.")
         return
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page()
         page.goto(f"file://{html}")
-        page.pdf(path=str(path.with_suffix(".pdf")), format="Letter", print_background=True)
+        page.pdf(path=str(pdf), prefer_css_page_size=True, tagged=True, outline=True)
         browser.close()
 
 

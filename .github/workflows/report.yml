@@ -1,5 +1,7 @@
-# Renders the report with Quarto (HTML + PDF via Typst) from the committed result tables and
-# uploads both as a build artifact. No data is downloaded and no analysis is re-run.
+# Rebuilds the report from the committed result tables with the pandoc bundled in Quarto
+# (HTML, preprint template) and uploads it as a build artifact; this checks that every
+# placeholder and citation resolves. The committed PDF is printed with headless Chromium
+# locally. No data is downloaded and no analysis is re-run.
 name: report
 on:
   push:
@@ -20,7 +22,7 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen --no-dev
       - uses: quarto-dev/quarto-actions/setup@v2
-      - name: Build report.qmd from tables and render with Quarto
+      - name: Build report.qmd from tables and render the HTML
         run: |
           uv run python reports/report_text.py
           uv run python reports/build_report.py

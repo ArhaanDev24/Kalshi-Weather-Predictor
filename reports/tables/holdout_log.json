@@ -29,5 +29,12 @@
     "frozen_hash": "b2fbbe8d0d3a5ce5",
     "git_commit": "466b3e5e1270d6cf6853e722c82ea441ed3f954c",
     "note": "Same unit-size entries as the corrected protocol, closed at the bid at the next decision time (DECISIONS D-027). No selection."
+  },
+  {
+    "evaluated_at": "2026-11-14T10:31:54+00:00",
+    "kind": "revision_breakdowns",
+    "frozen_hash": "b2fbbe8d0d3a5ce5",
+    "git_commit": "d66719aab9a9182455cfc82c09e26bb9dd354672",
+    "note": "D-033: unit-size breakdowns, 14 Aug 2026 settlement split and model-free FLB benchmark; descriptive, no selection"
   }
 ]

@@ -1,0 +1,113 @@
+/* Preprint layout matching the NeurIPS-derived arXiv style (US Letter, Times, 396pt text
+   block, title between a 4pt and a 1pt rule). Measurements were taken from a reference PDF.
+   Liberation Serif / Liberation Mono are metric-compatible with Times / Courier. Black ink
+   only. */
+:root { --ink: #000; }
+@page {
+  size: 612pt 792pt;
+  margin: 72pt 108pt 72pt 108pt;
+  @bottom-center {
+    content: counter(page);
+    font: 10pt "Liberation Serif", "Times New Roman", Times, serif;
+    color: #000;
+    vertical-align: top;
+    padding-top: 21pt;
+  }
+}
+@page :first {
+  @bottom-center {
+    content: "";
+    font: 8pt "Liberation Serif", "Times New Roman", Times, serif;
+    vertical-align: top;
+    padding-top: 23pt;
+  }
+}
+html { background: #fff; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 10pt/14.35pt "Liberation Serif", "Times New Roman", Times, serif;
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  font-kerning: normal;
+  text-rendering: geometricPrecision;
+}
+a, a:visited { color: #000; text-decoration: none; }
+p { margin: 0 0 7.9pt; orphans: 2; widows: 2; }
+
+/* ---------- title page ---------- */
+.titlepage { text-align: center; }
+.title-rule { border: 0; margin: 0; height: 0; }
+.title-rule-top { border-top: 4pt solid #000; margin-top: 6pt; }
+.title-rule-bottom { border-top: 1pt solid #000; }
+h1.title {
+  font-size: 17.28pt; line-height: 25pt; font-weight: 700;
+  margin: 23.2pt 0 22.8pt; text-align: center; hyphens: none;
+}
+.authors { margin-top: 28.5pt; }
+.author { margin-bottom: 8pt; }
+.author div { line-height: 20.75pt; }
+.author-name { font-weight: 700; }
+.author-email { font: 10pt/20.75pt "FreeMono", "Nimbus Mono PS", "Courier New", Courier, monospace; }
+.abstract { margin-top: 38pt; text-align: justify; }
+h2.abstract-title {
+  font-size: 12pt; line-height: 14pt; font-weight: 700; text-align: center;
+  margin: 0 0 23.5pt; border: 0; padding: 0;
+}
+.abstract-body, .keywords { margin: 0 36pt; }
+.abstract-body p { margin: 0 0 7.9pt; }
+.keywords { margin-top: 4pt; margin-bottom: 0; }
+.jel { margin-top: 0; }
+
+/* ---------- body ---------- */
+main { counter-reset: none; }
+main h1, main h2, main h3 { text-align: left; hyphens: none; break-after: avoid; }
+main h1 { font-size: 12pt; line-height: 14pt; font-weight: 700; margin: 26pt 0 18pt; border: 0; padding: 0; }
+main h2 { font-size: 10pt; line-height: 14.35pt; font-weight: 700; margin: 16pt 0 8pt; border: 0; padding: 0; }
+main h3 { font-size: 10pt; font-weight: 700; margin: 10pt 0 4pt; }
+.header-section-number { display: inline-block; min-width: 17.9pt; }
+main h2 .header-section-number { min-width: 22pt; }
+strong { font-weight: 700; }
+ol, ul { margin: 0 0 7.9pt; padding-left: 18pt; }
+li { margin-bottom: 2pt; }
+.contributions p { padding-left: 22pt; text-indent: -22pt; margin-bottom: 4pt; }
+.contributions p > strong:first-child { display: inline-block; width: 22pt; text-indent: 0; }
+code { font: 9pt "Liberation Mono", "Courier New", monospace; }
+sup { line-height: 0; }
+
+/* figures and tables */
+figure { margin: 10pt 0 12pt; text-align: center; break-inside: avoid; }
+figure img { max-width: 100%; }
+figcaption, .caption { font-size: 10pt; line-height: 13pt; text-align: justify; margin-top: 6pt; }
+figcaption::before { content: none; }
+table {
+  border-collapse: collapse; margin: 6pt auto 12pt; font-size: 8.5pt; line-height: 11pt;
+  break-inside: avoid; border-top: 1pt solid #000; border-bottom: 1pt solid #000;
+}
+table caption {
+  caption-side: top; text-align: justify; font-size: 10pt; line-height: 13pt;
+  padding-bottom: 5pt; color: #000;
+}
+thead th { border-bottom: 0.5pt solid #000; }
+td:not(:first-child) { white-space: nowrap; }
+table:has(tr > :nth-child(5)) td, table:not(:has(tr > :nth-child(3))) td { white-space: normal; }
+main { overflow-wrap: anywhere; }
+table { max-width: 100%; }
+th, td { padding: 2pt 4pt; text-align: right; vertical-align: top; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 700; }
+blockquote { margin: 0 0 7.9pt 18pt; }
+
+/* references */
+#references ol.refs, ol.refs { list-style: none; padding-left: 22pt; margin: 0; font-size: 9pt; line-height: 11.5pt; }
+ol.refs li { text-indent: -22pt; margin-bottom: 3.5pt; text-align: left; hyphens: none; }
+ol.refs .refnum { display: inline-block; width: 22pt; text-indent: 0; }
+
+/* screen view */
+@media screen {
+  html { background: #e8e8e8; }
+  body { max-width: 396pt; margin: 24px auto; padding: 72pt 108pt; background: #fff;
+         box-shadow: 0 0 6px rgba(0,0,0,.25); }
+  @media (max-width: 700px) { body { padding: 24px 16px; max-width: none; } }
+}

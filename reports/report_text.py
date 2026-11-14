@@ -26,7 +26,7 @@ def csv(name: str, base: Path = T) -> pl.DataFrame:
 
 def c(x: float) -> str:
     """Dollars per contract as signed cents."""
-    return f"{x * 100:+.1f}c"
+    return f"{x * 100:+.1f}¢".replace("-", "−")
 
 
 def cci(u: dict[str, Any], key: str = "pnl_per_contract") -> str:
@@ -34,7 +34,7 @@ def cci(u: dict[str, Any], key: str = "pnl_per_contract") -> str:
 
 
 def money(x: float) -> str:
-    return f"-${abs(x):,.0f}" if x < 0 else f"${x:,.0f}"
+    return f"−${abs(x):,.0f}" if x < 0 else f"${x:,.0f}"
 
 
 def mci(s: dict[str, Any]) -> str:
@@ -95,8 +95,10 @@ def main() -> None:
         f"into {money(leak['quotes_4h_later']['total_pnl'])}"
     )
     v["holdout_log_sentence"] = (
-        f"logged at {hl[0]['evaluated_at'][:16].replace('T', ' ')} UTC; two later, disclosed "
-        "re-runs with unchanged strategy parameters are described under RQ5"
+        f"first at {hl[0]['evaluated_at'][:16].replace('T', ' ')} UTC, then examined "
+        f"{len(hl) - 1} further times (sizing correction, latency stress test, early-exit "
+        "test and the breakdowns in this version), each logged with its commit hash and with "
+        "no parameter chosen on it"
     )
 
     gv, gh = g(sk_v, "gbm", "all"), g(sk_h, "gbm", "all")
@@ -110,8 +112,8 @@ def main() -> None:
         f"{g(sk_h, 'gbm', 'D 15:00')['crpss_vs_clim']:.2f} at 15:00 on the day, where the mean "
         f"absolute error is {g(sk_h, 'gbm', 'D 15:00')['mae']:.1f} °F. Each step up the ladder "
         "helps: MOS plus an error distribution, then pooling models, then EMOS, then letting "
-        "same-day observations in, which is by far the largest single gain (at 15:00 the brief's "
-        f"EMOS scores {g(sk_h, 'emos_pure', 'D 15:00')['crps']:.2f}, EMOS with observations "
+        "same-day observations in, which is by far the largest single gain (at 15:00 EMOS without "
+        f"observations scores {g(sk_h, 'emos_pure', 'D 15:00')['crps']:.2f}, EMOS with observations "
         f"{g(sk_h, 'emos', 'D 15:00')['crps']:.2f}). The GBM beats every simpler model on "
         "bucket log loss at every decision time against climatology, MOS and the raw ensemble "
         "(Diebold-Mariano p < 0.001); against EMOS with observations it is ahead on validation "
@@ -130,23 +132,23 @@ def main() -> None:
     cv = {r["decision_id"]: r for r in cov_v.iter_rows(named=True)}
     v["rq2_text"] = (
         "The answer depends on the era. **On validation (2022-25)** quotes were wide (median "
-        f"spread {qv['D-1 12:00']['spread_median'] * 100:.0f}c the day before and "
-        f"{qv['D 07:00']['spread_median'] * 100:.0f}c at 07:00; raw mids summed to about "
+        f"spread {qv['D-1 12:00']['spread_median'] * 100:.0f}¢ the day before and "
+        f"{qv['D 07:00']['spread_median'] * 100:.0f}¢ at 07:00; raw mids summed to about "
         f"{qv['D-1 12:00']['overround']:.2f}), and only "
         f"{cv['D 07:00']['with_market_forecast']} of {cv['D 07:00']['snapshots']} snapshots at "
         "07:00 had a tight two-sided quote on every bucket. Regressing the outcome on the raw "
         f"mid gives a slope of {fl_v['all']['slope']:.2f} "
         f"[{fl_v['all']['slope_lo']:.2f}, {fl_v['all']['slope_hi']:.2f}] and an intercept of "
         f"{fl_v['all']['intercept'] * 100:.1f} points: mids overstated probabilities, most of "
-        "all for buckets priced 30-70c (8 to 12 points too high). That is an overround in wide "
+        "all for buckets priced 30-70¢ (8 to 12 points too high). That is an overround in wide "
         "quotes, not a classic favourite-longshot bias, and it is not tradable at the mid. "
         "**On the holdout (Nov 2025 to Nov 2026)** the market is a different object: median "
-        f"spread {qh['D-1 12:00']['spread_median'] * 100:.0f}c at every decision time, mids "
+        f"spread {qh['D-1 12:00']['spread_median'] * 100:.0f}¢ at every decision time, mids "
         f"summing to {qh['D 12:00']['overround']:.2f}, every snapshot quoted, and a slope of "
         f"{fl_h['all']['slope']:.2f} [{fl_h['all']['slope_lo']:.2f}, "
-        f"{fl_h['all']['slope_hi']:.2f}]. Longshots under 15c remain overpriced by 1-2 points "
-        "(roughly the half-spread plus the overround) and nothing else is distinguishable from "
-        "calibrated. After normalisation the market's reliability term is 0.001 or less at "
+        f"{fl_h['all']['slope_hi']:.2f}]. Longshots under 15¢ remain overpriced by 1-2 points "
+        "(roughly the half-spread plus the overround), contracts above 97¢ are slightly "
+        "underpriced (+1.2 points [+0.9, +1.4]), and no other bin differs from calibration. After normalisation the market's reliability term is 0.001 or less at "
         "every decision time and bucket position in both periods: the market is well "
         "calibrated, and its resolution grows from 0.03 the day before to 0.10 at 15:00."
     )
@@ -182,7 +184,7 @@ def main() -> None:
         "with coefficients re-estimated walk-forward, beats the market out of sample: at D-1 "
         f"12:00 on the holdout its log loss is {b12['mean_a']:.3f} against {b12['mean_b']:.3f} "
         f"(DM p = {b12['p_value']:.3f}), and it is ahead at all five decision times, "
-        "significantly at three. The improvement is real and small: about 0.02-0.04 nats."
+        "significantly at three. The improvement is real and small: 0.01 to 0.04 nats."
     )
     v["fig2_caption"] = (
         "The market (dashed) is better than every standalone model at every decision time, and "
@@ -221,7 +223,9 @@ def main() -> None:
         "model's update within four hours. Either it prices these bulletins from other, earlier "
         "sources, or it under-reacts to them; the encompassing result (the model's information "
         "is not fully in the price) and the stress test below (the model's edge survives a "
-        "six-hour delay) both point to slow incorporation of numerical guidance."
+        "six-hour delay) are consistent with slow incorporation of numerical guidance, "
+        "although an event study cannot separate under-reaction from earlier pricing of the "
+        "same information from sources not observed here."
     )
     v["fig6_caption"] = (
         "Prices jump on new observations before they reach a public feed, and hardly move on "
@@ -229,19 +233,54 @@ def main() -> None:
     )
 
     fs_v, fs_h = bt_v["summary"], bt_h["summary"]
+    bd_v, bd_h = js("unit_breakdowns_validation.json"), js("unit_breakdowns_holdout.json")
+    bdc_h = js("unit_breakdowns_holdout.json", HERE / "tables_cities")
+    llr = bd_h["log_loss_by_settlement_regime"]
+    leads = [d for d in ("D-1 12:00", "D-1 20:00", "D 07:00", "D 12:00", "D 15:00")]
+
+    def cell(u: dict[str, Any] | None) -> str:
+        return "-" if not u or not u.get("n_trades") else f"{cci(u)} ({u['n_trades']:,})"
+
+    lead_rows = "\n".join(
+        f"| {d} | {cell(co_v['unit_by_decision_time'].get(d))} | "
+        f"{cell(co_h['unit_by_decision_time'].get(d))} |"
+        for d in leads
+    )
+    names = {
+        "yes": "Bought YES",
+        "no": "Bought NO",
+        "lower_tail": "Lower tail bucket",
+        "middle": "Middle bucket",
+        "upper_tail": "Upper tail bucket",
+    }
+    bd_rows = []
+    for key, title in (
+        ("by_side", None),
+        ("by_position", None),
+        ("by_price", "Entry price {}"),
+        ("by_predicted_edge", "Predicted edge {}"),
+    ):
+        for k in bd_h[key]:
+            row_label = names.get(k) or (title or "{}").format(
+                k.replace("-1.00", "+").replace("-", " to ")
+            )
+            extra = ""
+            if key == "by_predicted_edge":
+                pe = bd_h[key][k].get("predicted_edge")
+                extra = f" (mean {c(pe)})" if pe is not None else ""
+            bd_rows.append(f"| {row_label}{extra} | {cell(bd_v[key][k])} | {cell(bd_h[key][k])} |")
+    flb_v, flb_h = bd_v["flb_benchmark"], bd_h["flb_benchmark"]
     v["rq5_text"] = (
-        "**This is the result I trust least, and the reason is in the method.** The strategy "
-        "was first evaluated exactly as frozen, with fills capped at 10% of the volume traded "
-        "in the hour *after* each decision. That run is the first table above: "
-        f"{mci(fs_h)} on the holdout. Checking that result on validation data, I found that "
-        "the cap itself looks ahead: trades followed by heavy volume were scaled up and trades "
-        "followed by none were dropped, and realised edge rises with next-hour volume "
-        f"(with a cap on the *previous* hour's volume instead, validation P&L goes from "
-        f"{money(fs_v['total_pnl'])} to {money(tv['total_pnl'])}). The numbers in that first "
-        "table are therefore biased upward and should not be quoted.\n\n"
-        "The correction was written down and committed before the holdout was re-examined "
-        "(DECISIONS D-023): same signal and threshold, sizing that uses only information "
-        "available at the decision. The cleanest version is **one contract per signal**:\n\n"
+        "**Evaluation protocol.** The strategy was first evaluated exactly as frozen, with "
+        "fills capped at 10% of the volume traded in the hour *after* each decision. That cap "
+        "uses information from after the decision: trades followed by heavy volume were scaled "
+        "up and trades followed by none were dropped. With a cap on the *previous* hour's "
+        f"volume instead, validation P&L falls from {money(fs_v['total_pnl'])} to "
+        f"{money(tv['total_pnl'])}. The original holdout figure ({mci(fs_h)}) is therefore "
+        "biased upward and is not used. A corrected protocol was committed before the holdout "
+        "was re-examined: same signal and threshold, sizing from information available at the "
+        "decision only. The primary measure is **one contract per signal**, which does not "
+        "depend on any sizing rule.\n\n"
         "| | Trades | P&L per contract [95% CI] | Predicted | Hit rate | Sharpe (ann.) | PSR / DSR |\n"
         "|---|---|---|---|---|---|---|\n"
         f"| Validation | {uv['n_trades']} | {cci(uv)} | {c(uv['predicted_edge_per_contract'])} "
@@ -250,8 +289,18 @@ def main() -> None:
         f"| Holdout | {uh['n_trades']} | {cci(uh)} | {c(uh['predicted_edge_per_contract'])} "
         f"| {uh['hit_rate']:.0%} | {uh['sharpe']:.2f} [{uh['sharpe_lo']:.2f}, {uh['sharpe_hi']:.2f}] "
         f"| {uh['deflated_sharpe']['psr_vs_zero']:.2f} / {uh['deflated_sharpe']['deflated_sharpe']:.2f} |\n\n"
-        ": Lookahead-free evaluation: one contract per signal at the quoted ask, fees included. "
-        f"DSR deflates for the {frozen['n_variants_tried']} variants tried.\n\n"
+        ": One contract per signal at the quoted ask, taker fee included, held to settlement. "
+        "Intervals are 95% block-bootstrap (7-day blocks). PSR is the probabilistic Sharpe "
+        f"ratio; DSR deflates it for the {frozen['n_variants_tried']} variants tried during "
+        "selection, which was done on validation data (so the validation DSR is the one that "
+        "tests the search).\n\n"
+        "| Decision time | Validation | Holdout |\n|---|---|---|\n"
+        f"{lead_rows}\n\n"
+        ": P&L per contract [95% CI] (trades) by the decision time that opened the trade, one "
+        "contract per signal.\n\n"
+        "| | Validation | Holdout |\n|---|---|---|\n" + "\n".join(bd_rows) + "\n\n"
+        ": P&L per contract [95% CI] (trades) by side, bucket position, entry price and "
+        "predicted edge, one contract per signal.\n\n"
         "| | Trades | P&L [95% CI] | ROI on deployed | Sharpe (ann.) | Deployed |\n"
         "|---|---|---|---|---|---|\n"
         f"| Validation, trailing-volume cap | {int(tv['n_trades'])} | {mci(tv)} | "
@@ -262,29 +311,39 @@ def main() -> None:
         f"{th['roi_on_deployed']:.1%} | {th['sharpe']:.2f} [{th['sharpe_lo']:.2f}, {th['sharpe_hi']:.2f}] | {money(th['capital_deployed'])} |\n"
         f"| Holdout, max 10 contracts | {int(m10h['n_trades'])} | {mci(m10h)} | "
         f"{m10h['roi_on_deployed']:.1%} | {m10h['sharpe']:.2f} [{m10h['sharpe_lo']:.2f}, {m10h['sharpe_hi']:.2f}] | {money(m10h['capital_deployed'])} |\n\n"
-        ": Dollar P&L of the frozen quarter-Kelly strategy on a $10,000 bankroll with "
-        "lookahead-free sizing.\n\n"
+        ": Dollar P&L of the frozen quarter-Kelly strategy on a $10,000 bankroll with sizing "
+        "that uses only information available at the decision.\n\n"
         "**Reading these.** On validation there is no demonstrable edge: "
-        f"{cci(uv)} per contract, with intervals that comfortably include zero and a deflated "
-        f"Sharpe of {uv['deflated_sharpe']['deflated_sharpe']:.2f}. On the holdout there is one: "
-        f"{cci(uh)} per contract across {uh['n_trades']} trades, in line with the predicted "
-        f"{c(uh['predicted_edge_per_contract'])}, positive at all five decision times and "
-        "significantly so at three. The holdout unit-size Sharpe of "
-        f"{uh['sharpe']:.1f} exceeds this project's own red-flag threshold of 3, so I treated it "
-        "as a suspected leak and investigated (next section). I did not find one. The two "
-        "periods disagree, and the honest summary is: **no edge is established over the full "
-        "sample; there is evidence of a small one in the most recent year, when spreads fell to "
-        "a cent and the model gained three more input models, and one year is a short time.**\n\n"
-        "**Capacity.** Even taking the holdout at face value the amounts are small. The live "
-        "order book I snapshotted showed 8 to 14 contracts at the best ask on the evening "
-        "before, so the ten-contract version is the realistic one: "
-        f"{mci(m10h)} for the year on about {money(m10h['capital_deployed'])} deployed. "
-        f"Fees were {money(th['fees'])} in the trailing-cap run, "
+        f"{cci(uv)} per contract, an interval that includes zero, and a deflated Sharpe ratio "
+        f"of {uv['deflated_sharpe']['deflated_sharpe']:.2f}. On the holdout the edge is "
+        f"{cci(uh)} per contract over {uh['n_trades']} trades, close to the predicted "
+        f"{c(uh['predicted_edge_per_contract'])}, positive at all five decision times and with an "
+        "interval excluding zero at three. It is positive on both sides and in every bucket "
+        "position (significantly so for middle buckets), it is not concentrated in cheap "
+        "contracts, and realised edge is broadly in line with predicted edge; on validation "
+        "realised edge bears no clear relation to the prediction. The holdout's annualised "
+        "Sharpe ratio of "
+        f"{uh['sharpe']:.1f} exceeded the threshold of 3 at which a leak investigation had been "
+        "committed to in advance; that investigation (Section 7) found none. The two periods "
+        "disagree, and the summary is that **no edge is established over the full sample; there "
+        "is evidence of a small one in the most recent year**, when quoted spreads fell to about "
+        "a cent and three more forecast models became available.\n\n"
+        "**Is it just the favourite-longshot bias?** Two model-free rules, fixed in advance and "
+        "applied to every two-sided quote at one contract each, test that. Buying NO on "
+        f"longshots (YES bid 1-15¢) earns {cci(flb_v['sell_longshots'])} on validation and "
+        f"{cci(flb_h['sell_longshots'])} on the holdout; buying YES on favourites (YES ask "
+        f"85-99¢) earns {cci(flb_v['buy_favourites'])} and {cci(flb_h['buy_favourites'])}. "
+        "Neither is profitable after spread and fees, so the strategy's holdout result is not "
+        "a repackaged price-level bias.\n\n"
+        "**Capacity.** The amounts are small. The live order book showed 8 to 14 contracts at "
+        "the best ask on the evening before an event, so the ten-contract version is the "
+        f"realistic one: {mci(m10h)} for the year on about {money(m10h['capital_deployed'])} "
+        f"deployed. Fees were {money(th['fees'])} in the trailing-cap run, "
         f"{th['fees'] / (th['total_pnl'] + th['fees']):.0%} of gross profit.\n\n"
         "**Baselines (holdout, trailing-volume cap).** Random entry with the same trade count "
         f"and sizes earns {money(co_h['trailing_cap_baselines']['random_entry_mean_pnl'])} on "
         f"average (5th to 95th percentile {money(co_h['trailing_cap_baselines']['random_entry_p05'])} to "
-        f"{money(co_h['trailing_cap_baselines']['random_entry_p95'])}): roughly minus costs. "
+        f"{money(co_h['trailing_cap_baselines']['random_entry_p95'])}), roughly minus costs. "
         "The same strategy fed model forecasts shuffled across days earns "
         f"{money(co_h['trailing_cap_baselines']['shuffled_model_mean_pnl'])} "
         f"({money(co_h['trailing_cap_baselines']['shuffled_model_p05'])} to "
@@ -292,22 +351,24 @@ def main() -> None:
         "because an uninformed forecast trades against an informed market."
     )
     v["fig7_caption"] = (
-        "Cumulative P&L of the frozen strategy as originally run. Its liquidity cap looks ahead "
-        "(see text), so the level is biased upward; shown for the record."
+        "Cumulative P&L in dollars of the frozen strategy at one contract per signal, "
+        "validation (left) and holdout (right). The vertical line marks the first event "
+        "settled on The Weather Company's data (14 Aug 2026)."
     )
 
     sv, sh = st_v["unit"], st_h["unit"]
     r = {x["variant"]: x for x in rob.iter_rows(named=True)}
     v["robustness_text"] = (
-        "**Leak investigation (holdout Sharpe above 3).** Five checks, in the order made:\n\n"
+        "**Leak investigation.** The holdout Sharpe ratio above 3 triggered five checks, in the "
+        "order made:\n\n"
         "1. *Candle timestamps.* Against complete trade tapes, every candle's volume equals the "
         "trades in the window ending at its timestamp, in both the live and the historical "
         "tier (827 of 827 one-minute candles, 39 of 39 and 38 of 38 hourly). Quotes are not "
         "read from the future. This is now a unit test.\n"
         "2. *Staleness.* All 892 holdout fills used a quote from the candle that ended exactly "
         "at the decision; none used a carried-forward quote.\n"
-        "3. *Markouts.* Marked at the mid, positions gain 0.4c after one hour, 2.2c after three, "
-        "3.1c after six and 7.5c gross at settlement. A stale or unfillable quote would show "
+        "3. *Markouts.* Marked at the mid, positions gain 0.4¢ after one hour, 2.2¢ after three, "
+        "3.1¢ after six and 7.5¢ gross at settlement. A stale or unfillable quote would show "
         "its gain at once.\n"
         "4. *Input accuracy.* The raw forecast inputs are not unusually accurate in the holdout; "
         "their errors in winter 2025-26 are larger than in validation.\n"
@@ -318,13 +379,11 @@ def main() -> None:
         "What I could not verify from inside the project: exactly how Open-Meteo builds its "
         '"previous run" values, and the true issuance times of GFS and NAM MOS (the stress '
         "test bounds both).\n\n"
-        "**Execution assumptions (validation, frozen sizing).** Adding one cent of slippage to "
-        f"every fill gives {money(r['+1c slippage on every fill']['total_pnl'])}; doubling fees "
-        f"{money(r['fees doubled']['total_pnl'])}; capping fills at 25 contracts "
-        f"{money(r['max 25 contracts per fill']['total_pnl'])}. All of these inherit the "
-        "forward-looking cap and are shown only to rank sensitivities: the strategy is most "
-        "sensitive to fees, which at 0.07·P·(1−P) are about 1.7c per contract against a "
-        "predicted edge of 5-6c.\n\n"
+        "**Fees.** At 0.07·P·(1−P) per contract, with a one-cent minimum on single-contract "
+        "orders, the taker fee averaged "
+        f"{uh['fee_per_contract'] * 100:.1f}¢ per holdout trade "
+        f"against a predicted edge of {c(uh['predicted_edge_per_contract'])}; it is the "
+        "largest single cost, and the strategy would not survive a doubling of it.\n\n"
         "**Early exit** (declared before it was run). Selling each one-contract entry at the "
         "bid at the next decision time, and paying the fee a second time, turns the validation "
         f"edge of {c(ex_v['hold']['pnl_per_contract'])} into {c(ex_v['exit']['pnl_per_contract'])} "
@@ -333,9 +392,25 @@ def main() -> None:
         f"[{c(ex_h['exit']['lo'])}, {c(ex_h['exit']['hi'])}]. Prices move toward the position "
         "too slowly to pay for a second spread and fee within hours; whatever edge there is "
         "is collected at settlement.\n\n"
-        "**Settlement regime.** In the original holdout run, trades in the NWS regime and in the "
-        "Weather Company regime (from 14 Aug 2026) were both profitable, and the label "
-        "cross-check found no disagreement in the new regime."
+        "**Settlement regime.** From the 14 August 2026 event onward, all seven cities settle "
+        "on The Weather Company's data instead of the NWS Daily Climate Report. Splitting the "
+        "holdout there: in NYC the one-contract edge is "
+        f"{cci(bd_h['by_settlement_regime']['nws_before_14aug2026'])} on "
+        f"{bd_h['by_settlement_regime']['nws_before_14aug2026']['n_trades']} trades before the "
+        f"switch and {cci(bd_h['by_settlement_regime']['twc_from_14aug2026'])} on "
+        f"{bd_h['by_settlement_regime']['twc_from_14aug2026']['n_trades']} trades after it. "
+        "In the six replication cities it is "
+        f"{cci(bdc_h['by_settlement_regime']['nws_before_14aug2026'])} before and "
+        f"{cci(bdc_h['by_settlement_regime']['twc_from_14aug2026'])} after "
+        f"({bdc_h['by_settlement_regime']['twc_from_14aug2026']['n_trades']} trades): the "
+        "replication edge disappears in the new regime. As forecasters, the market keeps its "
+        "lead in both regimes (NYC log loss "
+        f"{llr['nws_before_14aug2026']['mkt']:.2f} against {llr['nws_before_14aug2026']['gbm']:.2f} "
+        f"for the model before, {llr['twc_from_14aug2026']['mkt']:.2f} against "
+        f"{llr['twc_from_14aug2026']['gbm']:.2f} after) and the blend stays slightly ahead of "
+        "the market. Three months is too short to say whether the settlement change, rising "
+        "volume or chance explains the six-city result. The label cross-check found no "
+        "disagreement between Kalshi's results and the NWS report in the new regime."
     )
     v["fig8_caption"] = (
         "Validation P&L of the selected signal across threshold, slippage and fee assumptions "
@@ -404,8 +479,8 @@ def main() -> None:
             "from zero throughout.\n\n"
             f"The pooled Sharpe ratio of the unit-size strategy since November 2025 is "
             f"{ch_['unit']['sharpe']:.1f} [{ch_['unit']['sharpe_lo']:.1f}, "
-            f"{ch_['unit']['sharpe_hi']:.1f}], above the level at which the brief requires a "
-            "leak investigation. Most of that height is arithmetic: about eleven small, nearly "
+            f"{ch_['unit']['sharpe_hi']:.1f}], above the level at which a leak investigation "
+            "had been committed to in advance. Most of that height is arithmetic: about eleven small, nearly "
             "independent bets a day across six cities with a four-cent edge each. The checks "
             "used for NYC were repeated on the cities all the same. Forecasts shuffled across "
             f"days lose money ({money(nulls['shuffled_model_mean_pnl'])} on average) and random "
@@ -428,20 +503,29 @@ def main() -> None:
                 else ""
             )
         )
+        p25 = per.filter((pl.col("city") == "all") & pl.col("period").str.starts_with("2025"))
+        p25r = p25.row(0, named=True)
+        twc_c = bdc_h["by_settlement_regime"]["twc_from_14aug2026"]
         city_abs = (
-            "Applied unchanged to six other cities, which played no part in any choice, it "
-            f"earns {cci(cv_['unit'])} before November 2025 (nearly all of those trades are "
-            f"from 2025) and {cci(ch_['unit'])} since. "
+            "Applied unchanged to six other cities that played no part in any choice, it earns "
+            f"{cci(p25r)} in January-October 2025 and {cci(ch_['unit'])} from November 2025, "
+            f"but only {cci(twc_c)} after the 14 August 2026 settlement change. "
         )
         city_concl = (
-            "Applied unchanged to six other cities, the same strategy shows four to five cents "
-            "per contract both in January-October 2025 and in the year since, and nothing in "
-            "2023-24. That is what an "
-            "edge that appeared around the start of 2025 would look like; it is about "
-            "twenty-two months of evidence, at a scale of tens of contracts. "
+            "Applied unchanged to six other cities, the same strategy earns four to five cents "
+            "per contract from January 2025, nothing in 2023-24, and nothing distinguishable "
+            "from zero in the three months after Kalshi switched settlement to The Weather "
+            "Company's data, while NYC's edge persisted over the same months. The evidence for "
+            "a tradable edge is therefore about twenty-two months long, regime-dependent, and "
+            "worth tens of contracts per trade. "
+        )
+        intro_cities = (
+            f"earns {cci(p25r)} per contract in January-October 2025 and {cci(ch_['unit'])} "
+            f"from November 2025, nothing distinguishable from zero in 2023-24, and {cci(twc_c)} "
+            "after the August 2026 change of settlement source"
         )
     else:
-        city_abs = city_concl = ""
+        city_abs = city_concl = intro_cities = ""
         v["cities_text"] = (
             "**Other cities.** The pipeline is multi-city (`config.cities.yaml`, `kwe "
             "replicate`), but the replication had not completed when this report was built."
@@ -479,7 +563,16 @@ def main() -> None:
         "* **A short record.** The positive trading result covers the twelve months from "
         "November 2025 in NYC and about twenty-two months (from January 2025) in six "
         "replication cities. 2023 and 2024 show no edge, on few trades, and all cities share "
-        "one calendar.\n"
+        "one calendar, so a single 375-day holdout gives limited power against regime change.\n"
+        "* **Settlement regime.** The settlement source changed on 14 August 2026, inside the "
+        "holdout. The replication edge is indistinguishable from zero in the three months "
+        "since, while NYC's is not; three months cannot separate the switch from rising "
+        "volume or chance.\n"
+        "* **Multiple testing.** The deflated Sharpe ratio counts the strategy variants run "
+        "during selection, whose Sharpe ratios were computed under the original, "
+        "forward-looking sizing. It does not count the later model variant, the replication, "
+        "the stress test or the early-exit test, and no Reality Check or SPA test was run "
+        "because daily returns were not stored for every variant.\n"
         "* **Quote sizes are unobserved.** Kalshi now allows fractional contracts, so a best ask "
         "can be a very small order; one contract per signal may not always have been "
         "available at the quoted price.\n"
@@ -517,27 +610,92 @@ def main() -> None:
         + "The scheduled paper trader, which records live asks and displayed depth, "
         "is the way to find out which period is the better guide."
     )
+    llm, llg = f(mk_h, "mkt", "all")["log_loss"], f(mk_h, "gbm", "all")["log_loss"]
+    eh = e_h["all"]["model"]
     v["abstract"] = (
-        "I build a point-in-time probabilistic forecast of the daily high temperature that "
-        "settles Kalshi's New York City market, and compare it with market prices at five fixed "
-        f"times before settlement over {lab['events']:,} events (Aug 2021 to Nov 2026), with the "
-        "last 375 days held out. **Skill:** the best model has a CRPS skill of "
-        f"{gh['crpss_vs_clim']:.2f} [{gh['crpss_lo']:.2f}, {gh['crpss_hi']:.2f}] over climatology "
-        "on the holdout. **Market vs. model:** the market is the better forecaster at every "
-        f"lead time (holdout log loss {f(mk_h, 'mkt', 'all')['log_loss']:.2f} vs "
-        f"{f(mk_h, 'gbm', 'all')['log_loss']:.2f}), and is well calibrated, but the model adds "
-        f"information beyond the price (encompassing weight {e_h['all']['model']['coef']:.2f} "
-        f"[{e_h['all']['model']['lo']:.2f}, {e_h['all']['model']['hi']:.2f}]). **Speed:** prices "
-        "absorb new observations before they reach a public feed, and barely react to new model "
-        "bulletins within four hours. **Profitability:** a cost-aware strategy trading a "
-        "model-market blend, sized without lookahead at one contract per signal, earns "
-        f"{cci(uv)} per contract on validation and {cci(uh)} on the holdout. The first is "
-        "indistinguishable from zero; the second is not, survives a leak investigation and a "
-        "six-hour latency stress test, and amounts to a few hundred dollars a year at the depth "
-        "the book actually shows. "
+        "Kalshi lists daily contracts on the official high temperature in New York City. I ask "
+        "whether their prices contain all the information in a statistical forecast built only "
+        "from public weather guidance. Using a point-in-time dataset of "
+        f"{lab['events']:,} events (August 2021 to November 2026) with bid and ask quotes at "
+        "five fixed times before settlement, and a final 375-day holdout locked before any "
+        "model was fitted, I score the market and a gradient-boosted quantile model with "
+        "proper scoring rules. The market is the better forecaster at every lead time "
+        f"(holdout log loss {llm:.2f} against {llg:.2f}) and is well calibrated, but it does "
+        "not encompass the model: in an encompassing regression the model keeps a weight of "
+        f"{eh['coef']:.2f} [{eh['lo']:.2f}, {eh['hi']:.2f}]. Prices absorb new observations "
+        "before a public feed shows them but move little within four hours of a new model "
+        "bulletin. A strategy trading a model-market blend at one contract per signal, after "
+        f"fees and without lookahead, earns {cci(uv)} per contract on validation and "
+        f"{cci(uh)} on the holdout. "
         + city_abs
-        + "I also report a flaw I found in my own first evaluation: a "
-        "liquidity cap based on post-decision volume, which inflated the original holdout P&L."
+        + "The edge is small, recent and regime-dependent; I also document and correct a "
+        "lookahead in my own first backtest."
+    )
+    v["keywords"] = (
+        "prediction markets; forecast encompassing; probabilistic forecasting; "
+        "temperature; market efficiency; favourite-longshot bias"
+    )
+    v["intro_text"] = (
+        "Prediction-market prices are routinely read as probabilities, and short-dated, "
+        "frequently repeated contracts are where that reading should work best. Since 2021 "
+        "the exchange Kalshi has listed a daily contract on the maximum temperature at "
+        "New York's Central Park, settled on the official climate report: a ladder of "
+        "mutually exclusive temperature buckets that resolves within about 39 hours of "
+        "listing. Because the settlement variable is physical and numerical guidance about it "
+        "is public and free, these contracts allow a clean test of a semi-strong-form "
+        "question: *does the market price contain all the information in a careful "
+        "statistical forecast built only from public guidance and observations?*\n\n"
+        "I answer it with a point-in-time dataset of "
+        f"{lab['events']:,} NYC events from August 2021 to November 2026, with bid and ask "
+        "quotes at five fixed decision times from noon the day before to 15:00 on the day. "
+        "Every model input is filtered on its publication time, every model is refitted "
+        "walk-forward, and the last 375 days (1 November 2025 to 10 November 2026) were locked "
+        "as a holdout before any model was fitted. The market is scored as a forecaster on the "
+        "same events and timestamps as the models, with proper scoring rules on the full "
+        "bucket distribution. Five hypotheses are tested: the price is a calibrated "
+        "probability (H1); it forecasts at least as well as the model (H2); it encompasses the "
+        "model, so that the model's weight next to the price is zero (H3); it fully reflects "
+        "observation and model-bulletin news within hours (H4); and a strategy trading on the "
+        "model's information earns no positive expected profit after costs (H5). H3 and H5 are "
+        "the primary hypotheses, and the holdout test of H5 is the confirmatory one.\n\n"
+        "The paper makes five contributions.\n\n"
+        "::: {.contributions}\n"
+        "**C1.** *A probabilistic benchmark for the settlement variable.* A gradient-boosted "
+        "quantile model of the climate-day maximum reaches a holdout CRPS of "
+        f"{gh['crps']:.2f} °F against {g(sk_h, 'climatology', 'all')['crps']:.2f} for climatology, a skill of "
+        f"{gh['crpss_vs_clim']:.2f} [{gh['crpss_lo']:.2f}, {gh['crpss_hi']:.2f}]; same-day "
+        "observations provide the largest single gain.\n\n"
+        "**C2.** *The market is the better forecaster but does not encompass public guidance.* "
+        f"Holdout log loss is {llm:.2f} for the market against {llg:.2f} for the model, and "
+        "the Diebold-Mariano test favours the market at every decision time. Yet the model "
+        f"keeps an encompassing weight of {eh['coef']:.2f} [{eh['lo']:.2f}, {eh['hi']:.2f}] "
+        "next to the price, and a walk-forward blend of the two beats the market out of "
+        "sample by 0.01 to 0.04 nats.\n\n"
+        "**C3.** *Different kinds of news are priced at different speeds.* On one-minute "
+        f"quotes, prices already reflect {e0['beta']:.2f} [{e0['lo']:.2f}, {e0['hi']:.2f}] of "
+        "the model's response to a new observed daily maximum when the report becomes public, "
+        f"but only {g240['beta']:.2f} [{g240['lo']:.2f}, {g240['hi']:.2f}] and "
+        f"{n240['beta']:.2f} [{n240['lo']:.2f}, {n240['hi']:.2f}] of its response to new GFS "
+        "MOS and NBM bulletins four hours after release.\n\n"
+        "**C4.** *A lookahead-free, cost-aware trading test with a disclosed correction.* "
+        "Buying one contract at the quoted ask, after taker fees, whenever the blend exceeds "
+        f"the all-in cost by three cents earns {cci(uv)} per contract on validation "
+        f"({uv['n_trades']} trades) and {cci(uh)} on the holdout ({uh['n_trades']} trades). "
+        "Model-free favourite-longshot rules earn nothing. I document and correct a sizing "
+        "lookahead in my own first evaluation and report every look at the holdout.\n\n"
+        "**C5.** *Replication across stations and a regime break.* Applied unchanged to six "
+        f"other cities, the strategy {intro_cities}.\n"
+        ":::\n\n"
+        "Together these results say the market is an excellent but not fully efficient "
+        "aggregator of public weather information, and that the inefficiency is small: at the "
+        "depth the order book shows, the holdout edge is worth "
+        f"{mci(m10h)} for a year at no more than ten contracts per trade. The closest work, "
+        "Crosier [@crosier2026], finds the market-implied point forecast about 10% more "
+        "accurate than the best public guidance; this paper confirms the market's advantage "
+        "with proper scores on full distributions and adds C2 to C5. Section 2 reviews related "
+        "work, Section 3 describes the contracts, Section 4 the data and point-in-time design, "
+        "Section 5 the models, Section 6 the results, Section 7 robustness and the replication, "
+        "and Section 8 limitations."
     )
     (HERE / "report_values.json").write_text(json.dumps(v, indent=1) + "\n")
     print(f"wrote {len(v)} values")

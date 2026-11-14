@@ -1248,6 +1248,141 @@ def replicate(cfg: Config, source_tables: Any) -> dict[str, Any]:
     return out
 
 
+TWC_SWITCH = dt.date(2026, 8, 14)  # first event settled on The Weather Company's data
+FLB_LONGSHOT_MAX = 0.15  # model-free rules: fixed in advance, not searched (DECISIONS D-033)
+FLB_FAVOURITE_MIN = 0.85
+
+
+def _per_contract_ci(cfg: Config, t: pl.DataFrame) -> dict[str, Any]:
+    """P&L per contract with a block-bootstrap interval over trading days."""
+    if t.is_empty():
+        return {"n_trades": 0}
+    e = cfg.evaluation
+    d = t.group_by("date").agg(pnl=pl.col("pnl").sum(), n=pl.col("qty").sum()).sort("date")
+    ci = block_bootstrap(
+        (d["pnl"].to_numpy().astype(np.float64), d["n"].to_numpy().astype(np.float64)),
+        ratio_of_sums,
+        reps=e.bootstrap_reps,
+        block=e.block_days,
+        seed=cfg.seed,
+    )
+    return {
+        "n_trades": t.height,
+        "n_days": d.height,
+        "pnl_per_contract": ci["estimate"],
+        "pnl_per_contract_lo": ci["lo"],
+        "pnl_per_contract_hi": ci["hi"],
+        "hit_rate": float((t["pnl"].to_numpy() > 0).mean()),
+    }
+
+
+def flb_benchmark(cfg: Config, segment: str) -> dict[str, Any]:
+    """Model-free favourite-longshot rules at one contract per quote (no forecast used).
+
+    * ``sell_longshots``: buy NO whenever the YES bid is between 1c and 15c;
+    * ``buy_favourites``: buy YES whenever the YES ask is between 85c and 99c.
+    Every configured decision time and bucket with a standing quote is a trade; fills at the
+    quote, taker fee charged. The thresholds were fixed before this was run and not varied.
+    """
+    fees = fee_schedule(cfg)
+    # A usable two-sided quote, as for the market forecast elsewhere in the paper: a bid of at
+    # least 1c and a spread no wider than the configured maximum. One-sided books (a 99c ask
+    # with nothing bid) are placeholders, not prices anyone could trade against fairly.
+    max_spread = cfg.evaluation.max_spread_for_implied
+    panel = pl.read_parquet(panel_path(cfg, segment)).filter(
+        pl.col("y").is_not_null()
+        & (pl.col("yes_bid") >= 0.01)
+        & (pl.col("yes_ask") - pl.col("yes_bid") <= max_spread)
+    )
+    rows: dict[str, list[dict[str, Any]]] = {"sell_longshots": [], "buy_favourites": []}
+    for r in panel.iter_rows(named=True):
+        series = r["event_ticker"].rsplit("-", 1)[0]
+        bid, ask = r["yes_bid"], r["yes_ask"]
+        if bid is not None and 0.01 <= bid <= FLB_LONGSHOT_MAX:
+            price = round(1.0 - bid, 4)
+            fee = fees.taker_fee(series, r["decision_ts"], price, 1)
+            rows["sell_longshots"].append(
+                {"date": r["date"], "qty": 1.0, "pnl": (1 - r["y"]) - price - fee}
+            )
+        if ask is not None and FLB_FAVOURITE_MIN <= ask <= 0.99:
+            fee = fees.taker_fee(series, r["decision_ts"], ask, 1)
+            rows["buy_favourites"].append(
+                {"date": r["date"], "qty": 1.0, "pnl": r["y"] - ask - fee}
+            )
+    out = {
+        k: _per_contract_ci(
+            cfg, pl.DataFrame(v, schema={"date": pl.Date, "qty": pl.Float64, "pnl": pl.Float64})
+        )
+        for k, v in rows.items()
+    }
+    out["thresholds"] = {
+        "longshot_max_bid": FLB_LONGSHOT_MAX,
+        "favourite_min_ask": FLB_FAVOURITE_MIN,
+    }
+    return out
+
+
+def unit_breakdowns(cfg: Config, segment: str) -> dict[str, Any]:
+    """Lookahead-free (one contract per signal) results broken down for the paper.
+
+    Replaces the breakdowns that were only available for the superseded forward-looking
+    sizing run: by side, bucket position, entry-price bin, predicted-edge bin, and (holdout)
+    by settlement regime, plus the model-free favourite-longshot benchmark.
+    """
+    unit = pl.read_parquet(cfg.path("results") / f"trades_unit_{segment}.parquet")
+    out: dict[str, Any] = {"segment": segment, "all": _per_contract_ci(cfg, unit)}
+    out["by_side"] = {
+        k: _per_contract_ci(cfg, unit.filter(pl.col("side") == k)) for k in ("yes", "no")
+    }
+    out["by_position"] = {
+        k: _per_contract_ci(cfg, unit.filter(pl.col("position") == k))
+        for k in sorted(unit["position"].unique().to_list())
+    }
+    price_bins = [(0.0, 0.2), (0.2, 0.4), (0.4, 0.6), (0.6, 0.8), (0.8, 1.0)]
+    out["by_price"] = {
+        f"{lo:.1f}-{hi:.1f}": _per_contract_ci(
+            cfg, unit.filter((pl.col("price") >= lo) & (pl.col("price") < hi))
+        )
+        for lo, hi in price_bins
+    }
+    edge_bins = [(0.03, 0.05), (0.05, 0.08), (0.08, 0.12), (0.12, 1.0)]
+    out["by_predicted_edge"] = {}
+    for lo, hi in edge_bins:
+        sub = unit.filter((pl.col("edge") >= lo) & (pl.col("edge") < hi))
+        res = _per_contract_ci(cfg, sub)
+        res["predicted_edge"] = float(sub["edge"].mean()) if sub.height else None  # type: ignore[arg-type]
+        out["by_predicted_edge"][f"{lo:.2f}-{hi:.2f}"] = res
+    if segment == "holdout":
+        out["by_settlement_regime"] = {
+            "nws_before_14aug2026": _per_contract_ci(cfg, unit.filter(pl.col("date") < TWC_SWITCH)),
+            "twc_from_14aug2026": _per_contract_ci(cfg, unit.filter(pl.col("date") >= TWC_SWITCH)),
+        }
+        es = pl.read_parquet(cfg.path("results") / f"event_scores_{segment}.parquet")
+        wide = (
+            es.filter(pl.col("forecaster").is_in(["mkt", "gbm", "blend_gbm"]))
+            .pivot(
+                "forecaster",
+                index=["city", "date", "decision_id", "event_ticker"],
+                values="log_loss",
+            )
+            .drop_nulls()
+        )
+        out["log_loss_by_settlement_regime"] = {
+            name: {
+                "n": sub.height,
+                **{k: float(sub[k].mean()) for k in ("mkt", "gbm", "blend_gbm")},  # type: ignore[arg-type]
+            }
+            for name, sub in (
+                ("nws_before_14aug2026", wide.filter(pl.col("date") < TWC_SWITCH)),
+                ("twc_from_14aug2026", wide.filter(pl.col("date") >= TWC_SWITCH)),
+            )
+        }
+    out["flb_benchmark"] = flb_benchmark(cfg, segment)
+    path = cfg.path("tables") / f"unit_breakdowns_{segment}.json"
+    path.write_text(json.dumps(out, indent=2, default=str) + "\n")
+    return out
+
+
 def unit_by_city_period(cfg: Config) -> pl.DataFrame:
     """Unit-size edge per contract by city and calendar period (descriptive, no selection).
 

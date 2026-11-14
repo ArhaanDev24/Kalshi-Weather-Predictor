@@ -1,0 +1,157 @@
+{
+  "segment": "validation",
+  "all": {
+    "n_trades": 2773,
+    "n_days": 547,
+    "pnl_per_contract": 0.043122971510998906,
+    "pnl_per_contract_lo": 0.022492491906392912,
+    "pnl_per_contract_hi": 0.06278948796369375,
+    "hit_rate": 0.6833754056978002
+  },
+  "by_side": {
+    "yes": {
+      "n_trades": 1178,
+      "n_days": 373,
+      "pnl_per_contract": 0.04502546689303904,
+      "pnl_per_contract_lo": 0.008850541388538543,
+      "pnl_per_contract_hi": 0.08033755251540196,
+      "hit_rate": 0.48217317487266553
+    },
+    "no": {
+      "n_trades": 1595,
+      "n_days": 495,
+      "pnl_per_contract": 0.041717868338557985,
+      "pnl_per_contract_lo": 0.02264174084758624,
+      "pnl_per_contract_hi": 0.06291397605224963,
+      "hit_rate": 0.831974921630094
+    }
+  },
+  "by_position": {
+    "lower_tail": {
+      "n_trades": 215,
+      "n_days": 141,
+      "pnl_per_contract": 0.015581395348837214,
+      "pnl_per_contract_lo": -0.03763013801380139,
+      "pnl_per_contract_hi": 0.08073207282913161,
+      "hit_rate": 0.7488372093023256
+    },
+    "middle": {
+      "n_trades": 1995,
+      "n_days": 450,
+      "pnl_per_contract": 0.04141353383458646,
+      "pnl_per_contract_lo": 0.01775049358393065,
+      "pnl_per_contract_hi": 0.06447887963628932,
+      "hit_rate": 0.6370927318295739
+    },
+    "upper_tail": {
+      "n_trades": 563,
+      "n_days": 330,
+      "pnl_per_contract": 0.05969804618117229,
+      "pnl_per_contract_lo": 0.028040155955999412,
+      "pnl_per_contract_hi": 0.10121194762684124,
+      "hit_rate": 0.822380106571936
+    }
+  },
+  "by_price": {
+    "0.0-0.2": {
+      "n_trades": 103,
+      "n_days": 81,
+      "pnl_per_contract": 0.017864077669902917,
+      "pnl_per_contract_lo": -0.04376775909402883,
+      "pnl_per_contract_hi": 0.09743616452991437,
+      "hit_rate": 0.17475728155339806
+    },
+    "0.2-0.4": {
+      "n_trades": 564,
+      "n_days": 284,
+      "pnl_per_contract": 0.029414893617021258,
+      "pnl_per_contract_lo": -0.026419070774763017,
+      "pnl_per_contract_hi": 0.0731366781598337,
+      "hit_rate": 0.36347517730496454
+    },
+    "0.4-0.6": {
+      "n_trades": 526,
+      "n_days": 267,
+      "pnl_per_contract": 0.06699619771863118,
+      "pnl_per_contract_lo": 0.025805651719520553,
+      "pnl_per_contract_hi": 0.1198584647940839,
+      "hit_rate": 0.5741444866920152
+    },
+    "0.6-0.8": {
+      "n_trades": 622,
+      "n_days": 335,
+      "pnl_per_contract": 0.04652733118971059,
+      "pnl_per_contract_lo": 0.0079245993262556,
+      "pnl_per_contract_hi": 0.08148437499999998,
+      "hit_rate": 0.77491961414791
+    },
+    "0.8-1.0": {
+      "n_trades": 958,
+      "n_days": 386,
+      "pnl_per_contract": 0.03859081419624217,
+      "pnl_per_contract_lo": 0.023420203533826744,
+      "pnl_per_contract_hi": 0.05789245932415519,
+      "hit_rate": 0.9269311064718163
+    }
+  },
+  "by_predicted_edge": {
+    "0.03-0.05": {
+      "n_trades": 1337,
+      "n_days": 429,
+      "pnl_per_contract": 0.022789827973074037,
+      "pnl_per_contract_lo": -0.0031073445909978207,
+      "pnl_per_contract_hi": 0.04497641928942987,
+      "hit_rate": 0.6701570680628273,
+      "predicted_edge": 0.038604728184573306
+    },
+    "0.05-0.08": {
+      "n_trades": 645,
+      "n_days": 312,
+      "pnl_per_contract": 0.062248062015503876,
+      "pnl_per_contract_lo": 0.03546103519113968,
+      "pnl_per_contract_hi": 0.0918370272913262,
+      "hit_rate": 0.6744186046511628,
+      "predicted_edge": 0.06179487453110484
+    },
+    "0.08-0.12": {
+      "n_trades": 206,
+      "n_days": 141,
+      "pnl_per_contract": 0.08155339805825244,
+      "pnl_per_contract_lo": 0.020521821261073464,
+      "pnl_per_contract_hi": 0.15749406136400004,
+      "hit_rate": 0.6941747572815534,
+      "predicted_edge": 0.09467752035403983
+    },
+    "0.12-1.00": {
+      "n_trades": 103,
+      "n_days": 63,
+      "pnl_per_contract": 0.08815533980582524,
+      "pnl_per_contract_lo": -0.02363914565826332,
+      "pnl_per_contract_hi": 0.17453606208155806,
+      "hit_rate": 0.6601941747572816,
+      "predicted_edge": 0.15552936199373266
+    }
+  },
+  "flb_benchmark": {
+    "sell_longshots": {
+      "n_trades": 28519,
+      "n_days": 1044,
+      "pnl_per_contract": -0.025884498053928954,
+      "pnl_per_contract_lo": -0.03024365382680359,
+      "pnl_per_contract_hi": -0.021616027770481213,
+      "hit_rate": 0.9290998983134051
+    },
+    "buy_favourites": {
+      "n_trades": 1291,
+      "n_days": 493,
+      "pnl_per_contract": -0.0252827265685515,
+      "pnl_per_contract_lo": -0.04007756015232819,
+      "pnl_per_contract_hi": -0.011041993461224826,
+      "hit_rate": 0.9217660728117738
+    },
+    "thresholds": {
+      "longshot_max_bid": 0.15,
+      "favourite_min_ask": 0.85
+    }
+  }
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$pagetitle$</title>
+$for(author)$
+<meta name="author" content="$author.name$">
+$endfor$
+<meta name="description" content="$description$">
+$for(css)$
+<link rel="stylesheet" href="$css$">
+$endfor$
+$for(header-includes)$
+$header-includes$
+$endfor$
+</head>
+<body>
+<header class="titlepage">
+  <hr class="title-rule title-rule-top">
+  <h1 class="title">$title$</h1>
+  <hr class="title-rule title-rule-bottom">
+  <div class="authors">
+$for(author)$
+    <div class="author">
+      <div class="author-name">$author.name$</div>
+$for(author.affiliations)$
+      <div class="author-aff">$author.affiliations.name$</div>
+$endfor$
+$if(author.email)$
+      <div class="author-email"><a href="mailto:$author.email$">$author.email$</a></div>
+$endif$
+$if(author.orcid)$
+      <div class="author-orcid">ORCID: <a href="https://orcid.org/$author.orcid$">$author.orcid$</a></div>
+$endif$
+    </div>
+$endfor$
+  </div>
+$if(abstract)$
+  <section class="abstract">
+    <h2 class="abstract-title">Abstract</h2>
+    <div class="abstract-body">
+$abstract$
+    </div>
+$if(keywords)$
+    <p class="keywords"><strong>Keywords:</strong> $for(keywords)$$keywords$$sep$; $endfor$</p>
+$endif$
+$if(jel)$
+    <p class="keywords jel"><strong>JEL codes:</strong> $jel$</p>
+$endif$
+  </section>
+$endif$
+</header>
+<main>
+$body$
+</main>
+</body>
+</html>
