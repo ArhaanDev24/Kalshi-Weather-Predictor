@@ -14,6 +14,8 @@ from early 2025 until Kalshi switched settlement to The Weather Company's data i
 and none after it.
 
 Full write-up: [`reports/report.pdf`](reports/report.pdf) · [`reports/report.html`](reports/report.html) ·
+
+**To run the live simulation and the tests, follow [`RUN_GUIDE.md`](RUN_GUIDE.md).**
 plain-language summary: [`RESULTS.md`](RESULTS.md) · every methodological choice:
 [`DECISIONS.md`](DECISIONS.md).
 
