@@ -120,7 +120,7 @@
   .pill.hold { color: var(--text-2); border: 1px solid var(--border-strong); }
 
   /* ---------- live ---------- */
-  .bets { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .bets { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: start; }
   .bet { padding: 16px 18px; display: grid; gap: 10px; }
   .bet-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
   .bet-market { font-weight: 650; }
@@ -136,6 +136,8 @@
   .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
   .facts dt { color: var(--text-3); }
   .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .caution { font-size: 12.5px; color: var(--text); background: color-mix(in srgb, var(--warn) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: 8px; padding: 8px 10px; }
   .event-head { display: flex; gap: 10px 22px; flex-wrap: wrap; align-items: baseline; }
   .event-meta { color: var(--text-2); font-size: 13px; }
   .event-meta b { color: var(--text); font-weight: 600; }
@@ -382,6 +384,13 @@ function renderLive(st) {
     $("live-bets").innerHTML = st.orders.map((o) => {
       const meta = labels[o.market_ticker] || { label: o.market_ticker, ev: {} };
       const be = o.breakeven_prob;
+      const t = o.track;
+      let caution = "";
+      if (t && t.n && t.pnl_per_contract < 0) {
+        caution = `<div class="caution" role="note"><b>Caution.</b> Past bets at this stated chance lost money (${cents(t.pnl_per_contract)} per contract): they won ${pct(t.won)}, below the ${pct(t.stated)} stated.</div>`;
+      } else if (t && t.n && t.won_hi < be) {
+        caution = `<div class="caution" role="note"><b>Caution.</b> Past bets at this stated chance won ${pct(t.won)} (up to ${pct(t.won_hi, 0)}), below this bet's break-even of ${pct(be)}.</div>`;
+      }
       return `<article class="card bet">
         <div class="bet-top">
           <div><div class="bet-market">${esc(meta.ev.city || "")} · high on ${esc(meta.ev.date || o.date)}</div>
@@ -399,7 +408,7 @@ function renderLive(st) {
           <dt>If it wins</dt><dd class="pos">${usd(o.if_right)}</dd>
           <dt>If it loses</dt><dd class="neg">${usd(o.if_wrong)}</dd>
           <dt>Fee</dt><dd>${usd(o.fee, false)}</dd>
-        </dl></article>`;
+        </dl>${caution}</article>`;
     }).join("");
   }
 
