@@ -433,3 +433,11 @@ daily P&L over the validation calendar, and apply White's Reality Check and Hans
 against a benchmark of zero profit with a stationary bootstrap (mean block 7 days, 2,000
 resamples, seed from config). Hansen's consistent p-value is the headline. Nothing is
 selected or changed as a result, and the holdout is not used.
+
+**Outcome.** Over 1,045 validation days and all 186 variants: Hansen's consistent SPA
+p = 0.18 (lower 0.14, upper/Reality Check 0.19); with mean block lengths of 1, 5, 10, 20 and 31
+days the consistent p-value is 0.12 to 0.21. The best variant (blend_gbm, 2-cent threshold,
+fees set to zero) earns 3.4c per contract; the frozen strategy ranks 36th of 186 by mean daily
+P&L. The validation search therefore shows no significant edge once it is accounted for. The
+implementation (kwe.backtest.spa) is tested on synthetic searches; a cross-check against the
+`arch` package's SPA was attempted but not run in this session.

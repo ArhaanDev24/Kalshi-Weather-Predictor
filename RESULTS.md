@@ -61,8 +61,8 @@ did not begin with my holdout period. It is uneven: Los Angeles and Miami are cl
 in both periods, Chicago is flat throughout. Because pooling six cities gives a Sharpe ratio of
 4.5, I repeated the leak checks there (shuffled forecasts lose money, early exit loses money, and
 delaying every forecast six more hours leaves +3.7 and +3.9 cents) and found no leak. All seven cities share
-one calendar, so this is about twenty-two months of evidence, not several independent years.
-**After the switch to The Weather Company's settlement data on 14 August 2026, the six-city edge disappears (+0.4c [-1.9c, +3.1c] on 699 trades) while NYC's holds (+6.8c [+0.1c, +13.7c] on 220).** Model-free favourite-longshot rules earn nothing in any period, so the edge is not that bias in disguise (DECISIONS D-033).
+one calendar, so this is about nineteen months of evidence, not several independent years.
+**After the switch to The Weather Company's settlement data on 14 August 2026, the six-city edge disappears (+0.4c [-1.9c, +3.1c] on 699 trades) while NYC's holds (+6.8c [+0.1c, +13.7c] on 220).** Model-free favourite-longshot rules lose money on validation and break even on the holdout, so the edge is not that bias in disguise (DECISIONS D-033). Across all 186 variants of the validation search, re-run at one contract per signal, the best is not significant once the search is accounted for (Hansen's SPA p = 0.18; D-034).
 
 **8. I caught a flaw in my own first backtest.**
 The first version capped trade size at a share of the volume traded in the hour *after* each
@@ -102,7 +102,8 @@ records each decision time at the first run after it and logs how late that run 
 > vs. 1.10) yet omits model information (encompassing weight 0.28, 95% CI [0.12, 0.43]); found
 > and corrected a sizing lookahead in my own backtest, replacing an inflated +$6,287 holdout
 > P&L with a lookahead-free +5.8¢ per contract [2.5¢, 9.3¢]; NYC validation does not confirm
-> it, but six untouched cities replicate it out-of-sample (+4.0¢ [2.2¢, 5.7¢]).
+> it, and six untouched cities replicate it out-of-sample (+4.0¢ [+2.2¢, +5.7¢]) only until
+> the August 2026 change of settlement source.
 
 ## Project summary (three bullets)
 
@@ -116,7 +117,8 @@ records each decision time at the first run after it and logs how late that run 
   while pricing new observations before they reach a public feed.
 * **Backtest honesty:** fills at the actual ask with dated fees and event-level Kelly sizing;
   186 variants counted in a Deflated Sharpe Ratio; block-bootstrap intervals; three leak
-  tests; a pre-registered correction of a forward-looking liquidity cap; result of +1.3¢
+  tests; a correction of a forward-looking liquidity cap, committed before the holdout was re-run; result of +1.3¢
   [−3.1¢, +4.3¢] per contract on validation and +5.8¢ [+2.5¢, +9.3¢] on the holdout, which
   survived a five-part leak investigation, and replicated out-of-sample in six other cities
-  (+4.9¢ [+2.7¢, +7.2¢] in Jan-Oct 2025 and +4.0¢ [+2.2¢, +5.7¢] since); no edge in 2023-24.
+  (+4.9¢ [+2.7¢, +7.2¢] in Jan-Oct 2025 and +4.0¢ [+2.2¢, +5.7¢] since), but not after the
+  August 2026 settlement change (+0.4¢ [−1.9¢, +3.1¢]); no edge in 2023-24.

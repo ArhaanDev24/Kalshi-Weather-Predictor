@@ -49,6 +49,10 @@ def ci(est: float, lo: float, hi: float, fmt: str = "{:.3f}") -> str:
     return f"{fmt.format(est)} [{fmt.format(lo)}, {fmt.format(hi)}]"
 
 
+def pval(p: float) -> str:
+    return "<0.001" if p < 0.0005 else f"{p:.3f}"
+
+
 def money(x: float) -> str:
     return f"-${abs(x):,.0f}" if x < 0 else f"${x:,.0f}"
 
@@ -57,6 +61,47 @@ def md_table(header: list[str], rows: list[list[str]]) -> str:
     out = ["| " + " | ".join(header) + " |", "|" + "|".join(["---"] * len(header)) + "|"]
     out += ["| " + " | ".join(r) + " |" for r in rows]
     return "\n".join(out)
+
+
+COVERAGE_NAMES = {
+    "kalshi events": "Kalshi events",
+    "kalshi exhaustive ladders": "Kalshi complete bucket ladders",
+    "kalshi hourly bid/ask candles": "Kalshi hourly bid/ask candles",
+    "kalshi 1-min bid/ask candles": "Kalshi 1-minute candles (holdout only)",
+    "label: kalshi result": "Label: Kalshi result",
+    "label: kalshi expiration_value": "Label: Kalshi settlement value",
+    "label: NWS CLI (IEM)": "Label: NWS climate report",
+    "label: integer tmax_f": "Label: integer daily high",
+    "forecast: mos_gfs (IEM)": "GFS MOS",
+    "forecast: mos_nam (IEM)": "NAM MOS",
+    "forecast: mos_nbs (IEM)": "NBM text bulletin",
+    "forecast: ecmwf_ifs025 (Open-Meteo previous runs)": "ECMWF IFS (Open-Meteo)",
+    "forecast: gem_seamless (Open-Meteo previous runs)": "GEM (Open-Meteo)",
+    "forecast: gfs_seamless (Open-Meteo previous runs)": "GFS (Open-Meteo)",
+    "forecast: icon_seamless (Open-Meteo previous runs)": "ICON (Open-Meteo)",
+    "obs: METAR temperature": "METAR temperature",
+    "obs: 6-hour max group": "METAR 6-hour maximum",
+}
+
+
+def coverage_table() -> str:
+    t = csv("coverage.csv")
+    if t is None:
+        return "_not available_"
+    rows = []
+    for r in t.iter_rows(named=True):
+        if r["source"] not in COVERAGE_NAMES:  # e.g. the ensemble API, which has no archive
+            continue
+        rows.append(
+            [
+                COVERAGE_NAMES[r["source"]],
+                str(r["first_date"]),
+                str(r["last_date"]),
+                f"{int(r['days_in_market_range']):,}",
+                f"{float(r['missing_pct']):.1f}",
+            ]
+        )
+    return md_table(["Source", "First", "Last", "Days", "Missing %"], rows)
 
 
 def skill_table(seg: str) -> str:
@@ -118,11 +163,13 @@ def dm_table(seg: str, model: str) -> str:
                 f"{g['mean_b'][0]:.3f}",
                 f"{g['mean_diff'][0]:+.3f}",
                 f"{g['stat'][0]:+.2f}",
-                f"{g['p_value'][0]:.3f}",
+                pval(g["p_value"][0]),
                 f"{int(g['n'][0])}",
             ]
         )
-    return md_table(["Decision time", "Model", "Market", "Diff", "DM stat", "p", "days"], rows)
+    return md_table(
+        ["Decision time", "Model", "Market", "Model − market", "DM stat", "p", "Days"], rows
+    )
 
 
 def enc_table(seg: str, model: str) -> str:
@@ -138,7 +185,7 @@ def enc_table(seg: str, model: str) -> str:
             [
                 d,
                 ci(v["model"]["coef"], v["model"]["lo"], v["model"]["hi"], "{:.2f}"),
-                f"{v['model']['p_value']:.3f}",
+                pval(v["model"]["p_value"]),
                 ci(v["market"]["coef"], v["market"]["lo"], v["market"]["hi"], "{:.2f}"),
                 str(v["n_clusters"]),
             ]
@@ -242,16 +289,7 @@ def context() -> dict[str, str]:
         c[f"dm_table_{seg}"] = dm_table(seg, primary)
         c[f"enc_table_{seg}"] = enc_table(seg, primary)
     c["bt_table"] = bt_table()
-    c["coverage_table"] = simple_csv_table(
-        "coverage.csv",
-        {
-            "source": ("Source", "{}"),
-            "first_date": ("First", "{}"),
-            "last_date": ("Last", "{}"),
-            "days_in_market_range": ("Days", "{}"),
-            "missing_pct": ("Missing %", "{}"),
-        },
-    )
+    c["coverage_table"] = coverage_table()
     c["bt_position_holdout"] = simple_csv_table(
         "bt_by_position_holdout.csv",
         {
@@ -283,6 +321,19 @@ def context() -> dict[str, str]:
     )
     c["fl_bins_validation"] = simple_csv_table(
         "favourite_longshot_bins_validation.csv",
+        {
+            "bin_lo": ("Price from", "{:.2f}"),
+            "bin_hi": ("to", "{:.2f}"),
+            "n": ("n", "{}"),
+            "mean_price": ("Mean price", "{:.3f}"),
+            "mean_outcome": ("Outcome freq.", "{:.3f}"),
+            "outcome_minus_price": ("Diff", "{:+.3f}"),
+            "lo": ("lo", "{:+.3f}"),
+            "hi": ("hi", "{:+.3f}"),
+        },
+    )
+    c["fl_bins_holdout"] = simple_csv_table(
+        "favourite_longshot_bins_holdout.csv",
         {
             "bin_lo": ("Price from", "{:.2f}"),
             "bin_hi": ("to", "{:.2f}"),
@@ -331,10 +382,28 @@ def number_citations(text: str) -> str:
     for i, k in enumerate(order, 1):
         e = db[k]
         txt = e["text"] if isinstance(e, dict) else e
-        dagger = "^†^ " if isinstance(e, dict) and e.get("nonpeer") else ""
+        dagger = "<sup>†</sup> " if isinstance(e, dict) and e.get("nonpeer") else ""
         items.append(f'<li><span class="refnum">[{i}]</span>{dagger}{" ".join(txt.split())}</li>')
     refs = '<ol class="refs">\n' + "\n".join(items) + "\n</ol>"
     return body.replace("{{references}}", refs)
+
+
+def number_floats(text: str) -> str:
+    """Prefix figure captions with "Figure n:" and table captions with "Table n:"."""
+    fig = iter(range(1, 1000))
+    text = re.sub(
+        r"^!\[(?!Figure \d)(.+?)\]\(",
+        lambda m: f"![Figure {next(fig)}: {m.group(1)}](",
+        text,
+        flags=re.M,
+    )
+    tab = iter(range(1, 1000))
+    return re.sub(
+        r"^: (?!Table \d)(\S.*)$",
+        lambda m: f": Table {next(tab)}: {m.group(1)}",
+        text,
+        flags=re.M,
+    )
 
 
 def build() -> Path:
@@ -348,6 +417,7 @@ def build() -> Path:
         r"\{\{(\w+)\}\}", lambda m: m.group(0) if m.group(1) in keep else ctx[m.group(1)], template
     )
     out = number_citations(out)
+    out = number_floats(out)
     path = HERE / "report.qmd"
     path.write_text(out)
     return path

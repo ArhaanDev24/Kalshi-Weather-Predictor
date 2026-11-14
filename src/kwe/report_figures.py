@@ -97,8 +97,8 @@ def style() -> None:
             "grid.linewidth": 0.8,
             "axes.spines.top": False,
             "axes.spines.right": False,
-            "font.size": 9,
-            "axes.titlesize": 10,
+            "font.size": 10.5,
+            "axes.titlesize": 11,
             "axes.titleweight": "bold",
             "axes.titlelocation": "left",
             "legend.frameon": False,
@@ -163,7 +163,7 @@ def _line_with_ci(
             xytext=(6, 0),
             textcoords="offset points",
             va="center",
-            fontsize=8,
+            fontsize=9,
             color=INK_2,
         )
 
@@ -199,7 +199,7 @@ def fig_skill(cfg: Config) -> None:
             )
         _lead_axis(ax, leads)
     axes[0].set_ylabel("CRPSS (1 = perfect, 0 = climatology)")
-    axes[0].legend(loc="upper left", fontsize=8)
+    axes[0].legend(loc="upper left", fontsize=9)
     _save(cfg, fig, "fig1_skill")
 
 
@@ -230,7 +230,7 @@ def fig_vs_market(cfg: Config) -> None:
             )
         _lead_axis(ax, leads)
     axes[0].set_ylabel("multi-category log loss (lower is better)")
-    axes[0].legend(loc="lower left", fontsize=8)
+    axes[0].legend(loc="lower left", fontsize=9)
     _save(cfg, fig, "fig2_model_vs_market")
 
 
@@ -254,7 +254,7 @@ def fig_reliability(cfg: Config) -> None:
         ax.set_xlim(0, 1)
         ax.set_ylim(0, 1)
     axes[0].set_ylabel("observed frequency")
-    axes[0].legend(loc="upper left", fontsize=8)
+    axes[0].legend(loc="upper left", fontsize=9)
     _save(cfg, fig, "fig3_reliability")
 
 
@@ -327,7 +327,7 @@ def fig_encompassing(cfg: Config, model: str) -> None:
         ax.set_xticks(range(len(leads)), leads)
         ax.set_xlabel("decision time")
     axes[0].set_ylabel("logit coefficient (95% CI, event-clustered)")
-    axes[0].legend(loc="upper left", fontsize=8)
+    axes[0].legend(loc="upper left", fontsize=9)
     _save(cfg, fig, "fig5_encompassing")
 
 
@@ -381,7 +381,7 @@ def fig_equity(cfg: Config) -> None:
                 textcoords="offset points",
                 ha="right",
                 va="bottom",
-                fontsize=7.5,
+                fontsize=8.5,
                 color=INK_2,
             )
         ax.annotate(
@@ -390,7 +390,7 @@ def fig_equity(cfg: Config) -> None:
             xytext=(6, 0),
             textcoords="offset points",
             va="center",
-            fontsize=8,
+            fontsize=9,
             color=INK_2,
         )
         ax.set_ylabel("dollars (one contract per signal)")
@@ -427,7 +427,7 @@ def fig_sensitivity(cfg: Config) -> None:
                     f"{z[i, j]:,.0f}",
                     ha="center",
                     va="center",
-                    fontsize=7,
+                    fontsize=8,
                     color=SURFACE if z[i, j] < -0.5 * vmax else INK,
                 )
         ax.set_title(f"fees x{f:g}")

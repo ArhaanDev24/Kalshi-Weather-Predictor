@@ -1437,8 +1437,18 @@ def search_spa(cfg: Config) -> dict[str, Any]:
         )
         log.info("spa.variant", i=i, of=len(registry), trades=n)
     x = np.column_stack(series)
+    pl.DataFrame(x, schema=[f"v{i}" for i in range(x.shape[1])]).with_columns(
+        date=pl.Series(cal)
+    ).write_parquet(cfg.path("results") / "spa_daily_pnl_validation.parquet")
     e = cfg.evaluation
     res = spa_test(x, reps=e.bootstrap_reps, mean_block=float(e.block_days), seed=cfg.seed)
+    res["block_sensitivity"] = {
+        str(b): {
+            k: spa_test(x, reps=e.bootstrap_reps, mean_block=float(b), seed=cfg.seed)[k]
+            for k in ("p_consistent", "p_reality_check")
+        }
+        for b in (1, 5, 10, 20, 31)
+    }
     best = rows[res["best_variant"]] if res["n_variants_dropped_constant"] == 0 else None
     frozen = json.loads(frozen_path(cfg).read_text())
     frozen_id = f"{frozen['signal']}|edge_threshold={frozen['edge_threshold']}"

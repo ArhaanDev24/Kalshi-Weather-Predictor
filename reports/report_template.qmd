@@ -72,8 +72,8 @@ lead times, and operational "maximum temperature" guidance targets a daytime win
 to 7 p.m. local standard time for MOS). Settlement instead uses the maximum over the whole
 climate day, midnight to midnight local standard time. Crosier [@crosier2026] reports that the
 settlement high fell outside the daytime window on 4.6% of city-days; Section 8 finds that
-the high falls in the first two hours of the climate day on about 8% of NYC days (a broader
-definition) and that the model is weakest on those days. Here the climate-day maximum is
+the high falls in the first two hours of the climate day on about 8% of NYC validation days (a
+broader definition) and that the model is weakest on those days. Here the climate-day maximum is
 modelled directly, as a distribution over whole degrees Fahrenheit, which reflects the
 rounding of station observations [@rhines2015].
 
@@ -134,7 +134,7 @@ global-model forecasts from Open-Meteo's Previous Runs API.
 
 {{coverage_table}}
 
-: Data coverage for NYC relative to the 1,925-day calendar span of Kalshi's NYC series (August 2021 to November 2026).
+: Data coverage for NYC: first and last date, days available and share missing within the span of Kalshi's NYC series (August 2021 to November 2026). One-minute candles were ingested only for the holdout, hence the 80% missing. Open-Meteo's ensemble API keeps only about 92 days and could not be used.
 
 **Labels.** The label is Kalshi's own settled result. {{labels_sentence}}
 
@@ -163,7 +163,7 @@ time.
 
 **Sample split.** Locked before any model was fit: training warm-up to 21 Dec 2022;
 validation 22 Dec 2022 to 31 Oct 2025 (all selection and tuning); holdout 1 Nov 2025 to
-10 Nov 2026 (375 days, 19.5% of dates), evaluated once ({{holdout_log_sentence}}).
+10 Nov 2026 (375 days, 19.5% of dates), {{holdout_log_sentence}}.
 
 ## Models
 
@@ -189,6 +189,24 @@ The running maximum of same-day observations is a floor on the settlement value,
 perfectly hard one: before the holdout the official high settled below the highest METAR
 temperature on 0.6% of days, so 1% of the mass is kept below the floor.
 
+**Settings.** The GBM fits 19 quantiles (5% to 95%) with 8 leaves, 150 trees, a learning
+rate of 0.05 and at least 30 observations per leaf; EMOS is fitted on the trailing 730 days.
+No hyperparameter was tuned: these values were set before the first fit and used for every
+model, city and period.
+
+**Model-market blend.** The trading signal combines the model's bucket probability
+*p*^m^ and the market's normalised mid *p*^k^ on the log-odds scale,
+
+::: {.equation}
+logit *p*^b^ = *α* + *β*~m~ logit *p*^m^ + *β*~k~ logit *p*^k^,
+:::
+
+and renormalises the result over the event's buckets. The coefficients are those of the
+encompassing regression of Section 6.3, estimated separately for each decision time on
+earlier events only: they are refitted every 30 days on snapshots dated at least two days
+before the fold (so that their outcomes were known), require at least 150 past events, and
+for the holdout use validation and earlier holdout data.
+
 ## Results
 
 ### RQ1: How skilful is a post-processed forecast?
@@ -199,11 +217,13 @@ temperature on 0.6% of days, so 1% of the mass is kept below the floor.
 
 {{skill_table_holdout}}
 
-: Holdout: same table, evaluated once.
+: Holdout (1 Nov 2025 to 10 Nov 2026): CRPS in °F (skill vs. climatology in parentheses), by decision time.
 
 {{rq1_text}}
 
 ![{{fig1_caption}}](figures/fig1_skill.png)
+
+![{{fig9_caption}}](figures/fig9_pit.png)
 
 ### RQ2: How well calibrated is the market?
 
@@ -213,11 +233,15 @@ temperature on 0.6% of days, so 1% of the mass is kept below the floor.
 
 : Validation: outcome frequency minus mid price by price bin, with block-bootstrap 95% intervals.
 
+{{fl_bins_holdout}}
+
+: Holdout: outcome frequency minus mid price by price bin, with block-bootstrap 95% intervals.
+
 ![{{fig3_caption}}](figures/fig3_reliability.png)
 
 ![{{fig4_caption}}](figures/fig4_favourite_longshot.png)
 
-### RQ3: Who knows what?
+### RQ3: Does the market encompass the model?
 
 The market is scored as a forecaster with the same metrics, on the same events and at the
 same timestamps as the models (only snapshots where every bucket has a two-sided quote no
@@ -229,11 +253,11 @@ wider than 30 cents count as a market forecast).
 
 {{market_table_holdout}}
 
-: Holdout: same table.
+: Holdout: multi-category log loss [95% CI] of each forecaster on the same events and timestamps; lower is better.
 
 {{dm_table_holdout}}
 
-: Holdout: Diebold-Mariano test of the primary model ({{primary}}) against the market on daily mean log loss, HAC standard errors. Negative difference favours the model.
+: Holdout: Diebold-Mariano test of the primary model ({{primary}}) against the market on daily mean log loss, HAC standard errors. Positive differences favour the market.
 
 {{enc_table_holdout}}
 
@@ -251,7 +275,7 @@ wider than 30 cents count as a market forecast).
 
 ![{{fig6_caption}}](figures/fig6_event_study.png)
 
-### RQ5: Is there money in it after costs?
+### RQ5: Is the model's information worth trading after costs?
 
 The strategy buys YES at the ask, or NO at one minus the bid, when the signal's probability
 exceeds the all-in cost (price plus fee) by a threshold, and holds to settlement. Dollar
@@ -295,6 +319,13 @@ look) and the committed result tables. `make setup && make all` reproduces the t
 
 This research received no external funding. All analysis used public, unauthenticated data,
 and the paper-trading software described here never places orders.
+
+## Licence {.unnumbered}
+
+© 2026 Arhaan Khan. This work is licensed under a Creative Commons Attribution 4.0
+International License (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. The
+licence covers the text and figures, all of which are the author's own; the underlying
+market and weather data remain subject to their providers' terms.
 
 ## References {.unnumbered}
 

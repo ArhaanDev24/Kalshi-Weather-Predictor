@@ -10,7 +10,8 @@ trading only.
 every lead time, but the model still knows something the price does not; whether that is
 worth money is unsettled, with no demonstrable edge over 2023-25 and a small one in the most
 recent year. Six other cities, run with the NYC strategy unchanged, show the same small edge
-from early 2025 onward.
+from early 2025 until Kalshi switched settlement to The Weather Company's data in August 2026,
+and none after it.
 
 Full write-up: [`reports/report.pdf`](reports/report.pdf) · [`reports/report.html`](reports/report.html) ·
 plain-language summary: [`RESULTS.md`](RESULTS.md) · every methodological choice:
@@ -49,9 +50,9 @@ So the edge is not confined to the last twelve months: it is there at the same s
 uneven: Los Angeles and Miami are clearly positive in both periods, Chicago in neither. The
 pooled Sharpe ratio since November 2025 is 4.5 [2.5, 6.7], high enough that I re-ran the leak
 checks on these cities (shuffled forecasts, late quotes, early exit, and every forecast delayed
-six more hours, which leaves +3.7c [+1.8c, +5.6c] and +3.9c [+2.3c, +5.6c]); none found a leak. All seven cities share one calendar, so this is about twenty-two months of
+six more hours, which leaves +3.7c [+1.8c, +5.6c] and +3.9c [+2.3c, +5.6c]); none found a leak. All seven cities share one calendar, so this is about nineteen months of
 evidence replicated across stations, not several independent years.
-**After the switch to The Weather Company's settlement data on 14 August 2026, the six-city edge disappears (+0.4c [-1.9c, +3.1c] on 699 trades) while NYC's holds (+6.8c [+0.1c, +13.7c] on 220).** Model-free favourite-longshot rules earn nothing in any period, so the edge is not that bias in disguise (DECISIONS D-033).
+**After the switch to The Weather Company's settlement data on 14 August 2026, the six-city edge disappears (+0.4c [-1.9c, +3.1c] on 699 trades) while NYC's holds (+6.8c [+0.1c, +13.7c] on 220).** Model-free favourite-longshot rules lose money on validation and break even on the holdout, so the edge is not that bias in disguise (DECISIONS D-033). Across all 186 variants of the validation search, re-run at one contract per signal, the best is not significant once the search is accounted for (Hansen's SPA p = 0.18; D-034).
 
 Things to know before quoting any of this:
 
@@ -63,8 +64,8 @@ Things to know before quoting any of this:
   used volume traded *after* each decision, which scaled up the trades that later did well.
   That run showed +$6,287 on the holdout; it is biased upward and is reported only for the
   record. The correction was written down and committed before the holdout was re-examined.
-* **The holdout was therefore looked at four times** (original run, corrected sizing,
-  latency stress, early-exit test), each logged in `reports/tables/holdout_log.json`, with no parameter chosen
+* **The holdout was therefore looked at five times** (original run, corrected sizing,
+  latency stress, early-exit test, breakdowns for the preprint revision), each logged in `reports/tables/holdout_log.json`, with no parameter chosen
   on it.
 * **Label quality:** Kalshi's settlement and the NWS climate report disagreed on 1 of 1,917
   cross-checked days (0.05%), a preliminary-vs-final report.
