@@ -17,7 +17,8 @@ Full write-up: [`reports/report.pdf`](reports/report.pdf) · [`reports/report.ht
 plain-language summary: [`RESULTS.md`](RESULTS.md) · every methodological choice:
 [`DECISIONS.md`](DECISIONS.md).
 
-**To run the live simulation and the tests, follow [`RUN_GUIDE.md`](RUN_GUIDE.md).**
+**To run the simulator (live markets and a replay of the recorded history) and the tests,
+follow [`RUN_GUIDE.md`](RUN_GUIDE.md).**
 
 
 ## Headline results
