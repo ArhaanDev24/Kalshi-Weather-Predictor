@@ -31,6 +31,7 @@ from kwe.backtest.engine import BtParams, run_backtest
 from kwe.config import ROOT, Config, load_config
 from kwe.log import get_logger
 from kwe.markets.fees import FeeSchedule, fee_per_contract_approx
+from kwe.pipeline_analysis import win_rate_by_confidence
 
 log = get_logger(__name__)
 
@@ -407,6 +408,8 @@ class Replay:
                         "qty": tr["qty"],
                         "price": tr["price"],
                         "fee": tr["fee"],
+                        "win_prob": tr["p_model"],
+                        "edge": tr["edge"],
                     },
                     "held": held_by.get(r["market_ticker"], []),
                     # The outcome is only shown once the event's climate day is over.
@@ -441,6 +444,21 @@ class Replay:
             "hit_rate": float((settled["pnl"] > 0).mean()) if settled.height else None,  # type: ignore[arg-type]
             "open_positions": upto.height - settled.height,
         }
+        # Track record known at this moment: only bets whose events had already settled.
+        bands: list[dict[str, Any]] = win_rate_by_confidence(settled)
+        track: dict[str, Any] = {"n_trades": settled.height, "bands": bands}
+        for bk in buckets:
+            if bk["trade"] is not None:
+                p_win = bk["trade"]["win_prob"]
+                bk["trade"]["track"] = next(
+                    (
+                        x
+                        for x in bands
+                        if x["band"][0] <= p_win < x["band"][1]
+                        or (x["band"][1] >= 1.0 and p_win >= x["band"][0])
+                    ),
+                    None,
+                )
         tape = [
             {
                 "time": r["decision_ts"].astimezone(run.tz).strftime("%Y-%m-%d %H:%M"),
@@ -449,6 +467,7 @@ class Replay:
                 "qty": r["qty"],
                 "price": r["price"],
                 "edge": r["edge"],
+                "win_prob": r["p_model"],
                 "pnl": r["pnl"] if r["date"] < today else None,
             }
             for r in upto.tail(14).reverse().iter_rows(named=True)
@@ -482,6 +501,7 @@ class Replay:
             "guidance": guidance,
             "stats": stats,
             "tape": tape,
+            "track_record": track,
             "last_settled": last_settled,
             "cum_date": str(today),
         }

@@ -5,342 +5,459 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kalshi Weather Edge Simulator</title>
 <style>
-  /* Default: the blue DOS-era screen (CGA palette). ?theme=green gives a green phosphor CRT. */
+  /* Design tokens. Dark is the default; light follows the OS or the theme button. */
   :root {
-    --page: #00003a;
-    --bg: #0000aa;
-    --bg-edge: #000088;
-    --bezel: #5555ff;
-    --fg: #c8c8c8;
-    --hi: #ffffff;
-    --dim: #55ffff;
-    --amber: #ffff55;
-    --red: #ff5555;
-    --ink: #0000aa;
-    --glow: rgba(255, 255, 255, 0.22);
-    --scan: rgba(0, 0, 40, 0.20);
+    color-scheme: dark;
+    --bg: #0e1014;
+    --surface: #161920;
+    --surface-2: #1c2029;
+    --surface-3: #232836;
+    --border: #2a303c;
+    --border-strong: #3a4252;
+    --text: #e9ebef;
+    --text-2: #a8afbc;
+    --text-3: #757d8c;
+    --accent: #3987e5;          /* series 1, validated on dark */
+    --accent-ink: #ffffff;
+    --series-2: #d95926;        /* series 2, validated on dark */
+    --pos: #3fb950;
+    --neg: #f0605a;
+    --warn: #fab219;
+    --focus: #8ab4ff;
+    --shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 24px rgba(0,0,0,0.25);
   }
-  :root[data-theme="green"] {
-    --page: #000;
-    --bg: #0a140c;
-    --bg-edge: #020302;
-    --bezel: #123a1d;
-    --fg: #35e06a;
-    --hi: #b6ffcb;
-    --dim: #1f8a43;
-    --amber: #ffb000;
-    --red: #ff5a4d;
-    --ink: #031006;
-    --glow: rgba(53, 224, 106, 0.45);
-    --scan: rgba(0, 0, 0, 0.28);
+  @media (prefers-color-scheme: light) {
+    :root:where(:not([data-theme="dark"])) {
+      color-scheme: light;
+      --bg: #f4f5f7; --surface: #ffffff; --surface-2: #f6f7f9; --surface-3: #eceef2;
+      --border: #e1e4ea; --border-strong: #c9ced8;
+      --text: #12151a; --text-2: #4a5160; --text-3: #6b7280;
+      --accent: #2a78d6; --series-2: #eb6834;
+      --pos: #1a7f37; --neg: #c62f2f; --warn: #9a6700; --focus: #2a78d6;
+      --shadow: 0 1px 2px rgba(16,24,40,0.06), 0 1px 3px rgba(16,24,40,0.08);
+    }
   }
-
-  /* ---------- app chrome ---------- */
-  .tabs { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; position: relative; z-index: 3; flex-wrap: wrap; }
-  .tab { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--dim); padding: 2px 12px; cursor: pointer; }
-  .tab[aria-selected="true"] { background: var(--hi); color: var(--ink); border-color: var(--hi); font-weight: 700; }
-  .tab:disabled { opacity: .45; cursor: not-allowed; }
-  .brand { color: var(--hi); font-weight: 700; margin-right: auto; text-shadow: 0 0 6px var(--glow); }
-  .view[hidden] { display: none; }
-  .controls { position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 10px; }
-  .controls label { color: var(--dim); display: inline-flex; gap: 6px; align-items: center; }
-  .controls select, .controls input, .controls button {
-    font: inherit; font-size: 14px; color: var(--hi); background: var(--bg-edge); border: 1px solid var(--dim);
-    padding: 2px 6px; border-radius: 0;
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f4f5f7; --surface: #ffffff; --surface-2: #f6f7f9; --surface-3: #eceef2;
+    --border: #e1e4ea; --border-strong: #c9ced8;
+    --text: #12151a; --text-2: #4a5160; --text-3: #6b7280;
+    --accent: #2a78d6; --series-2: #eb6834;
+    --pos: #1a7f37; --neg: #c62f2f; --warn: #9a6700; --focus: #2a78d6;
+    --shadow: 0 1px 2px rgba(16,24,40,0.06), 0 1px 3px rgba(16,24,40,0.08);
   }
-  .controls input[type="number"] { width: 5.5em; }
-  .controls button { cursor: pointer; min-width: 2.6em; }
-  .controls button.primary { background: var(--amber); color: #1a1000; border-color: var(--amber); font-weight: 700; }
-  .controls button[aria-pressed="true"] { background: var(--hi); color: var(--ink); }
-  .controls select:focus-visible, .controls input:focus-visible, .controls button:focus-visible, .tab:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
-  .scrub { position: relative; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
-  .scrub input[type="range"] { flex: 1; accent-color: var(--amber); }
-  .scrub .pos { color: var(--dim); min-width: 13ch; text-align: right; }
-  .charts { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 6px 0 4px; }
-  .chart { border: 1px solid var(--dim); padding: 6px 8px 4px; }
-  .chart h3 { margin: 0 0 4px; font-size: 13px; color: var(--hi); font-weight: 700; letter-spacing: .02em; }
-  .chart canvas { width: 100%; height: 190px; display: block; }
-  .chart .legend { font-size: 12px; color: var(--dim); }
-  @media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
-
   * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; background: var(--page); }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
   body {
-    color: var(--fg);
-    font-family: "IBM Plex Mono", "DejaVu Sans Mono", "Cascadia Mono", Menlo, Consolas,
-      "Courier New", monospace;
-    font-size: 15px;
-    line-height: 1.35;
-    padding: 16px;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  .crt {
-    position: relative;
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 22px 24px 28px;
-    background: radial-gradient(ellipse at center, var(--bg) 0%, var(--bg) 62%, var(--bg-edge) 100%);
-    border: 2px solid var(--bezel);
-    border-radius: 18px;
-    box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.55), 0 0 60px var(--glow),
-      inset 0 0 70px rgba(0, 0, 0, 0.45);
-    overflow: hidden;
+  .num, td, .kpi .value { font-variant-numeric: tabular-nums; }
+  .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12.5px; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+  /* ---------- header ---------- */
+  .app-header {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+    padding: 12px 24px; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
   }
-  /* scanlines */
-  .crt::before {
-    content: "";
-    position: absolute; inset: 0;
-    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px,
-      var(--scan) 3px, rgba(0,0,0,0) 4px);
-    pointer-events: none;
-    z-index: 2;
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 6px; background: var(--accent); display: grid; place-items: center; color: var(--accent-ink); font-weight: 700; font-size: 13px; }
+  .brand-name { font-weight: 650; font-size: 15px; letter-spacing: -0.01em; }
+  .brand-sub { color: var(--text-3); font-size: 12px; }
+  .segmented { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+  .segmented button {
+    font: inherit; font-weight: 550; color: var(--text-2); background: transparent; border: 0; border-radius: 6px;
+    padding: 6px 16px; cursor: pointer;
   }
-  .scroll { overflow-x: auto; position: relative; z-index: 1; }
-  pre {
-    margin: 0;
-    font: inherit;
-    white-space: pre;
-    text-shadow: 0 0 6px var(--glow);
-    min-width: max-content;
+  .segmented button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .segmented button:disabled { opacity: .4; cursor: not-allowed; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2);
+    border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; background: var(--surface); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+  .dot.ok { background: var(--pos); } .dot.busy { background: var(--warn); } .dot.err { background: var(--neg); }
+  .icon-btn { font: inherit; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+
+  main { max-width: 1320px; margin: 0 auto; padding: 18px 24px 48px; }
+  .notice { color: var(--text-3); font-size: 12.5px; margin: 0 0 16px; }
+  .notice strong { color: var(--text-2); font-weight: 600; }
+
+  /* ---------- cards ---------- */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+  .card-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 14px 18px 0; }
+  .card-title { font-size: 14px; font-weight: 650; margin: 0; }
+  .card-sub { color: var(--text-3); font-size: 12.5px; }
+  .card-body { padding: 12px 18px 16px; }
+  .section-title { font-size: 13px; font-weight: 650; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; margin: 26px 0 10px; }
+  .grid { display: grid; gap: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { padding: 12px 16px; }
+  .kpi .label { color: var(--text-3); font-size: 12px; }
+  .kpi .value { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; margin-top: 2px; }
+  .kpi .meta { color: var(--text-3); font-size: 12px; margin-top: 2px; }
+  .pos { color: var(--pos); } .neg { color: var(--neg); } .muted { color: var(--text-3); }
+
+  /* ---------- tables ---------- */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: right; font-weight: 550; color: var(--text-3); font-size: 12px; padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--surface-2); }
+  td.left, th.left { text-align: left; }
+  .prob { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .meter { width: 70px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+  .meter > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; }
+  .pill.buy { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+  .pill.won { background: color-mix(in srgb, var(--pos) 18%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--pos) 55%, transparent); }
+  .pill.lost { color: var(--text-3); border: 1px solid var(--border); }
+  .pill.pending { color: var(--text-3); border: 1px dashed var(--border-strong); }
+  .pill.hold { color: var(--text-2); border: 1px solid var(--border-strong); }
+
+  /* ---------- live ---------- */
+  .bets { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .bet { padding: 16px 18px; display: grid; gap: 10px; }
+  .bet-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .bet-market { font-weight: 650; }
+  .bet-ticker { color: var(--text-3); }
+  .bet-action { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .chance { text-align: right; }
+  .chance .big { font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+  .chance .lbl { color: var(--text-3); font-size: 12px; }
+  .gauge { position: relative; height: 10px; background: var(--surface-3); border-radius: 5px; }
+  .gauge > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 5px; }
+  .gauge > b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
+  .gauge-legend { display: flex; justify-content: space-between; color: var(--text-3); font-size: 12px; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+  .facts dt { color: var(--text-3); }
+  .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .event-head { display: flex; gap: 10px 22px; flex-wrap: wrap; align-items: baseline; }
+  .event-meta { color: var(--text-2); font-size: 13px; }
+  .event-meta b { color: var(--text); font-weight: 600; }
+  .empty { color: var(--text-3); padding: 18px; text-align: center; }
+  details.log summary { cursor: pointer; color: var(--text-2); }
+  details.log pre { margin: 10px 0 0; font: 12px/1.5 "JetBrains Mono", Menlo, Consolas, monospace; color: var(--text-2); white-space: pre-wrap; }
+
+  /* ---------- replay ---------- */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; padding: 14px 18px; }
+  .field { display: grid; gap: 4px; }
+  .field > span { color: var(--text-3); font-size: 12px; }
+  select, input[type="number"], input[type="date"] {
+    font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong);
+    border-radius: 8px; padding: 6px 10px; min-height: 34px;
   }
-  .hi { color: var(--hi); font-weight: 700; }
-  .dim { color: var(--dim); }
-  .amber { color: var(--amber); }
-  .red { color: var(--red); }
-  .inv { background: var(--hi); color: var(--ink); text-shadow: none; font-weight: 700; }
-  .inv.amber { background: var(--amber); color: #1a1000; }
-  .inv.red { background: var(--red); color: #1a0200; }
-  .cursor { animation: blink 1.05s steps(1) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  @keyframes flicker { 0%, 100% { opacity: 1; } 48% { opacity: 0.985; } 50% { opacity: 0.94; } 52% { opacity: 0.99; } }
-  .crt { animation: flicker 6s infinite; }
-  @media (prefers-reduced-motion: reduce) {
-    .crt, .cursor { animation: none; }
-  }
+  input[type="number"] { width: 90px; }
+  .btn { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong);
+    border-radius: 8px; padding: 6px 14px; min-height: 34px; cursor: pointer; }
+  .btn:hover { background: var(--surface-3); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.icon { min-width: 38px; padding: 6px 10px; }
+  .transport { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--border); }
+  .scrub { flex: 1 1 320px; display: flex; align-items: center; gap: 12px; }
+  .scrub input { flex: 1; accent-color: var(--accent); }
+  .scrub .pos-label { color: var(--text-3); font-size: 12.5px; min-width: 110px; text-align: right; }
+  .replay-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; }
+  .replay-grid.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .replay-grid > *, .grid > *, .kpis > *, .bets > * { min-width: 0; }
+  .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  @media (max-width: 1000px) { .replay-grid.even, .two-col { grid-template-columns: 1fr; } }
+  select { max-width: 100%; }
+  @media (max-width: 1000px) { .replay-grid { grid-template-columns: 1fr; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .chips span { font-size: 12px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; }
+  .chips span b { color: var(--text); font-weight: 600; }
+  .chart-box { position: relative; }
+  .chart-box canvas { width: 100%; height: 240px; display: block; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--text-2); font-size: 12px; margin-top: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .legend i.line { height: 2px; vertical-align: 3px; }
+  .tooltip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: var(--shadow); min-width: 150px; z-index: 5; }
+  .tooltip .t-head { color: var(--text-3); font-size: 12px; margin-bottom: 4px; }
+  .tooltip .t-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .tooltip .t-row b { font-weight: 650; }
+  .tooltip .key { width: 12px; height: 2px; display: inline-block; margin-right: 6px; vertical-align: 3px; }
   @media (max-width: 640px) {
-    body { font-size: 12px; padding: 8px; }
-    .crt { padding: 14px 12px 18px; border-radius: 12px; }
+    .app-header { padding: 10px 16px; } main { padding: 14px 16px 40px; }
+    .bets { grid-template-columns: 1fr; }
+    .scrub { flex-basis: 100%; }
+    .toolbar .field, .toolbar .field select { width: 100%; }
+    .kpis { grid-template-columns: 1fr 1fr; }
+    .chance .big { font-size: 24px; }
   }
 </style>
 </head>
 <body>
-<div class="crt">
-  <nav class="tabs" role="tablist" aria-label="Mode">
-    <span class="brand">KALSHI WEATHER EDGE // SIMULATOR</span>
-    <button class="tab" role="tab" id="tab-live" aria-selected="true" aria-controls="view-live">F1 LIVE</button>
-    <button class="tab" role="tab" id="tab-replay" aria-selected="false" aria-controls="view-replay">F2 REPLAY</button>
-  </nav>
-  <section class="view" id="view-live" role="tabpanel" aria-labelledby="tab-live">
-    <div class="scroll"><pre id="screen">BOOTING ...</pre></div>
-  </section>
-  <section class="view" id="view-replay" role="tabpanel" aria-labelledby="tab-replay" hidden>
-    <form class="controls" id="run-form" autocomplete="off">
-      <label>City <select id="r-city"></select></label>
-      <label>Period <select id="r-seg">
-        <option value="holdout">Holdout (Nov 2025 - Nov 2026)</option>
-        <option value="validation">Validation (Dec 2022 - Oct 2025)</option>
-        <option value="both">Both</option></select></label>
-      <label>Signal <select id="r-signal"></select></label>
-      <label>Threshold <input id="r-thr" type="number" min="0" max="30" step="0.5" value="3"> ¢</label>
-      <label>Sizing <select id="r-sizing"></select></label>
-      <button type="submit" class="primary" id="r-run">RUN</button>
-      <button type="button" id="r-frozen" title="Reset to the paper's frozen strategy">FROZEN</button>
-    </form>
-    <div class="controls" aria-label="Playback">
-      <button type="button" id="b-start" title="First (Home)">|&lt;</button>
-      <button type="button" id="b-back" title="Previous decision (Left)">&lt;</button>
-      <button type="button" id="b-play" class="primary" title="Play / pause (Space)" aria-pressed="false">PLAY</button>
-      <button type="button" id="b-fwd" title="Next decision (Right)">&gt;</button>
-      <button type="button" id="b-end" title="Last (End)">&gt;|</button>
-      <label>Speed <select id="b-speed">
-        <option value="1">1 decision/s</option><option value="3">3/s</option><option value="6" selected>6/s</option>
-        <option value="12">12/s</option><option value="25">25/s</option></select></label>
-      <label>Go to date <input id="b-date" type="date"></label>
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">KW</div>
+    <div><div class="brand-name">Kalshi Weather Edge</div><div class="brand-sub">Market simulator · read-only</div></div>
+  </div>
+  <div class="segmented" role="tablist" aria-label="Mode">
+    <button role="tab" id="tab-live" aria-selected="true" aria-controls="view-live">Live</button>
+    <button role="tab" id="tab-replay" aria-selected="false" aria-controls="view-replay">Replay</button>
+  </div>
+  <span class="chip" id="status-chip"><span class="dot" id="status-dot"></span><span id="status-text">Connecting</span></span>
+  <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch colour theme">Theme</button>
+</header>
+
+<main>
+  <p class="notice"><strong>READ-ONLY.</strong> No orders are ever placed. Prices come from Kalshi's public market data; forecasts from NWS, the Iowa Environmental Mesonet and Open-Meteo. Win chances are model estimates, shown next to how often past bets at the same confidence actually won.</p>
+
+  <!-- ================================================================ LIVE -->
+  <section id="view-live" role="tabpanel" aria-labelledby="tab-live">
+    <div class="kpis" id="live-kpis"></div>
+    <h2 class="section-title">Recommended bets</h2>
+    <div class="bets" id="live-bets"></div>
+    <h2 class="section-title">Open markets</h2>
+    <div class="grid" id="live-events"></div>
+    <div class="two-col" id="live-lower">
+      <div class="card"><div class="card-head"><h3 class="card-title">How reliable are the win chances?</h3><span class="card-sub" id="track-sub"></span></div>
+        <div class="card-body table-wrap" id="track-table"></div></div>
+      <div class="card"><div class="card-head"><h3 class="card-title">Session blotter</h3><span class="card-sub">simulated fills at the ask, marked at the bid, this session only</span></div>
+        <div class="card-body table-wrap" id="blotter"></div></div>
     </div>
-    <div class="scrub"><input id="b-scrub" type="range" min="0" max="0" value="0" aria-label="Position in replay"><span class="pos" id="b-pos">0 / 0</span></div>
-    <div class="scroll"><pre id="replay-top">select a city and period, then RUN</pre></div>
-    <div class="charts">
-      <div class="chart"><h3>Forecast distribution at this decision</h3><canvas id="c-dist" width="560" height="190"></canvas>
-        <div class="legend">bars: model probability per °F · boxes: market price per bucket · line: observed max so far</div></div>
-      <div class="chart"><h3>Cumulative P&amp;L of settled trades</h3><canvas id="c-eq" width="560" height="190"></canvas>
-        <div class="legend">dollars, by settlement date; only results known at this point are shown</div></div>
-    </div>
-    <div class="scroll"><pre id="replay-bottom"></pre></div>
+    <div class="card" style="margin-top:16px"><div class="card-body"><details class="log"><summary>Activity log</summary><pre id="log"></pre></details></div></div>
   </section>
-</div>
+
+  <!-- ============================================================== REPLAY -->
+  <section id="view-replay" role="tabpanel" aria-labelledby="tab-replay" hidden>
+    <div class="card" style="margin-bottom:16px">
+      <form class="toolbar" id="run-form" autocomplete="off">
+        <label class="field"><span>City</span><select id="r-city"></select></label>
+        <label class="field"><span>Period</span><select id="r-seg">
+          <option value="holdout">Holdout · Nov 2025 – Nov 2026</option>
+          <option value="validation">Validation · Dec 2022 – Oct 2025</option>
+          <option value="both">Both periods</option></select></label>
+        <label class="field"><span>Signal</span><select id="r-signal"></select></label>
+        <label class="field"><span>Edge threshold (¢)</span><input id="r-thr" type="number" min="0" max="30" step="0.5" value="3"></label>
+        <label class="field"><span>Position size</span><select id="r-sizing"></select></label>
+        <button type="submit" class="btn primary">Run</button>
+        <button type="button" class="btn" id="r-frozen" title="Restore the paper's frozen strategy">Paper settings</button>
+      </form>
+      <div class="transport" role="group" aria-label="Playback">
+        <button type="button" class="btn icon" id="b-start" aria-label="First decision (Home)">⏮</button>
+        <button type="button" class="btn icon" id="b-back" aria-label="Previous decision (Left arrow)">◀</button>
+        <button type="button" class="btn primary" id="b-play" aria-pressed="false" style="min-width:86px">▶ Play</button>
+        <button type="button" class="btn icon" id="b-fwd" aria-label="Next decision (Right arrow)">▶</button>
+        <button type="button" class="btn icon" id="b-end" aria-label="Last decision (End)">⏭</button>
+        <label class="field" style="grid-auto-flow:column;align-items:center;gap:8px"><span>Speed</span><select id="b-speed">
+          <option value="1">1 / s</option><option value="3">3 / s</option><option value="6" selected>6 / s</option>
+          <option value="12">12 / s</option><option value="25">25 / s</option></select></label>
+        <label class="field" style="grid-auto-flow:column;align-items:center;gap:8px"><span>Go to</span><input id="b-date" type="date"></label>
+        <div class="scrub"><input id="b-scrub" type="range" min="0" max="0" value="0" aria-label="Position in replay"><span class="pos-label" id="b-pos">0 / 0</span></div>
+      </div>
+    </div>
+    <div id="replay-msg" class="notice"></div>
+    <div class="kpis" id="r-kpis"></div>
+    <div class="card">
+      <div class="card-head"><h3 class="card-title" id="r-event">Market at this decision</h3><span class="card-sub" id="r-event-sub"></span></div>
+      <div class="card-body">
+        <div class="chips" id="r-inputs"></div>
+        <div class="table-wrap" id="r-ladder"></div>
+      </div>
+    </div>
+    <div class="replay-grid even" style="margin-top:16px">
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Forecast distribution</h3><span class="card-sub">daily high, °F</span></div>
+        <div class="card-body">
+          <div class="chart-box"><canvas id="c-dist" aria-label="Model probability per degree and market price per bucket"></canvas><div class="tooltip" id="tt-dist" hidden></div></div>
+          <div class="legend"><span><i style="background:var(--accent)"></i>Model probability per °F</span><span><i style="background:transparent;border:2px solid var(--series-2)"></i>Market price per bucket, per °F</span><span><i class="line" style="background:var(--text-2)"></i>Observed max so far</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Cumulative P&amp;L of settled bets</h3><span class="card-sub">dollars · only results known at this point</span></div>
+        <div class="card-body"><div class="chart-box"><canvas id="c-eq" aria-label="Cumulative profit and loss"></canvas><div class="tooltip" id="tt-eq" hidden></div></div>
+          <div class="legend"><span><i class="line" style="background:var(--accent)"></i>Cumulative P&amp;L</span><span><i class="line" style="background:var(--warn)"></i>Switch to The Weather Company settlement (14 Aug 2026)</span></div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px"><div class="card-head"><h3 class="card-title">Trade tape</h3><span class="card-sub">most recent first · result shown once the event settles</span></div>
+      <div class="card-body table-wrap" id="r-tape"></div></div>
+    <div class="replay-grid" style="margin-top:16px;grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
+      <div class="card"><div class="card-head"><h3 class="card-title">Last settled day</h3></div><div class="card-body" id="r-last"></div></div>
+      <div class="card"><div class="card-head"><h3 class="card-title">Track record so far</h3><span class="card-sub">how often bets at each stated win chance won, using only bets settled before this moment</span></div>
+        <div class="card-body table-wrap" id="r-track"></div></div>
+    </div>
+  </section>
+</main>
+
 <script>
 "use strict";
-if (new URLSearchParams(location.search).get("theme") === "green") document.documentElement.dataset.theme = "green";
-const W = 112;
-const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-const span = (cls, s) => `<span class="${cls}">${esc(s)}</span>`;
-const padR = (s, n) => String(s).padEnd(n).slice(0, Math.max(n, String(s).length));
-const padL = (s, n) => String(s).padStart(n);
-const rule = (ch = "─") => span("dim", ch.repeat(W));
-const px = (v) => (v == null ? "  -- " : v.toFixed(2));
-const pct = (v) => (v == null ? "  --" : (v * 100).toFixed(1).padStart(5));
-const cents = (v) => (v == null ? "   --" : ((v >= 0 ? "+" : "") + (v * 100).toFixed(1)).padStart(6));
-const money = (v) => (v == null ? "--" : (v < 0 ? "-$" : "+$") + Math.abs(v).toFixed(2));
-const ago = (iso, now) => {
-  if (!iso) return "never";
-  const s = Math.max(0, Math.round((now - new Date(iso)) / 1000));
-  return s < 90 ? `${s}s ago` : `${Math.round(s / 60)}m ago`;
-};
-const bar = (p, n = 16) => {
-  const k = Math.max(0, Math.min(n, Math.round((p || 0) * n)));
-  return "█".repeat(k) + "░".repeat(n - k);
-};
-
-let last = null, failed = 0;
-
-function render(st, offline) {
-  const now = new Date(st.now);
-  const L = [];
-  const clock = now.toISOString().replace("T", " ").slice(0, 19) + " UTC";
-  const title = "LIVE // REAL-TIME KALSHI ORDER BOOKS";
-  L.push(span("hi", title) + " ".repeat(Math.max(1, W - title.length - clock.length)) + span("hi", clock));
-  L.push(span("inv amber", " READ-ONLY ") + " " + span("amber", "no orders are ever placed. hypothetical fills only."));
-  L.push(span("dim", `signal ${st.signal} · threshold ${(st.edge_threshold * 100).toFixed(1)}c after fees · ` +
-    `${st.kelly_fraction}x Kelly on $${Number(st.bankroll).toLocaleString()} · fills capped at displayed depth`));
-  const cls = offline ? "inv red" : st.status === "LIVE" ? "inv" : st.status.startsWith("ERROR") ? "inv red" : "inv amber";
-  L.push(span(cls, ` ${offline ? "NO LINK TO WATCHER" : st.status} `) +
-    `  books ${ago(st.books_asof, now)} (every ${st.refresh_s}s)  ·  model ${ago(st.model_asof, now)} ` +
-    `(every ${Math.round(st.model_refresh_s / 60)}m)`);
-  L.push(rule("═"));
-
-  if (!st.events.length) {
-    L.push("");
-    L.push(st.status === "LIVE"
-      ? span("amber", "  no open events could be priced. see the log below.")
-      : "  fetching forecasts and observations and refitting the model. this takes a minute or two ...");
-    L.push("");
-  }
-  for (const ev of st.events) {
-    L.push("");
-    L.push(span("hi", `> ${ev.event_ticker}`) + `   ${ev.city}   settles on the high of ${ev.date}`);
-    L.push(`  model high ${span("hi", ev.pmf_mean.toFixed(1) + "°F")} ± ${ev.pmf_std.toFixed(1)}` +
-      `   raw guidance mean ${ev.guidance_mean == null ? "--" : ev.guidance_mean.toFixed(1) + "°F"}` +
-      (ev.guidance_n ? ` (${ev.guidance_n} sources)` : "") +
-      `   observed max so far ${ev.obs_max == null ? "--" : span("hi", Math.round(ev.obs_max) + "°F")}`);
-    L.push(span("dim", `  blend weights of decision time "${ev.decision_id}" (between decision times this is indicative only)`));
-    L.push("");
-    L.push(span("dim", "  BUCKET      BID    ASK   SIZE b/a     MKT%  MODEL%  BLEND%  BLEND                EDGE Y  EDGE N   SIGNAL"));
-    for (const b of ev.buckets) {
-      const size = `${Math.round(b.bid_size)}/${Math.round(b.ask_size)}`;
-      const ey = b.edge_yes, en = b.edge_no;
-      const ecls = (e) => (e != null && e > st.edge_threshold ? "amber" : e != null && e < 0 ? "dim" : "");
-      let row = "  " + span("hi", padR(b.label + "°", 9)) + "  " + px(b.bid) + "   " + px(b.ask) + "   " +
-        padR(size, 11) + pct(b.p_market) + "   " + pct(b.p_model) + "   " + pct(b.p_signal) + "  " +
-        span("dim", "") + bar(b.p_signal) + "    " +
-        span(ecls(ey), cents(ey)) + "  " + span(ecls(en), cents(en)) + "   ";
-      row += b.action ? span("inv amber", ` ${b.action} `) : span("dim", "·");
-      L.push(row);
-    }
-    for (const n of ev.notes) L.push("  " + span("amber", "! " + n.replace(ev.event_ticker + ": ", "")));
-  }
-
-  L.push("");
-  L.push(rule());
-  L.push(span("hi", "ORDERS THE STRATEGY WOULD SEND RIGHT NOW") + span("dim", "   (edge in cents per contract after fees)"));
-  if (!st.orders.length) L.push(span("dim", "  none. no bucket clears the threshold at the current asks."));
-  for (const o of st.orders) {
-    L.push("  " + span("amber", `BUY ${o.side.toUpperCase().padEnd(3)} ${padL(Math.round(o.qty), 4)} x ${padR(o.market_ticker, 28)}`) +
-      ` @ ${o.price.toFixed(2)}  fee $${o.fee.toFixed(2)}  edge ${cents(o.edge).trim()}c  depth ${Math.round(o.displayed_depth)}` +
-      (o.qty < o.qty_desired ? span("dim", `  (wanted ${Math.round(o.qty_desired)})`) : ""));
-  }
-
-  L.push("");
-  L.push(rule());
-  L.push(span("hi", "SESSION BLOTTER") + span("dim", "   simulated, this session only"));
-  L.push(span("dim", "  one fill per signal per decision time, at the ask. marked at the bid, before any exit fee."));
-  if (!st.positions.length) {
-    L.push(span("dim", "  empty. a line appears here the first time a signal clears the threshold."));
-  } else {
-    L.push(span("dim", "  OPENED    SIDE   QTY  MARKET                        ENTRY   MARK       P&L"));
-    for (const p of st.positions) {
-      const t = new Date(p.opened).toISOString().slice(11, 19);
-      const pc = p.pnl == null ? "" : p.pnl >= 0 ? "hi" : "red";
-      L.push(`  ${t}  ${padR(p.side.toUpperCase(), 4)} ${padL(Math.round(p.qty), 5)}  ${padR(p.market_ticker, 28)}  ` +
-        `${p.price.toFixed(2)}   ${px(p.mark)}  ` + span(pc, padL(money(p.pnl), 9)));
-    }
-    const tc = st.pnl_total >= 0 ? "hi" : "red";
-    L.push("  " + " ".repeat(52) + span("dim", "SESSION P&L  ") + span(tc, padL(money(st.pnl_total), 9)));
-  }
-
-  L.push("");
-  L.push(rule());
-  L.push(span("hi", "LOG"));
-  for (const line of st.log.slice(-12)) {
-    const c = line.includes("ERROR") ? "red" : line.includes("SIM FILL") ? "amber" : "dim";
-    L.push("  " + span(c, line));
-  }
-  L.push("");
-  L.push(`> ${span("cursor", "█")}`);
-  document.getElementById("screen").innerHTML = L.join("\n");
-}
-
-async function poll() {
-  try {
-    const r = await fetch("/api/state", { cache: "no-store" });
-    last = await r.json();
-    failed = 0;
-    render(last, false);
-  } catch (e) {
-    failed += 1;
-    if (last && failed > 2) render(last, true);
-  }
-}
-
-/* ===================================================================== app */
-let INFO = { live: true, replay: false };
-let liveTimer = null;
-function startLive() {
-  if (liveTimer || !INFO.live) return;
-  poll();
-  liveTimer = setInterval(poll, 2000);
-}
-function showTab(name) {
-  for (const t of ["live", "replay"]) {
-    document.getElementById("tab-" + t).setAttribute("aria-selected", String(t === name));
-    document.getElementById("view-" + t).hidden = t !== name;
-  }
-  if (name === "live") startLive();
-  if (name === "replay") replayInit();
-  history.replaceState(null, "", name === "replay" ? "#replay" : "#live");
-}
-document.getElementById("tab-live").onclick = () => showTab("live");
-document.getElementById("tab-replay").onclick = () => showTab("replay");
-
-/* ================================================================== replay */
+/* ------------------------------------------------------------- utilities */
 const $ = (id) => document.getElementById(id);
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const R = { meta: null, run: null, i: 0, n: 0, frame: null, timer: null, busy: false, inited: false };
-const RW = 112;
-const rrule = (ch = "─") => span("dim", ch.repeat(RW));
-const dollars = (v) => (v == null ? "--" : (v < 0 ? "-$" : "$") + Math.abs(v).toFixed(2));
-const centsC = (v) => (v == null ? "--" : (v >= 0 ? "+" : "") + (v * 100).toFixed(1) + "c");
-const pct0 = (v) => (v == null ? "--" : (v * 100).toFixed(0) + "%");
-const num1 = (v) => (v == null ? "--" : Number(v).toFixed(1));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (v, d = 1) => (v == null ? "–" : (v * 100).toFixed(d) + "%");
+const price = (v) => (v == null ? "–" : (v * 100).toFixed(0) + "¢");
+const cents = (v, d = 1) => (v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(d) + "¢");
+const usd = (v, signed = true) => (v == null ? "–" : (v < 0 ? "−$" : signed ? "+$" : "$") + Math.abs(v).toFixed(2));
+const signCls = (v) => (v == null ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "");
+const bucket = (s) => String(s).replace("<=", "≤ ").replace(">=", "≥ ") + (/[°]$/.test(s) ? "" : "°");
+const ago = (iso) => {
+  if (!iso) return "never";
+  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+  return s < 90 ? `${s}s ago` : `${Math.round(s / 60)} min ago`;
+};
+const meter = (p) => `<span class="prob"><span class="num">${pct(p)}</span><span class="meter" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, (p || 0) * 100)).toFixed(1)}%"></i></span></span>`;
+function kpi(label, value, meta = "", cls = "") {
+  return `<div class="card kpi"><div class="label">${esc(label)}</div><div class="value ${cls}">${value}</div>${meta ? `<div class="meta">${meta}</div>` : ""}</div>`;
+}
+function trackLine(t) {
+  if (!t || !t.n) return "no past bets at this confidence yet";
+  const lo = (t.band[0] * 100).toFixed(0), hi = (t.band[1] * 100).toFixed(0);
+  return `past bets stated ${lo}–${hi}% won <b>${pct(t.won)}</b> (95% CI ${pct(t.won_lo, 0)}–${pct(t.won_hi, 0)}, ${t.n.toLocaleString()} bets)`;
+}
+function trackTable(tr) {
+  if (!tr || !tr.bands) return `<div class="empty">no track record available</div>`;
+  const rows = tr.bands.map((b) => `<tr><td>${(b.band[0] * 100).toFixed(0)}–${(b.band[1] * 100).toFixed(0)}%</td>
+    <td>${b.n.toLocaleString()}</td><td>${pct(b.stated)}</td><td><b>${pct(b.won)}</b></td>
+    <td class="muted">${b.n ? pct(b.won_lo, 0) + "–" + pct(b.won_hi, 0) : "–"}</td>
+    <td class="${signCls(b.pnl_per_contract)}">${cents(b.pnl_per_contract)}</td></tr>`).join("");
+  return `<table><thead><tr><th scope="col">Stated win chance</th><th scope="col">Bets</th><th scope="col">Avg stated</th><th scope="col">Actually won</th><th scope="col">95% CI</th><th scope="col">P&amp;L / contract</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function setStatus(text, kind) {
+  $("status-text").textContent = text;
+  $("status-dot").className = "dot " + (kind || "");
+}
 
+/* ----------------------------------------------------------------- theme */
+(() => {
+  let saved = null;
+  try { saved = localStorage.getItem("kwe-theme"); } catch (e) { /* storage unavailable */ }
+  if (saved) document.documentElement.dataset.theme = saved;
+  $("theme-btn").onclick = () => {
+    const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark");
+    const next = dark ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("kwe-theme", next); } catch (e) { /* ignore */ }
+    if (R.frame) { drawDist(); drawEquity(); }
+  };
+})();
+
+/* ================================================================== LIVE */
+let INFO = { live: true, replay: false };
+let liveTimer = null, liveFails = 0, lastLive = null;
+
+async function pollLive() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.statusText);
+    lastLive = await r.json();
+    liveFails = 0;
+    renderLive(lastLive);
+  } catch (e) {
+    liveFails += 1;
+    if (liveFails > 2) setStatus("Connection lost", "err");
+  }
+}
+function startLive() {
+  if (liveTimer || !INFO.live) return;
+  pollLive();
+  liveTimer = setInterval(pollLive, 2000);
+}
+
+function renderLive(st) {
+  const ok = st.status === "LIVE", err = String(st.status).startsWith("ERROR");
+  if (!$("view-live").hidden) setStatus(ok ? `Live · books ${ago(st.books_asof)}` : err ? "Error, retrying" : "Fitting model", ok ? "ok" : err ? "err" : "busy");
+  const nOrders = st.orders.length;
+  $("live-kpis").innerHTML =
+    kpi("Market data", ok ? "Live" : esc(st.status), `order books ${ago(st.books_asof)} · every ${st.refresh_s}s`) +
+    kpi("Forecast model", st.model_asof ? "Fitted" : "Fitting", `refit ${ago(st.model_asof)} · every ${Math.round(st.model_refresh_s / 60)} min`) +
+    kpi("Strategy", `${(st.edge_threshold * 100).toFixed(1)}¢ edge`, esc(st.signal) + " · after fees") +
+    kpi("Recommended bets", String(nOrders), nOrders ? "see below" : "none clear the threshold now") +
+    kpi("Session P&L", `<span class="${signCls(st.pnl_total)}">${usd(st.pnl_total)}</span>`, "simulated, marked at the bid");
+
+  // Recommended bets
+  const labels = {};
+  for (const ev of st.events) for (const b of ev.buckets) labels[b.ticker] = { label: b.label, ev };
+  if (!nOrders) {
+    $("live-bets").innerHTML = `<div class="card empty" style="grid-column:1/-1">${ok ? "No bet clears the strategy's edge threshold at the current prices." : "Waiting for the first model fit (one to two minutes)."}</div>`;
+  } else {
+    $("live-bets").innerHTML = st.orders.map((o) => {
+      const meta = labels[o.market_ticker] || { label: o.market_ticker, ev: {} };
+      const be = o.breakeven_prob;
+      return `<article class="card bet">
+        <div class="bet-top">
+          <div><div class="bet-market">${esc(meta.ev.city || "")} · high on ${esc(meta.ev.date || o.date)}</div>
+            <div class="bet-ticker mono">${esc(o.market_ticker)}</div>
+            <div class="bet-action" style="margin-top:6px">Buy ${o.side.toUpperCase()} on ${esc(bucket(meta.label))} at ${price(o.price)}</div></div>
+          <div class="chance"><div class="big">${pct(o.win_prob, 0)}</div><div class="lbl">chance this bet wins</div></div>
+        </div>
+        <div><div class="gauge" role="img" aria-label="Win chance ${pct(o.win_prob)} against break-even ${pct(be)}"><i style="width:${(o.win_prob * 100).toFixed(1)}%"></i><b style="left:calc(${(be * 100).toFixed(1)}% - 1px)"></b></div>
+          <div class="gauge-legend"><span>0%</span><span>break-even ${pct(be)} (price + fee)</span><span>100%</span></div></div>
+        <dl class="facts">
+          <dt>Track record</dt><dd>${trackLine(o.track)}</dd>
+          <dt>Model alone</dt><dd>${pct(o.model_prob)} chance</dd>
+          <dt>Expected value</dt><dd class="${signCls(o.ev_per_contract)}">${cents(o.ev_per_contract)} per contract</dd>
+          <dt>Size</dt><dd>${o.qty.toLocaleString()} contracts${o.qty < o.qty_desired ? ` <span class="muted">(${Math.round(o.displayed_depth)} shown at this price; wanted ${Math.round(o.qty_desired)})</span>` : ""}</dd>
+          <dt>If it wins</dt><dd class="pos">${usd(o.if_right)}</dd>
+          <dt>If it loses</dt><dd class="neg">${usd(o.if_wrong)}</dd>
+          <dt>Fee</dt><dd>${usd(o.fee, false)}</dd>
+        </dl></article>`;
+    }).join("");
+  }
+
+  // Open markets
+  if (!st.events.length) {
+    $("live-events").innerHTML = `<div class="card empty">${ok ? "No open event could be priced. See the activity log." : "Fetching forecasts and observations and fitting the model…"}</div>`;
+  } else {
+    $("live-events").innerHTML = st.events.map((ev) => {
+      const rows = ev.buckets.map((b) => {
+        const rec = b.rec ? `<span class="pill buy">Buy ${b.rec.side.toUpperCase()} ${b.rec.qty} @ ${price(b.rec.price)} · ${pct(b.rec.win_prob, 0)} win</span>` : `<span class="muted">–</span>`;
+        return `<tr><td><b>${esc(bucket(b.label))}</b></td><td>${price(b.bid)}</td><td>${price(b.ask)}</td>
+          <td class="muted">${Math.round(b.bid_size).toLocaleString()} / ${Math.round(b.ask_size).toLocaleString()}</td>
+          <td>${pct(b.p_market)}</td><td>${pct(b.p_model)}</td><td>${meter(b.p_signal)}</td>
+          <td class="${b.edge_yes > st.edge_threshold ? "pos" : "muted"}">${cents(b.edge_yes)}</td>
+          <td class="${b.edge_no > st.edge_threshold ? "pos" : "muted"}">${cents(b.edge_no)}</td><td>${rec}</td></tr>`;
+      }).join("");
+      const notes = ev.notes.map((n) => `<div class="muted" style="margin-top:8px">${esc(n.replace(ev.event_ticker + ": ", ""))}</div>`).join("");
+      return `<div class="card"><div class="card-head"><h3 class="card-title">${esc(ev.city)} · daily high on ${esc(ev.date)}</h3><span class="card-sub mono">${esc(ev.event_ticker)}</span></div>
+        <div class="card-body">
+          <div class="event-head event-meta">
+            <span>Model forecast <b>${ev.pmf_mean.toFixed(1)}°F ± ${ev.pmf_std.toFixed(1)}</b></span>
+            <span>Guidance mean <b>${ev.guidance_mean == null ? "–" : ev.guidance_mean.toFixed(1) + "°F"}</b>${ev.guidance_n ? ` (${ev.guidance_n} models)` : ""}</span>
+            <span>Observed max so far <b>${ev.obs_max == null ? "–" : Math.round(ev.obs_max) + "°F"}</b></span>
+            <span class="muted">blend weights of decision time ${esc(ev.decision_id)}</span>
+          </div>
+          <div class="table-wrap" style="margin-top:10px"><table>
+            <thead><tr><th scope="col">Bucket</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Size bid / ask</th>
+              <th scope="col">Market</th><th scope="col">Model</th><th scope="col">Strategy chance (YES)</th><th scope="col">Edge YES</th><th scope="col">Edge NO</th><th scope="col">Recommendation</th></tr></thead>
+            <tbody>${rows}</tbody></table></div>${notes}
+        </div></div>`;
+    }).join("");
+  }
+
+  $("track-sub").textContent = st.track_record ? `${st.track_record.n_trades.toLocaleString()} past bets, ${st.track_record.first_date} to ${st.track_record.last_date}` : "";
+  $("track-table").innerHTML = trackTable(st.track_record);
+  $("blotter").innerHTML = st.positions.length ? `<table><thead><tr><th scope="col">Opened</th><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Qty</th><th scope="col">Entry</th><th scope="col">Mark</th><th scope="col">P&amp;L</th></tr></thead><tbody>${
+    st.positions.map((p) => `<tr><td>${new Date(p.opened).toLocaleTimeString()}</td><td class="left mono">${esc(p.market_ticker)}</td><td>${p.side.toUpperCase()}</td><td>${p.qty}</td><td>${price(p.price)}</td><td>${price(p.mark)}</td><td class="${signCls(p.pnl)}">${usd(p.pnl)}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty">No simulated fills this session yet.</div>`;
+  $("log").textContent = st.log.slice(-40).join("\n");
+}
+
+/* ================================================================ REPLAY */
+const R = { meta: null, run: null, i: 0, n: 0, frame: null, timer: null, busy: false, inited: false };
 async function api(path) {
   const r = await fetch(path, { cache: "no-store" });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
-
 async function replayInit() {
   if (R.inited) return;
   R.inited = true;
-  try {
-    R.meta = await api("/api/replay/meta");
-  } catch (e) {
-    $("replay-top").innerHTML = span("red", "REPLAY UNAVAILABLE: " + e.message) + "\n\n" +
-      span("dim", "Build the bundle of recorded data first:  uv run kwe sim-bundle  (needs the pipeline outputs)\n" +
-        "or copy a replay bundle into data/sim/ and restart.");
+  try { R.meta = await api("/api/replay/meta"); }
+  catch (e) {
+    $("replay-msg").innerHTML = `<b>Replay unavailable:</b> ${esc(e.message)}. Put the recorded-data bundle in <span class="mono">data/sim/</span> (or run <span class="mono">uv run kwe sim-bundle</span>) and restart.`;
     return;
   }
-  const cs = $("r-city");
-  for (const c of R.meta.cities) cs.add(new Option(c.name, c.id));
+  for (const c of R.meta.cities) $("r-city").add(new Option(c.name, c.id));
   for (const [k, v] of Object.entries(R.meta.signals)) $("r-signal").add(new Option(v, k));
   for (const [k, v] of Object.entries(R.meta.sizing)) $("r-sizing").add(new Option(v, k));
   setFrozen();
@@ -356,25 +473,22 @@ $("run-form").onsubmit = (e) => { e.preventDefault(); runReplay(); };
 
 async function runReplay() {
   stop();
-  const q = new URLSearchParams({
-    city: $("r-city").value, segment: $("r-seg").value, signal: $("r-signal").value,
-    threshold: (Number($("r-thr").value) / 100).toString(), sizing: $("r-sizing").value,
-  });
-  $("replay-top").innerHTML = span("amber", "re-running the strategy on the recorded data ...");
-  try {
-    R.run = await api("/api/replay/run?" + q);
-  } catch (e) {
-    $("replay-top").innerHTML = span("red", "RUN FAILED: " + e.message);
-    return;
-  }
-  R.n = R.run.summary.frames;
-  $("b-scrub").max = String(Math.max(0, R.n - 1));
+  const q = new URLSearchParams({ city: $("r-city").value, segment: $("r-seg").value, signal: $("r-signal").value,
+    threshold: (Number($("r-thr").value) / 100).toString(), sizing: $("r-sizing").value });
+  $("replay-msg").textContent = "Re-running the strategy on the recorded data…";
+  setStatus("Replay · running", "busy");
+  try { R.run = await api("/api/replay/run?" + q); }
+  catch (e) { $("replay-msg").textContent = "Run failed: " + e.message; setStatus("Replay · error", "err"); return; }
   const s = R.run.summary;
-  $("b-date").min = s.first.slice(0, 10);
-  $("b-date").max = s.last.slice(0, 10);
+  const paper = s.signal === R.meta.frozen.signal && Math.abs(s.threshold - R.meta.frozen.threshold) < 1e-9 && s.sizing === "unit";
+  $("replay-msg").innerHTML = paper ? "Paper settings: this run reproduces the strategy evaluated in the paper."
+    : "<b>Exploratory settings.</b> Results found by trying settings on this data are not out-of-sample evidence.";
+  R.n = s.frames;
+  $("b-scrub").max = String(Math.max(0, R.n - 1));
+  $("b-date").min = s.first.slice(0, 10); $("b-date").max = s.last.slice(0, 10);
+  setStatus("Replay · recorded data", "ok");
   await go(0);
 }
-
 async function go(i) {
   if (!R.run || R.busy) return;
   R.busy = true;
@@ -383,33 +497,22 @@ async function go(i) {
     R.frame = await api(`/api/replay/frame?key=${encodeURIComponent(R.run.summary.key)}&i=${i}`);
     R.i = R.frame.i;
     $("b-scrub").value = String(R.i);
-    $("b-pos").textContent = `${R.i + 1} / ${R.n}`;
-    drawReplay();
-  } catch (e) {
-    $("replay-top").innerHTML = span("red", "FRAME FAILED: " + e.message);
-    stop();
-  } finally {
-    R.busy = false;
-  }
+    $("b-pos").textContent = `${(R.i + 1).toLocaleString()} / ${R.n.toLocaleString()}`;
+    renderReplay();
+  } catch (e) { $("replay-msg").textContent = "Frame failed: " + e.message; stop(); }
+  finally { R.busy = false; }
 }
 function play() {
   if (!R.run) return;
   stop();
   if (R.i >= R.n - 1) go(0);
-  $("b-play").textContent = "PAUSE";
-  $("b-play").setAttribute("aria-pressed", "true");
-  const fps = Number($("b-speed").value);
-  R.timer = setInterval(() => {
-    if (R.busy) return;
-    if (R.i >= R.n - 1) { stop(); return; }
-    go(R.i + 1);
-  }, 1000 / fps);
+  $("b-play").textContent = "❚❚ Pause"; $("b-play").setAttribute("aria-pressed", "true");
+  R.timer = setInterval(() => { if (R.busy) return; if (R.i >= R.n - 1) { stop(); return; } go(R.i + 1); }, 1000 / Number($("b-speed").value));
 }
 function stop() {
   if (R.timer) clearInterval(R.timer);
   R.timer = null;
-  $("b-play").textContent = "PLAY";
-  $("b-play").setAttribute("aria-pressed", "false");
+  $("b-play").textContent = "▶ Play"; $("b-play").setAttribute("aria-pressed", "false");
 }
 $("b-play").onclick = () => (R.timer ? stop() : play());
 $("b-speed").onchange = () => { if (R.timer) play(); };
@@ -425,7 +528,7 @@ $("b-date").onchange = async (e) => {
   go(j.i);
 };
 document.addEventListener("keydown", (e) => {
-  if ($("view-replay").hidden || ["INPUT", "SELECT"].includes(e.target.tagName)) return;
+  if ($("view-replay").hidden || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
   const step = e.shiftKey ? 10 : 1;
   if (e.key === " ") { e.preventDefault(); R.timer ? stop() : play(); }
   else if (e.key === "ArrowRight") { e.preventDefault(); stop(); go(R.i + step); }
@@ -434,170 +537,219 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "End") { stop(); go(R.n - 1); }
 });
 
-function drawReplay() {
-  const f = R.frame, s = R.run.summary, st = f.stats;
-  const T = [];
-  const head = `REPLAY // ${f.city.toUpperCase()} // ${f.segment.toUpperCase()}`;
-  T.push(span("hi", head) + " ".repeat(Math.max(1, RW - head.length - f.local.length - 6)) + span("hi", f.local) + span("dim", " local"));
-  T.push(span("inv amber", " RECORDED DATA ") + " " + span("dim",
-    `real Kalshi quotes and results, walk-forward model output; strategy ${s.signal} at ${(s.threshold * 100).toFixed(1)}c, ${s.sizing === "unit" ? "1 contract per signal" : "quarter-Kelly, max 10"}`));
-  T.push(rrule("═"));
-  T.push(span("hi", `> ${f.event}`) + `   settles on the official high of ${f.event_date}   decision ${span("hi", f.decision_id)}` +
-    `   settlement source ${f.settlement_source === "TWC" ? span("amber", "The Weather Company") : "NWS climate report"}`);
-  const isObs = (x) => x.name.startsWith("Observed") || x.name.startsWith("Latest");
-  const fc = f.guidance.filter((x) => !isObs(x)).map((x) => `${x.name} ${num1(x.value)}`).join(" · ");
-  const ob = f.guidance.filter(isObs).map((x) => `${x.name.toLowerCase()} ${num1(x.value)}`).join(" · ");
-  T.push(span("dim", "  forecasts public at this decision (°F): ") + (fc || span("dim", "--")));
-  T.push(span("dim", "  observations of the climate day so far: ") + (ob || span("dim", "none yet (day not started)")));
-  T.push("");
-  T.push(span("dim", "  BUCKET          BID    ASK    MKT%  MODEL%  SIGNAL%  SIGNAL           EDGE Y  EDGE N   ACTION              RESULT"));
-  for (const b of f.buckets) {
-    const ecl = (e) => (e != null && e > s.threshold ? "amber" : e != null && e < 0 ? "dim" : "");
-    let act = b.trade ? span("inv amber", ` BUY ${b.trade.side.toUpperCase()} ${b.trade.qty} @ ${b.trade.price.toFixed(2)} `) : "";
-    let actLen = b.trade ? ` BUY ${b.trade.side.toUpperCase()} ${b.trade.qty} @ ${b.trade.price.toFixed(2)} `.length : 0;
-    if (!b.trade && b.held.length) { act = span("dim", "holding " + b.held.join(", ")); actLen = ("holding " + b.held.join(", ")).length; }
-    const res = b.won == null ? span("dim", "pending") : b.won ? span("inv", " WON ") : span("dim", "lost");
-    T.push("  " + span("hi", padR(b.label, 14)) + "  " + px(b.bid) + "   " + px(b.ask) + "   " +
-      pct(b.p_mkt) + "   " + pct(b.p_model) + "   " + pct(b.p_signal) + "   " + bar(b.p_signal) + "  " +
-      span(ecl(b.edge_yes), cents(b.edge_yes)) + "  " + span(ecl(b.edge_no), cents(b.edge_no)) + "   " +
-      act + " ".repeat(Math.max(1, 20 - actLen)) + res);
-  }
-  $("replay-top").innerHTML = T.join("\n");
+function renderReplay() {
+  const f = R.frame, st = f.stats, s = R.run.summary;
+  const tr = f.track_record;
+  $("r-kpis").innerHTML =
+    kpi("Replay time", esc(f.local), `${esc(f.city)} · ${f.segment} · ${f.settlement_source === "TWC" ? "Weather Company settlement" : "NWS settlement"}`) +
+    kpi("Bets", st.entered.toLocaleString(), `${st.settled.toLocaleString()} settled · ${st.open_positions} open`) +
+    kpi("P&L, settled", `<span class="${signCls(st.pnl)}">${usd(st.pnl)}</span>`, `fees ${usd(st.fees, false)}`) +
+    kpi("Per contract", `<span class="${signCls(st.pnl_per_contract)}">${cents(st.pnl_per_contract)}</span>`, "after fees") +
+    kpi("Hit rate", pct(st.hit_rate), "share of settled bets that won") +
+    kpi("Full run", `<span class="${signCls(s.pnl)}">${cents(s.pnl_per_contract)}</span>`, `${s.trades.toLocaleString()} bets · revealed at the end of the period`);
 
-  const B = [];
-  B.push(rrule());
-  const pc = st.pnl >= 0 ? "hi" : "red";
-  B.push(span("hi", "RUNNING RESULT") + span("dim", "   settled trades only; nothing after this decision is used"));
-  B.push(`  trades entered ${padL(st.entered, 5)}   settled ${padL(st.settled, 5)}   open ${padL(st.open_positions, 3)}` +
-    `   P&L ${span(pc, dollars(st.pnl))}   per contract ${span(pc, centsC(st.pnl_per_contract))}` +
-    `   hit rate ${pct0(st.hit_rate)}   fees ${dollars(st.fees)}`);
-  B.push(span("dim", `  full run: ${s.trades} trades, ${dollars(s.pnl)}, ${centsC(s.pnl_per_contract)} per contract (revealed only at the end)`));
-  if (f.last_settled) {
-    const L = f.last_settled;
-    B.push("");
-    B.push(span("hi", "LAST SETTLED DAY") + `   ${L.date}   official high ${span("hi", L.tmax_f + "°F")}` +
-      span("dim", ` (${L.source === "TWC" ? "The Weather Company" : "NWS climate report"})`) +
-      `   strategy trades ${L.trades}   day P&L ${span(L.pnl >= 0 ? "hi" : "red", dollars(L.pnl))}`);
-  }
-  B.push("");
-  B.push(rrule());
-  B.push(span("hi", "TRADE TAPE") + span("dim", "   most recent first; P&L appears once the event has settled"));
-  if (!f.tape.length) B.push(span("dim", "  no trades yet."));
-  for (const t of f.tape) {
-    const p = t.pnl == null ? span("dim", "   open") : span(t.pnl >= 0 ? "hi" : "red", padL(dollars(t.pnl), 7));
-    B.push(`  ${t.time}  ${padR(t.side, 3)} ${padL(t.qty, 3)} x ${padR(t.market, 26)} @ ${t.price.toFixed(2)}  edge ${padL(centsC(t.edge), 6)}  ${p}`);
-  }
-  B.push("");
-  B.push(span("dim", "  keys: space play/pause · left/right step · shift+left/right 10 steps · home/end"));
-  $("replay-bottom").innerHTML = B.join("\n");
+  $("r-event").textContent = `${f.city} · daily high on ${f.event_date}`;
+  $("r-event-sub").innerHTML = `<span class="mono">${esc(f.event)}</span> · decision ${esc(f.decision_id)}`;
+  $("r-inputs").innerHTML = f.guidance.length
+    ? f.guidance.map((g) => `<span>${esc(g.name)} <b>${Number(g.value).toFixed(1)}°</b></span>`).join("")
+    : `<span>no inputs recorded</span>`;
+  const rows = f.buckets.map((b) => {
+    let act = `<span class="muted">–</span>`;
+    if (b.trade) {
+      act = `<span class="pill buy">Buy ${b.trade.side.toUpperCase()} ${b.trade.qty} @ ${price(b.trade.price)}</span>
+        <div class="muted" style="font-size:12px;margin-top:3px">${pct(b.trade.win_prob, 0)} win chance${b.trade.track && b.trade.track.n ? ` · past ${pct(b.trade.track.won, 0)} (${b.trade.track.n})` : ""}</div>`;
+    } else if (b.held.length) act = `<span class="pill hold">Holding ${esc(b.held.join(", "))}</span>`;
+    const res = b.won == null ? `<span class="pill pending">Pending</span>` : b.won ? `<span class="pill won">Won</span>` : `<span class="pill lost">Lost</span>`;
+    return `<tr><td><b>${esc(b.label)}</b></td><td>${price(b.bid)}</td><td>${price(b.ask)}</td><td>${pct(b.p_mkt)}</td><td>${pct(b.p_model)}</td>
+      <td>${meter(b.p_signal)}</td><td class="${b.edge_yes > s.threshold ? "pos" : "muted"}">${cents(b.edge_yes)}</td>
+      <td class="${b.edge_no > s.threshold ? "pos" : "muted"}">${cents(b.edge_no)}</td><td style="white-space:normal;min-width:150px">${act}</td><td>${res}</td></tr>`;
+  }).join("");
+  $("r-ladder").innerHTML = `<table><thead><tr><th scope="col">Bucket</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Market</th><th scope="col">Model</th>
+    <th scope="col">Strategy chance (YES)</th><th scope="col">Edge YES</th><th scope="col">Edge NO</th><th scope="col">Action</th><th scope="col">Result</th></tr></thead><tbody>${rows}</tbody></table>`;
+
+  $("r-tape").innerHTML = f.tape.length ? `<table><thead><tr><th scope="col">Time</th><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Price</th><th scope="col">Win chance</th><th scope="col">Edge</th><th scope="col">P&amp;L</th></tr></thead><tbody>${
+    f.tape.map((t) => `<tr><td>${esc(t.time)}</td><td class="left mono">${esc(t.market)}</td><td>${t.side}</td><td>${price(t.price)}</td><td>${pct(t.win_prob, 0)}</td>
+      <td>${cents(t.edge)}</td><td class="${signCls(t.pnl)}">${t.pnl == null ? '<span class="pill pending">Open</span>' : usd(t.pnl)}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty">No bets yet.</div>`;
+  const L = f.last_settled;
+  $("r-last").innerHTML = L ? `<dl class="facts"><dt>Date</dt><dd>${esc(L.date)}</dd><dt>Official high</dt><dd><b>${L.tmax_f}°F</b></dd>
+    <dt>Source</dt><dd>${L.source === "TWC" ? "The Weather Company" : "NWS climate report"}</dd><dt>Bets that day</dt><dd>${L.trades}</dd>
+    <dt>Day P&amp;L</dt><dd class="${signCls(L.pnl)}">${usd(L.pnl)}</dd></dl>` : `<div class="empty">No settled day yet.</div>`;
+  $("r-track").innerHTML = tr && tr.n_trades ? trackTable(tr) : `<div class="empty">No bets have settled yet.</div>`;
   drawDist();
   drawEquity();
 }
 
-function setupCanvas(cv) {
-  const r = window.devicePixelRatio || 1;
-  const w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+/* ---------------------------------------------------------------- charts */
+function canvas(cv) {
+  const r = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
   const c = cv.getContext("2d");
   c.setTransform(r, 0, 0, r, 0, 0);
   c.clearRect(0, 0, w, h);
-  c.font = "11px " + getComputedStyle(document.body).fontFamily;
+  c.font = "11.5px " + getComputedStyle(document.body).fontFamily;
   return [c, w, h];
 }
-
+function roundTop(c, x, y, w, h, rad) {
+  rad = Math.min(rad, w / 2, h);
+  c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + rad); c.quadraticCurveTo(x, y, x + rad, y);
+  c.lineTo(x + w - rad, y); c.quadraticCurveTo(x + w, y, x + w, y + rad); c.lineTo(x + w, y + h); c.closePath(); c.fill();
+}
+function placeTip(tt, x, width) {
+  // Keep the readout beside the pointer on the side with more room, so it never hides the mark.
+  const w = tt.offsetWidth || 180;
+  tt.style.left = (x > width / 2 ? Math.max(4, x - w - 14) : Math.min(x + 14, width - w - 4)) + "px";
+  tt.style.top = "8px";
+}
+const DIST = { geom: null };
 function drawDist() {
-  const f = R.frame, [c, w, h] = setupCanvas($("c-dist"));
-  const fg = css("--fg"), hi = css("--hi"), dim = css("--dim"), amber = css("--amber");
-  const L = 34, Rr = 8, Tp = 8, Bt = 22;
-  const lowers = f.buckets.map((b) => b.lower).filter((x) => x != null);
-  const uppers = f.buckets.map((b) => b.upper).filter((x) => x != null);
-  let t0 = Math.min(...lowers, ...uppers) - 4, t1 = Math.max(...lowers, ...uppers) + 4;
-  if (f.dist) { t0 = Math.min(t0, f.dist.lo); t1 = Math.max(t1, f.dist.lo + f.dist.p.length - 1); }
-  t0 = Math.max(t0, (lowers.length ? Math.min(...lowers) : t0) - 12);
-  t1 = Math.min(t1, (uppers.length ? Math.max(...uppers) : t1) + 12);
-  const X = (t) => L + ((t - t0) / (t1 - t0 + 1)) * (w - L - Rr);
-  const bw = (w - L - Rr) / (t1 - t0 + 1);
+  const f = R.frame; if (!f) return;
+  const [c, w, h] = canvas($("c-dist"));
+  const text2 = css("--text-2"), text3 = css("--text-3"), border = css("--border"), acc = css("--accent"), s2 = css("--series-2");
+  const L = 40, Rm = 10, T = 12, B = 26;
+  const lows = f.buckets.map((b) => b.lower).filter((x) => x != null), ups = f.buckets.map((b) => b.upper).filter((x) => x != null);
+  let t0 = Math.min(...lows, ...ups) - 3, t1 = Math.max(...lows, ...ups) + 3;
+  if (f.dist) { t0 = Math.max(Math.min(t0, f.dist.lo), t0 - 6); t1 = Math.min(Math.max(t1, f.dist.lo + f.dist.p.length - 1), t1 + 6); }
+  const span = t1 - t0 + 1, bw = (w - L - Rm) / span, X = (t) => L + (t - t0) * bw;
+  const perDeg = (b) => b.p_mkt == null ? null : b.p_mkt / ((b.upper ?? t1) - Math.max(b.lower ?? t0, t0) + 1);
   let pmax = 0.05;
   if (f.dist) pmax = Math.max(pmax, ...f.dist.p);
-  for (const b of f.buckets) {
-    const lo = b.lower ?? t0, up = b.upper ?? t1;
-    if (b.p_mkt != null) pmax = Math.max(pmax, b.p_mkt / (up - lo + 1));
+  for (const b of f.buckets) { const p = perDeg(b); if (p != null) pmax = Math.max(pmax, p); }
+  const pstep = pmax > 0.4 ? 0.1 : pmax > 0.2 ? 0.05 : 0.025;
+  pmax = Math.ceil((pmax * 1.05) / pstep) * pstep;
+  const Y = (p) => h - B - (p / pmax) * (h - B - T);
+  c.strokeStyle = border; c.lineWidth = 1; c.fillStyle = text3;
+  for (let p = 0; p <= pmax + 1e-9; p += pstep) {
+    const y = Math.round(Y(p)) + 0.5;
+    c.beginPath(); c.moveTo(L, y); c.lineTo(w - Rm, y); c.stroke();
+    c.fillText((p * 100).toFixed(pstep < 0.05 ? 1 : 0) + "%", 4, y + 4);
   }
-  pmax *= 1.15;
-  const Y = (p) => h - Bt - (p / pmax) * (h - Bt - Tp);
-  c.strokeStyle = dim; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(L, h - Bt + .5); c.lineTo(w - Rr, h - Bt + .5); c.stroke();
-  c.fillStyle = dim;
-  for (let t = Math.ceil(t0 / 5) * 5; t <= t1; t += 5) c.fillText(t + "°", X(t) - 6, h - 6);
-  c.fillText((pmax * 100).toFixed(0) + "%", 2, Tp + 8);
+  for (let t = Math.ceil(t0 / 2) * 2; t <= t1; t += t1 - t0 > 24 ? 4 : 2) c.fillText(t + "°", X(t) + bw / 2 - 8, h - 8);
   if (f.dist) {
-    c.fillStyle = fg;
-    f.dist.p.forEach((p, k) => { const t = f.dist.lo + k; if (t < t0 || t > t1) return; c.fillRect(X(t) + 1, Y(p), Math.max(1, bw - 2), h - Bt - Y(p)); });
+    c.fillStyle = acc;
+    f.dist.p.forEach((p, k) => { const t = f.dist.lo + k; if (t < t0 || t > t1 || p <= 0) return;
+      roundTop(c, X(t) + 1, Y(p), Math.max(1, bw - 2), h - B - Y(p), 3); });
   }
-  c.strokeStyle = amber; c.lineWidth = 1.5;
+  c.strokeStyle = s2; c.lineWidth = 2;
   for (const b of f.buckets) {
-    if (b.p_mkt == null) continue;
+    const p = perDeg(b); if (p == null) continue;
     const lo = Math.max(b.lower ?? t0, t0), up = Math.min(b.upper ?? t1, t1);
-    const per = b.p_mkt / ((b.upper ?? t1) - (b.lower ?? t0) + 1);
-    c.strokeRect(X(lo), Y(per), X(up + 1) - X(lo), h - Bt - Y(per));
-    if (b.won) { c.fillStyle = amber; c.globalAlpha = .25; c.fillRect(X(lo), Tp, X(up + 1) - X(lo), h - Bt - Tp); c.globalAlpha = 1; }
+    c.strokeRect(X(lo) + 1, Y(p), X(up + 1) - X(lo) - 2, h - B - Y(p));
   }
-  const obs = f.guidance.find((x) => x.name === "Observed max so far");
-  if (obs && obs.value != null) {
-    c.strokeStyle = hi; c.setLineDash([4, 3]); c.beginPath();
-    c.moveTo(X(obs.value + .5), Tp); c.lineTo(X(obs.value + .5), h - Bt); c.stroke(); c.setLineDash([]);
-    c.fillStyle = hi; c.fillText("obs max " + obs.value.toFixed(0) + "°", Math.min(X(obs.value) + 4, w - 80), Tp + 10);
+  const obs = f.guidance.find((g) => g.name === "Observed max so far");
+  if (obs && obs.value != null && obs.value >= t0 && obs.value <= t1) {
+    const x = X(obs.value) + bw; c.strokeStyle = text2; c.lineWidth = 1.5; c.setLineDash([4, 4]);
+    c.beginPath(); c.moveTo(x, T); c.lineTo(x, h - B); c.stroke(); c.setLineDash([]);
   }
+  DIST.geom = { t0, t1, X, bw, L, Rm, w, h, B, perDeg };
 }
+$("c-dist").addEventListener("pointermove", (e) => {
+  const g = DIST.geom, f = R.frame; if (!g || !f) return;
+  const rect = e.currentTarget.getBoundingClientRect(), x = e.clientX - rect.left;
+  const t = g.t0 + Math.floor((x - g.L) / g.bw);
+  const tt = $("tt-dist");
+  if (t < g.t0 || t > g.t1) { tt.hidden = true; return; }
+  const pm = f.dist && t >= f.dist.lo && t < f.dist.lo + f.dist.p.length ? f.dist.p[t - f.dist.lo] : 0;
+  const b = f.buckets.find((b) => (b.lower == null || t >= b.lower) && (b.upper == null || t <= b.upper));
+  tt.replaceChildren();
+  const head = document.createElement("div"); head.className = "t-head"; head.textContent = `${t}°F`; tt.append(head);
+  const row = (key, label, value) => { const r = document.createElement("div"); r.className = "t-row";
+    const l = document.createElement("span"); const k = document.createElement("i"); k.className = "key"; k.style.background = key; l.append(k, document.createTextNode(label));
+    const v = document.createElement("b"); v.textContent = value; r.append(l, v); tt.append(r); };
+  row(css("--accent"), "Model", pct(pm));
+  if (b) { row(css("--series-2"), `Market, bucket ${b.label}`, pct(b.p_mkt)); }
+  tt.hidden = false; placeTip(tt, x, rect.width);
+});
+$("c-dist").addEventListener("pointerleave", () => { $("tt-dist").hidden = true; });
 
+const EQ = { geom: null };
 function drawEquity() {
-  const f = R.frame, eq = R.run.equity, [c, w, h] = setupCanvas($("c-eq"));
-  const fg = css("--fg"), hi = css("--hi"), dim = css("--dim"), amber = css("--amber"), red = css("--red");
-  const L = 52, Rr = 10, Tp = 10, Bt = 22;
-  if (!eq.length) { c.fillStyle = dim; c.fillText("no trades in this run", L, h / 2); return; }
-  const d0 = Date.parse(R.run.summary.first.slice(0, 10)), d1 = Date.parse(R.run.summary.last.slice(0, 10)) + 864e5;
+  const f = R.frame; if (!f) return;
+  const eq = R.run.equity, s = R.run.summary;
+  const [c, w, h] = canvas($("c-eq"));
+  const text2 = css("--text-2"), text3 = css("--text-3"), border = css("--border"), acc = css("--accent"), warn = css("--warn");
+  const L = 64, Rm = 16, T = 14, B = 26;
+  const d0 = Date.parse(s.first.slice(0, 10)), d1 = Date.parse(s.last.slice(0, 10)) + 864e5;
+  const X = (d) => L + ((Date.parse(d) - d0) / (d1 - d0)) * (w - L - Rm);
   const known = eq.filter((p) => p.date < f.cum_date);
   const ys = known.map((p) => p.cum);
-  let ymin = Math.min(0, ...ys), ymax = Math.max(1, ...ys);
-  const pad = (ymax - ymin) * .1 || 1; ymin -= pad; ymax += pad;
-  const X = (d) => L + ((Date.parse(d) - d0) / (d1 - d0)) * (w - L - Rr);
-  const Y = (v) => Tp + (1 - (v - ymin) / (ymax - ymin)) * (h - Tp - Bt);
-  c.strokeStyle = dim; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(L, Y(0) + .5); c.lineTo(w - Rr, Y(0) + .5); c.stroke();
-  c.fillStyle = dim;
-  c.fillText(dollars(ymax).replace(".00", ""), 2, Tp + 8);
-  c.fillText(dollars(ymin).replace(".00", ""), 2, h - Bt);
-  c.fillText(R.run.summary.first.slice(0, 7), L, h - 6);
-  c.fillText(R.run.summary.last.slice(0, 7), w - Rr - 50, h - 6);
-  const sw = "2026-08-14";
-  if (sw > R.run.summary.first.slice(0, 10) && sw < R.run.summary.last.slice(0, 10)) {
-    c.strokeStyle = amber; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(X(sw), Tp); c.lineTo(X(sw), h - Bt); c.stroke(); c.setLineDash([]);
-    c.fillStyle = amber; c.fillText("TWC settlement", X(sw) - 92, h - Bt - 6);
+  let lo = Math.min(0, ...ys), hi = Math.max(1, ...ys);
+  const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= raw);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  if (hi - lo < step * 2) hi = lo + step * 2;
+  const Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
+  c.lineWidth = 1; c.fillStyle = text3;
+  for (let v = lo; v <= hi + 1e-9; v += step) {
+    const y = Math.round(Y(v)) + 0.5;
+    c.strokeStyle = border; c.beginPath(); c.moveTo(L, y); c.lineTo(w - Rm, y); c.stroke();
+    c.fillText((v < 0 ? "−$" : "$") + Math.abs(v).toFixed(step < 1 ? 2 : 0), 4, y + 4);
   }
-  const nowX = X(f.cum_date);
-  c.strokeStyle = dim; c.beginPath(); c.moveTo(nowX, Tp); c.lineTo(nowX, h - Bt); c.stroke();
+  c.strokeStyle = text3; c.beginPath(); c.moveTo(L, Math.round(Y(0)) + 0.5); c.lineTo(w - Rm, Math.round(Y(0)) + 0.5); c.stroke();
+  const months = [];
+  for (let d = new Date(d0); d.getTime() < d1; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)));
+  const every = Math.ceil(months.length / 8);
+  months.forEach((m, k) => { if (k % every) return; const x = X(m.toISOString().slice(0, 10)); if (x < L) return;
+    c.fillText(m.toLocaleString("en", { month: "short", year: "2-digit", timeZone: "UTC" }), x - 14, h - 8); });
+  const sw = "2026-08-14";
+  if (sw > s.first.slice(0, 10) && sw < s.last.slice(0, 10)) {
+    const x = Math.round(X(sw)) + 0.5; c.strokeStyle = warn; c.setLineDash([4, 4]);
+    c.beginPath(); c.moveTo(x, T); c.lineTo(x, h - B); c.stroke(); c.setLineDash([]);
+    void text2;
+  }
+  const nowX = Math.round(X(f.cum_date)) + 0.5;
+  c.strokeStyle = text3; c.beginPath(); c.moveTo(nowX, T); c.lineTo(nowX, h - B); c.stroke();
   if (known.length) {
-    c.strokeStyle = known[known.length - 1].cum >= 0 ? hi : red; c.lineWidth = 2; c.beginPath();
+    c.strokeStyle = acc; c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
     c.moveTo(X(known[0].date), Y(0));
     for (const p of known) c.lineTo(X(p.date), Y(p.cum));
     c.stroke();
-    const lastp = known[known.length - 1];
-    c.fillStyle = hi; c.fillText(dollars(lastp.cum), Math.min(X(lastp.date) + 4, w - 60), Y(lastp.cum) - 4);
-  }
+  } else { c.fillStyle = text3; c.fillText("no bets have settled yet", L + 10, T + 20); }
+  EQ.geom = { known, X, Y, L, Rm, w };
 }
+$("c-eq").addEventListener("pointermove", (e) => {
+  const g = EQ.geom; if (!g || !g.known.length) return;
+  const rect = e.currentTarget.getBoundingClientRect(), x = e.clientX - rect.left;
+  let best = null, bd = 1e9;
+  for (const p of g.known) { const d = Math.abs(g.X(p.date) - x); if (d < bd) { bd = d; best = p; } }
+  const tt = $("tt-eq"); if (!best || bd > 40) { tt.hidden = true; drawEquity(); return; }
+  drawEquity();
+  const c = $("c-eq").getContext("2d"); c.strokeStyle = css("--text-2"); c.lineWidth = 1;
+  const bx = Math.round(g.X(best.date)) + 0.5; c.beginPath(); c.moveTo(bx, 14); c.lineTo(bx, $("c-eq").clientHeight - 26); c.stroke();
+  c.fillStyle = css("--accent"); c.beginPath(); c.arc(g.X(best.date), g.Y(best.cum), 4, 0, 7); c.fill();
+  tt.replaceChildren();
+  const head = document.createElement("div"); head.className = "t-head"; head.textContent = best.date; tt.append(head);
+  const add = (label, value, cls) => { const r = document.createElement("div"); r.className = "t-row"; const l = document.createElement("span"); l.textContent = label;
+    const v = document.createElement("b"); v.textContent = value; if (cls) v.className = cls; r.append(l, v); tt.append(r); };
+  add("Cumulative", usd(best.cum), signCls(best.cum)); add("That day", usd(best.pnl), signCls(best.pnl));
+  tt.hidden = false; placeTip(tt, x, rect.width);
+});
+$("c-eq").addEventListener("pointerleave", () => { $("tt-eq").hidden = true; drawEquity(); });
 window.addEventListener("resize", () => { if (R.frame) { drawDist(); drawEquity(); } });
 
-/* ==================================================================== boot */
-(async () => {
-  try { INFO = await (await fetch("/api/info", { cache: "no-store" })).json(); } catch (e) { /* older server */ }
-  if (!INFO.live) {
-    document.getElementById("tab-live").disabled = true;
-    document.getElementById("screen").textContent = "live mode is off (started with `kwe replay`).";
+/* ------------------------------------------------------------------ tabs */
+function showTab(name) {
+  for (const t of ["live", "replay"]) {
+    $("tab-" + t).setAttribute("aria-selected", String(t === name));
+    $("view-" + t).hidden = t !== name;
   }
-  if (!INFO.replay) document.getElementById("tab-replay").title = "no replay bundle: run `kwe sim-bundle`";
-  const want = location.hash === "#replay" || !INFO.live ? "replay" : "live";
-  showTab(want);
+  if (name === "live") { startLive(); if (lastLive) renderLive(lastLive); else setStatus("Connecting", "busy"); }
+  if (name === "replay") { replayInit(); if (R.run) setStatus("Replay · recorded data", "ok"); }
+  history.replaceState(null, "", name === "replay" ? "#replay" : "#live");
+}
+$("tab-live").onclick = () => showTab("live");
+$("tab-replay").onclick = () => showTab("replay");
+for (const id of ["tab-live", "tab-replay"]) $(id).addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const other = id === "tab-live" ? "tab-replay" : "tab-live"; if (!$(other).disabled) { $(other).focus(); $(other).click(); } }
+});
+
+(async () => {
+  try { INFO = await (await fetch("/api/info", { cache: "no-store" })).json(); } catch (e) { /* keep defaults */ }
+  if (!INFO.live) { $("tab-live").disabled = true; $("tab-live").title = "Live mode is off (started with kwe replay)"; }
+  if (!INFO.replay) $("tab-replay").title = "No recorded-data bundle: run kwe sim-bundle";
+  showTab(location.hash === "#replay" || !INFO.live ? "replay" : "live");
 })();
 </script>
+<!-- READ-ONLY: this page only reads /api/state and /api/replay/*; it never places orders. -->
 </body>
 </html>

@@ -80,6 +80,46 @@ def net_edge(p_side: float, price: float, multiplier: float, coefficient: float)
     return round(p_side - price - fee, 4)
 
 
+TRACK_RECORD = (
+    Path(__file__).resolve().parents[3] / "reports" / "tables" / "win_rate_by_confidence.json"
+)
+
+
+def load_track_record(path: Path = TRACK_RECORD) -> dict[str, Any] | None:
+    try:
+        out: dict[str, Any] = json.loads(path.read_text())
+        return out
+    except (OSError, ValueError):
+        return None
+
+
+def band_for(track: dict[str, Any] | None, p: float | None) -> dict[str, Any] | None:
+    """The track-record band containing a stated win probability ``p``."""
+    if not track or p is None:
+        return None
+    for b in track["bands"]:
+        lo, hi = b["band"]
+        if lo <= p < hi or (hi >= 1.0 and p >= lo):
+            found: dict[str, Any] = b
+            return found
+    return None
+
+
+def bet_economics(
+    price: float, fee: float, qty: float, p_win: float, track: dict[str, Any] | None
+) -> dict[str, Any]:
+    """Win chance, expected value and outcomes of buying ``qty`` contracts at ``price``."""
+    fee_pc = fee / qty if qty else 0.0
+    return {
+        "win_prob": p_win,
+        "breakeven_prob": price + fee_pc,
+        "ev_per_contract": p_win - price - fee_pc,
+        "if_right": (1.0 - price) * qty - fee,
+        "if_wrong": -(price * qty + fee),
+        "track": band_for(track, p_win),
+    }
+
+
 def update_blotter(
     positions: dict[str, dict[str, Any]], orders: list[dict[str, Any]], now: dt.datetime
 ) -> list[dict[str, Any]]:
@@ -139,6 +179,7 @@ class Watcher:
         self.refresh_s = refresh_s
         self.model_refresh_s = model_refresh_min * 60.0
         self.strat = Strategy.load(cfg)
+        self.track = load_track_record()
         self.client = client or KalshiClient(cfg)
         self.forecasts: list[EventForecast] = []
         self.model_asof: dt.datetime | None = None
@@ -174,6 +215,7 @@ class Watcher:
             "positions": [],
             "pnl_total": 0.0,
             "log": list(self.lines),
+            "track_record": self.track,
         }
 
     # ------------------------------------------------------------------ cycles
@@ -217,10 +259,18 @@ class Watcher:
                 ask, bid = b["yes_ask"], b["yes_bid"]
 
                 action = None
+                rec = None
                 for side in ("yes", "no"):
                     o = wanted.get((b["market_ticker"], side))
                     if o:
                         action = f"BUY {side.upper()} {o['qty']:.0f} @ {o['price']:.2f}"
+                        rec = {
+                            "side": side,
+                            "qty": o["qty"],
+                            "price": o["price"],
+                            "win_prob": o["p_signal"],
+                            "edge": o["edge"],
+                        }
                 buckets.append(
                     {
                         "label": bucket_label(b["lower_f"], b["upper_f"]),
@@ -235,6 +285,7 @@ class Watcher:
                         "edge_yes": net_edge(b["p_signal"], ask, mult, fees.coefficient),
                         "edge_no": net_edge(1.0 - b["p_signal"], 1.0 - bid, mult, fees.coefficient),
                         "action": action,
+                        "rec": rec,
                     }
                 )
             events.append(
@@ -263,8 +314,12 @@ class Watcher:
             events=events,
             orders=[
                 {
-                    k: (v.isoformat() if isinstance(v, dt.date | dt.datetime) else v)
-                    for k, v in o.items()
+                    **{
+                        k: (v.isoformat() if isinstance(v, dt.date | dt.datetime) else v)
+                        for k, v in o.items()
+                    },
+                    **bet_economics(o["price"], o["fee"], o["qty"], o["p_signal"], self.track),
+                    "model_prob": o["p_model"],
                 }
                 for o in all_orders
             ],

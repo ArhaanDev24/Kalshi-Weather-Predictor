@@ -19,7 +19,7 @@ from kwe.backtest.deflated_sharpe import deflated_sharpe
 from kwe.backtest.engine import BtParams, VariantRegistry, random_entry_baseline, run_backtest
 from kwe.backtest.execution import Quote, exit_price
 from kwe.backtest.metrics import daily_pnl, summarize
-from kwe.config import ROOT, Config
+from kwe.config import ROOT, Config, load_config
 from kwe.data.storage import read_table
 from kwe.eval.calibration import pit_histogram, reliability_curve
 from kwe.eval.encompassing import blend, encompassing_regression
@@ -1467,6 +1467,78 @@ def search_spa(cfg: Config) -> dict[str, Any]:
         json.dumps(res, indent=2, default=str) + "\n"
     )
     return res
+
+
+CONFIDENCE_BANDS = (0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0)
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for a binomial proportion."""
+    if n == 0:
+        return float("nan"), float("nan")
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return float(c - h), float(c + h)
+
+
+def win_rate_by_confidence(trades: pl.DataFrame) -> list[dict[str, Any]]:
+    """How often bets placed at each stated win probability actually won.
+
+    ``trades`` are one-contract trades with ``p_model`` (the signal's probability that the
+    side bought settles in the money) and ``pnl``. Returns one row per confidence band with
+    the number of trades, mean stated probability, realised win rate (Wilson 95% interval)
+    and mean P&L per contract.
+    """
+    rows = []
+    for lo, hi in itertools.pairwise(CONFIDENCE_BANDS):
+        top = hi if hi < 1.0 else 1.0 + 1e-9
+        g = trades.filter((pl.col("p_model") >= lo) & (pl.col("p_model") < top))
+        n = g.height
+        k = int((g["pnl"] > 0).sum()) if n else 0
+        ci = wilson(k, n)
+        rows.append(
+            {
+                "band": [lo, hi],
+                "n": n,
+                "stated": float(g["p_model"].mean()) if n else None,  # type: ignore[arg-type]
+                "won": k / n if n else None,
+                "won_lo": ci[0] if n else None,
+                "won_hi": ci[1] if n else None,
+                "pnl_per_contract": float(g["pnl"].mean()) if n else None,  # type: ignore[arg-type]
+            }
+        )
+    return rows
+
+
+def track_record() -> dict[str, Any]:
+    """Win rate by stated confidence over every recorded one-contract trade (all cities).
+
+    Aggregates only; written to ``reports/tables/win_rate_by_confidence.json`` for the
+    simulator, which shows it next to each recommended bet.
+    """
+    frames = []
+    for name in ("config.yaml", "config.cities.yaml"):
+        c = load_config(str(ROOT / name))
+        for seg in ("validation", "holdout"):
+            p = c.path("results") / f"trades_unit_{seg}.parquet"
+            if p.exists():
+                frames.append(pl.read_parquet(p))
+    if not frames:
+        raise SystemExit("no recorded trades: run the pipeline first")
+    t = pl.concat(frames, how="diagonal_relaxed")
+    out = {
+        "description": "Bets of the frozen strategy at one contract per signal, all cities, "
+        "validation and holdout: how often a bet placed at a given stated win probability won.",
+        "n_trades": t.height,
+        "first_date": str(t["date"].min()),
+        "last_date": str(t["date"].max()),
+        "bands": win_rate_by_confidence(t),
+    }
+    path = ROOT / "reports" / "tables" / "win_rate_by_confidence.json"
+    path.write_text(json.dumps(out, indent=2) + "\n")
+    return out
 
 
 def unit_by_city_period(cfg: Config) -> pl.DataFrame:

@@ -102,9 +102,10 @@ Without the bundle, everything except replay still works.
 uv run kwe sim
 ```
 
-Open **http://127.0.0.1:8787**. There are two tabs (or press the buttons F1 / F2):
+Open **http://127.0.0.1:8787**. There are two tabs, **Live** and **Replay**, and a **Theme**
+button for dark or light.
 
-**F2 REPLAY: the recorded history, decision by decision.**
+**Replay: the recorded history, decision by decision.**
 
 1. Choose a city and a period: the holdout year (Nov 2025 to Nov 2026), the validation years
    (Dec 2022 to Oct 2025) or both. Click **RUN**.
@@ -126,9 +127,19 @@ Open **http://127.0.0.1:8787**. There are two tabs (or press the buttons F1 / F2
    (NYC holdout: 892 trades, +5.8¢ per contract). Anything you find by trying settings on
    the holdout is exploratory: the paper fixed its settings before looking.
 
-**F1 LIVE: today's markets.** Live bids, asks and displayed sizes for every open New York
-event, the market, model and blended probabilities, the edge after fees, the orders the
-strategy would send now, a session blotter and a log. Books refresh every 30 seconds, the
+**Live: today's markets.** For every open New York event: live bids, asks and displayed
+sizes; the market, model and strategy probabilities; and the edge after fees. Each
+recommended bet shows:
+
+* **the chance it wins**, as the strategy estimates it, against the break-even chance
+  implied by the price plus fee;
+* **the track record**: how often past bets at that stated chance actually won (for example,
+  bets stated at 40-60% won 51.5% of the time over 1,853 recorded bets), with a 95% interval;
+* the expected value per contract, the payout if it wins and the loss if it does not, and the
+  fee.
+
+A table at the bottom gives the full track record across all 8,494 recorded bets, plus a
+session blotter and an activity log. Books refresh every 30 seconds, the
 model every 15 minutes; the first fit takes one to two minutes. For all seven cities:
 
 ```bash
@@ -141,8 +152,7 @@ Offline, or for replay only:
 uv run kwe replay
 ```
 
-Stop with **Ctrl+C**. Add `?theme=green` to the address for a green screen; use
-`--port 8790` if port 8787 is busy.
+Stop with **Ctrl+C**. Use `--port 8790` if port 8787 is busy.
 
 **How to read the live tab.** It is a display, not evidence: the blotter lives only in
 memory, and between the five official decision times it reuses the nearest one's settings.

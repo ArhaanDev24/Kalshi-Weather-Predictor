@@ -105,3 +105,30 @@ def test_with_cities_selects_and_extends_without_touching_the_strategy(cfg):
     assert every.paths == cfg.paths
     with pytest.raises(ValueError, match="unknown city"):
         watch.with_cities(cfg, "paris")
+
+
+def test_bet_economics_and_track_record_band():
+    track = {
+        "bands": [
+            {"band": [0.0, 0.2], "n": 10, "won": 0.1},
+            {"band": [0.2, 0.4], "n": 20, "won": 0.3},
+            {"band": [0.9, 1.0], "n": 30, "won": 0.95},
+        ]
+    }
+    e = watch.bet_economics(price=0.20, fee=2.05, qty=183, p_win=0.25, track=track)
+    assert e["win_prob"] == 0.25
+    assert e["breakeven_prob"] == pytest.approx(0.20 + 2.05 / 183)
+    assert e["ev_per_contract"] == pytest.approx(0.25 - 0.20 - 2.05 / 183)
+    assert e["if_right"] == pytest.approx(0.80 * 183 - 2.05)
+    assert e["if_wrong"] == pytest.approx(-(0.20 * 183 + 2.05))
+    assert e["track"]["band"] == [0.2, 0.4]
+    assert watch.band_for(track, 1.0)["band"] == [0.9, 1.0]  # the top band includes 100%
+    assert watch.band_for(None, 0.5) is None
+
+
+def test_committed_track_record_is_well_formed():
+    tr = watch.load_track_record()
+    assert tr is not None and tr["n_trades"] == sum(b["n"] for b in tr["bands"])
+    for b in tr["bands"]:
+        if b["n"]:
+            assert b["won_lo"] <= b["won"] <= b["won_hi"]

@@ -268,6 +268,14 @@ def replay(
     serve(load_config(), host=host, port=port, live=False)
 
 
+@app.command("track-record")
+def track_record_cmd() -> None:
+    """How often past bets won at each stated win probability (feeds the simulator)."""
+    from kwe.pipeline_analysis import track_record
+
+    _show("track-record", track_record())
+
+
 @app.command("sim-bundle")
 def sim_bundle() -> None:
     """Collect the recorded data the replay needs into data/sim/ (from the pipeline outputs)."""
