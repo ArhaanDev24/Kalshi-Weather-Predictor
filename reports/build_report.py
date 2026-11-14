@@ -406,6 +406,16 @@ def number_floats(text: str) -> str:
     )
 
 
+def typographic_minus(text: str) -> str:
+    """Use a true minus sign for negative numbers in the body (not in the front matter).
+
+    A hyphen counts as a minus only when it directly precedes a digit and follows a space,
+    an opening bracket or a table bar, so ranges (1-15), dates and labels (D-1) are untouched.
+    """
+    head, sep, body = text.partition("\n---\n")
+    return head + sep + re.sub(r"(?<=[\s\[(|])-(?=\d)", "\u2212", body)
+
+
 def build() -> Path:
     template = (HERE / "report_template.qmd").read_text()
     ctx = context()
@@ -418,6 +428,7 @@ def build() -> Path:
     )
     out = number_citations(out)
     out = number_floats(out)
+    out = typographic_minus(out)
     path = HERE / "report.qmd"
     path.write_text(out)
     return path

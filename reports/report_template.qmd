@@ -86,9 +86,10 @@ differentials. The encompassing test follows [@fair1990; @harvey1998], on the lo
 [@satopaa2014], and the model-market
 blend is fitted out of sample because linear pools of calibrated forecasts need
 recalibration [@ranjan2010]. Intervals come from a moving-block bootstrap over
-days [@kunsch1989]. Every strategy variant tried is logged and counted in a Deflated Sharpe
-Ratio [@bailey2014], in the spirit of the multiple-testing concerns of
-[@white2000; @harvey2016] and the backtesting protocol of [@arnott2019]; the point-in-time data layer applies the real-time-data principle of
+days [@kunsch1989]. Every strategy variant tried is logged; the search as a whole is tested
+with White's Reality Check and Hansen's SPA test [@white2000; @hansen2005], the selected
+strategy's Sharpe ratio is deflated for the number of trials [@bailey2014], in the spirit of
+[@harvey2016] and the backtesting protocol of [@arnott2019]; the point-in-time data layer applies the real-time-data principle of
 [@croushore2001]. Position sizes use fractional Kelly betting [@kelly1956; @maclean2010] solved jointly over the mutually exclusive buckets of an event, and
 the headline result uses one contract per signal so that it does not depend on the sizing
 rule. The speed-of-incorporation analysis is an event study in the spirit of Croxson and
@@ -311,7 +312,7 @@ All inputs are public: Kalshi's unauthenticated market-data API, NWS climate rep
 METAR observations and MOS/NBM guidance via the Iowa Environmental Mesonet, and Open-Meteo's
 previous-runs archive. The code that downloads the data, enforces the point-in-time layer,
 fits the models, runs every test and builds this document from its result tables is
-available from the author's public repository, together with the decision log, the
+available at https://github.com/ArhaanDev24/Kalshi-Weather-Predictor, together with the decision log, the
 holdout-evaluation log (with the hash of the frozen configuration and the commit of every
 look) and the committed result tables. `make setup && make all` reproduces the tables.
 

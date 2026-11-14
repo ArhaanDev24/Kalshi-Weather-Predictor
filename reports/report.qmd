@@ -15,7 +15,7 @@ lang: en
 
 ## Abstract
 
-Kalshi lists daily contracts on the official high temperature in New York City. I ask whether their prices contain all the information in a statistical forecast built only from public weather guidance. Using a point-in-time dataset of 1,921 events (August 2021 to November 2026) with bid and ask quotes at five fixed times before settlement, and a final 375-day holdout locked before any model was fitted, I score the market and a gradient-boosted quantile model with proper scoring rules. The market is the better forecaster at every lead time (holdout log loss 0.94 against 1.10) and is well calibrated, but it does not encompass the model: in an encompassing regression the model keeps a weight of 0.28 [0.12, 0.43]. Prices absorb new observations before a public feed shows them but move little within four hours of a new model bulletin. A strategy trading a model-market blend at one contract per signal, after fees and without lookahead, earns +1.3¢ [−3.1¢, +4.3¢] per contract on validation and +5.8¢ [+2.5¢, +9.3¢] on the holdout. Applied unchanged to six other cities that played no part in any choice, it earns +4.9¢ [+2.7¢, +7.2¢] in January-October 2025 and +4.0¢ [+2.2¢, +5.7¢] from November 2025, but only +0.4¢ [−1.9¢, +3.1¢] after the 14 August 2026 settlement change. The edge is small, recent and regime-dependent; I also document and correct a lookahead in my own first backtest.
+Kalshi lists daily contracts on the official high temperature in New York City. I ask whether their prices contain all the information in a statistical forecast built only from public weather guidance. Using a point-in-time dataset of 1,921 events (August 2021 to November 2026) with bid and ask quotes at five fixed times before settlement, and a final 375-day holdout locked before any model was fitted, I score the market and a gradient-boosted quantile model with proper scoring rules. The market is the better forecaster at every lead time (holdout log loss 0.94 against 1.10) and is well calibrated, but it does not encompass the model: in an encompassing regression the model keeps a weight of 0.28 [0.12, 0.43]. Prices absorb new observations before a public feed shows them but move little within four hours of a new model bulletin. A strategy trading a model-market blend at one contract per signal, after fees and without lookahead, earns +1.3¢ [−3.1¢, +4.3¢] per contract on validation and +5.8¢ [+2.5¢, +9.3¢] on the holdout. Applied unchanged to six other cities that played no part in any choice, it earns +4.9¢ [+2.7¢, +7.2¢] in January-October 2025 and +4.0¢ [+2.2¢, +5.7¢] from November 2025, but only +0.4¢ [−1.9¢, +3.1¢] after the 14 August 2026 settlement change. Accounting for all 186 variants searched on validation, no significant edge is found there (SPA p = 0.18). The edge is small, recent and regime-dependent; I also document and correct a lookahead in my own first backtest.
 
 ## Introduction
 
@@ -30,7 +30,7 @@ The paper makes five contributions.
 
 **C2.** *The market is the better forecaster but does not encompass public guidance.* Holdout log loss is 0.94 for the market against 1.10 for the model, and the Diebold-Mariano test favours the market at every decision time. Yet the model keeps an encompassing weight of 0.28 [0.12, 0.43] next to the price, and a walk-forward blend of the two beats the market out of sample by 0.01 to 0.04 nats.
 
-**C3.** *Different kinds of news are priced at different speeds.* On one-minute quotes, prices already reflect 0.47 [0.41, 0.53] of the model's response to a new observed daily maximum when the report becomes public, but only 0.07 [-0.02, 0.15] and 0.13 [0.01, 0.27] of its response to new GFS MOS and NBM bulletins four hours after release.
+**C3.** *Different kinds of news are priced at different speeds.* On one-minute quotes, prices already reflect 0.47 [0.41, 0.53] of the model's response to a new observed daily maximum when the report becomes public, but only 0.07 [−0.02, 0.15] and 0.13 [0.01, 0.27] of its response to new GFS MOS and NBM bulletins four hours after release.
 
 **C4.** *A lookahead-free, cost-aware trading test with a disclosed correction.* Buying one contract at the quoted ask, after taker fees, whenever the blend exceeds the all-in cost by three cents earns +1.3¢ [−3.1¢, +4.3¢] per contract on validation (662 trades) and +5.8¢ [+2.5¢, +9.3¢] on the holdout (892 trades). Model-free favourite-longshot rules lose money or break even. I document and correct a sizing lookahead in my own first evaluation and report every look at the holdout.
 
@@ -104,13 +104,14 @@ differentials. The encompassing test follows [32, 33], on the log-odds scale
 [34], and the model-market
 blend is fitted out of sample because linear pools of calibrated forecasts need
 recalibration [35]. Intervals come from a moving-block bootstrap over
-days [36]. Every strategy variant tried is logged and counted in a Deflated Sharpe
-Ratio [37], in the spirit of the multiple-testing concerns of
-[38, 39] and the backtesting protocol of [40]; the point-in-time data layer applies the real-time-data principle of
-[41]. Position sizes use fractional Kelly betting [42, 43] solved jointly over the mutually exclusive buckets of an event, and
+days [36]. Every strategy variant tried is logged; the search as a whole is tested
+with White's Reality Check and Hansen's SPA test [37, 38], the selected
+strategy's Sharpe ratio is deflated for the number of trials [39], in the spirit of
+[40] and the backtesting protocol of [41]; the point-in-time data layer applies the real-time-data principle of
+[42]. Position sizes use fractional Kelly betting [43, 44] solved jointly over the mutually exclusive buckets of an event, and
 the headline result uses one contract per signal so that it does not depend on the sizing
 rule. The speed-of-incorporation analysis is an event study in the spirit of Croxson and
-Reade [44].
+Reade [45].
 
 ## Market and settlement mechanics
 
@@ -269,7 +270,7 @@ for the holdout use validation and earlier holdout data.
 
 : Table 3: Holdout (1 Nov 2025 to 10 Nov 2026): CRPS in °F (skill vs. climatology in parentheses), by decision time.
 
-Post-processing works. Pooled over decision times the GBM has a CRPS of 0.95 °F on the holdout against 4.63 for climatology, a skill of 0.79 [0.76, 0.82] (validation: 0.76 [0.74, 0.78]). Skill rises with the decision time, from 0.74 at noon the day before to 0.88 at 15:00 on the day, where the mean absolute error is 0.9 °F. Each step up the ladder helps: MOS plus an error distribution, then pooling models, then EMOS, then letting same-day observations in, which is by far the largest single gain (at 15:00 EMOS without observations scores 1.03, EMOS with observations 0.61). The GBM beats every simpler model on bucket log loss at every decision time against climatology, MOS and the raw ensemble (Diebold-Mariano p < 0.001); against EMOS with observations it is ahead on validation from 07:00 onward but statistically indistinguishable on the holdout. It earns its place narrowly. PIT histograms are close to flat the day before and show mild under-dispersion on the event day.
+Post-processing works. Pooled over decision times the GBM has a CRPS of 0.95 °F on the holdout against 4.63 for climatology, a skill of 0.79 [0.76, 0.82] (validation: 0.76 [0.74, 0.78]). Skill rises with the decision time, from 0.74 at noon the day before to 0.88 at 15:00 on the day, where the mean absolute error is 0.9 °F. Each step up the ladder helps: MOS plus an error distribution, then pooling models, then EMOS, then letting same-day observations in, which is by far the largest single gain (at 15:00 EMOS without observations scores 1.03, EMOS with observations 0.61). The GBM beats every simpler model on bucket log loss at every decision time against climatology, MOS and the raw ensemble (Diebold-Mariano p < 0.001); against EMOS with observations it is ahead on validation from 07:00 onward but statistically indistinguishable on the holdout. Its advantage over EMOS with observations is therefore small. PIT histograms are close to flat the day before and show mild under-dispersion on the event day.
 
 ![Figure 1: CRPS skill relative to climatology of each model by decision time, validation (left) and holdout (right), with 95% block-bootstrap bands.](figures/fig1_skill.png)
 
@@ -277,34 +278,34 @@ Post-processing works. Pooled over decision times the GBM has a CRPS of 0.95 °F
 
 ### RQ2: How well calibrated is the market?
 
-The answer depends on the era. **On validation (2022-25)** quotes were wide (median spread 5¢ the day before and 16¢ at 07:00; raw mids summed to about 1.21), and only 277 of 1044 snapshots at 07:00 had a tight two-sided quote on every bucket. Regressing the outcome on the raw mid gives a slope of 0.88 [0.85, 0.90] and an intercept of -1.1 points: mids overstated probabilities, most of all for buckets priced 30-70¢ (8 to 12 points too high). That is an overround in wide quotes, not a classic favourite-longshot bias, and it is not tradable at the mid. **On the holdout (Nov 2025 to Nov 2026)** the market is a different object: median spread 1¢ at every decision time, mids summing to 1.03, every snapshot quoted, and a slope of 1.03 [1.00, 1.07]. Longshots under 15¢ remain overpriced by 1-2 points (roughly the half-spread plus the overround), contracts above 97¢ are slightly underpriced (+1.2 points [+0.9, +1.4]), and no other bin differs from calibration. After normalisation the market's reliability term is 0.001 or less at every decision time and bucket position in both periods: the market is well calibrated, and its resolution grows from 0.03 the day before to 0.10 at 15:00.
+The answer depends on the era. **On validation (2022-25)** quotes were wide (median spread 5¢ the day before and 16¢ at 07:00; raw mids summed to about 1.21), and only 277 of 1044 snapshots at 07:00 had a tight two-sided quote on every bucket. Regressing the outcome on the raw mid gives a slope of 0.88 [0.85, 0.90] and an intercept of −1.1 points: mids overstated probabilities, most of all for buckets priced 30-70¢ (8 to 12 points too high). That is an overround in wide quotes, not a classic favourite-longshot bias, and it is not tradable at the mid. **On the holdout (Nov 2025 to Nov 2026)** the market is a different object: median spread 1¢ at every decision time, mids summing to 1.03, every snapshot quoted, and a slope of 1.03 [1.00, 1.07]. Longshots under 15¢ remain overpriced by 1-2 points (roughly the half-spread plus the overround), contracts above 97¢ are slightly underpriced (+1.2 points [+0.9, +1.4]), and no other bin differs from calibration. After normalisation the market's reliability term is 0.001 or less at every decision time and bucket position in both periods: the market is well calibrated, and its resolution grows from 0.03 the day before to 0.10 at 15:00.
 
 | Price from | to | n | Mean price | Outcome freq. | Diff | lo | hi |
 |---|---|---|---|---|---|---|---|
-| 0.00 | 0.03 | 7305 | 0.010 | 0.003 | -0.006 | -0.008 | -0.005 |
-| 0.03 | 0.07 | 3385 | 0.047 | 0.028 | -0.019 | -0.026 | -0.010 |
-| 0.07 | 0.15 | 3974 | 0.105 | 0.069 | -0.036 | -0.045 | -0.025 |
-| 0.15 | 0.30 | 5185 | 0.223 | 0.208 | -0.015 | -0.027 | -0.002 |
-| 0.30 | 0.50 | 5578 | 0.395 | 0.315 | -0.079 | -0.095 | -0.060 |
-| 0.50 | 0.70 | 2178 | 0.567 | 0.444 | -0.123 | -0.149 | -0.094 |
-| 0.70 | 0.85 | 451 | 0.764 | 0.745 | -0.019 | -0.072 | +0.032 |
+| 0.00 | 0.03 | 7305 | 0.010 | 0.003 | −0.006 | −0.008 | −0.005 |
+| 0.03 | 0.07 | 3385 | 0.047 | 0.028 | −0.019 | −0.026 | −0.010 |
+| 0.07 | 0.15 | 3974 | 0.105 | 0.069 | −0.036 | −0.045 | −0.025 |
+| 0.15 | 0.30 | 5185 | 0.223 | 0.208 | −0.015 | −0.027 | −0.002 |
+| 0.30 | 0.50 | 5578 | 0.395 | 0.315 | −0.079 | −0.095 | −0.060 |
+| 0.50 | 0.70 | 2178 | 0.567 | 0.444 | −0.123 | −0.149 | −0.094 |
+| 0.70 | 0.85 | 451 | 0.764 | 0.745 | −0.019 | −0.072 | +0.032 |
 | 0.85 | 0.93 | 183 | 0.890 | 0.934 | +0.044 | +0.011 | +0.075 |
-| 0.93 | 0.97 | 71 | 0.952 | 0.972 | +0.020 | -0.037 | +0.050 |
-| 0.97 | 1.00 | 189 | 0.989 | 0.989 | +0.000 | -0.017 | +0.011 |
+| 0.93 | 0.97 | 71 | 0.952 | 0.972 | +0.020 | −0.037 | +0.050 |
+| 0.97 | 1.00 | 189 | 0.989 | 0.989 | +0.000 | −0.017 | +0.011 |
 
 : Table 4: Validation: outcome frequency minus mid price by price bin, with block-bootstrap 95% intervals.
 
 | Price from | to | n | Mean price | Outcome freq. | Diff | lo | hi |
 |---|---|---|---|---|---|---|---|
-| 0.00 | 0.03 | 4643 | 0.009 | 0.003 | -0.007 | -0.008 | -0.004 |
-| 0.03 | 0.07 | 1331 | 0.045 | 0.032 | -0.014 | -0.026 | -0.002 |
-| 0.07 | 0.15 | 1140 | 0.105 | 0.088 | -0.018 | -0.036 | -0.000 |
-| 0.15 | 0.30 | 1454 | 0.222 | 0.210 | -0.012 | -0.033 | +0.012 |
-| 0.30 | 0.50 | 1573 | 0.390 | 0.394 | +0.004 | -0.018 | +0.027 |
-| 0.50 | 0.70 | 602 | 0.580 | 0.600 | +0.020 | -0.030 | +0.065 |
-| 0.70 | 0.85 | 202 | 0.770 | 0.807 | +0.037 | -0.031 | +0.090 |
-| 0.85 | 0.93 | 122 | 0.891 | 0.893 | +0.002 | -0.055 | +0.050 |
-| 0.93 | 0.97 | 56 | 0.952 | 0.982 | +0.030 | -0.011 | +0.049 |
+| 0.00 | 0.03 | 4643 | 0.009 | 0.003 | −0.007 | −0.008 | −0.004 |
+| 0.03 | 0.07 | 1331 | 0.045 | 0.032 | −0.014 | −0.026 | −0.002 |
+| 0.07 | 0.15 | 1140 | 0.105 | 0.088 | −0.018 | −0.036 | −0.000 |
+| 0.15 | 0.30 | 1454 | 0.222 | 0.210 | −0.012 | −0.033 | +0.012 |
+| 0.30 | 0.50 | 1573 | 0.390 | 0.394 | +0.004 | −0.018 | +0.027 |
+| 0.50 | 0.70 | 602 | 0.580 | 0.600 | +0.020 | −0.030 | +0.065 |
+| 0.70 | 0.85 | 202 | 0.770 | 0.807 | +0.037 | −0.031 | +0.090 |
+| 0.85 | 0.93 | 122 | 0.891 | 0.893 | +0.002 | −0.055 | +0.050 |
+| 0.93 | 0.97 | 56 | 0.952 | 0.982 | +0.030 | −0.011 | +0.049 |
 | 0.97 | 1.00 | 103 | 0.988 | 1.000 | +0.012 | +0.009 | +0.014 |
 
 : Table 5: Holdout: outcome frequency minus mid price by price bin, with block-bootstrap 95% intervals.
@@ -364,7 +365,7 @@ wider than 30 cents count as a market forecast).
 
 : Table 9: Holdout: encompassing regression of the bucket outcome on logit(model) and logit(market), event-clustered.
 
-**The market is the better forecaster at every decision time, in both periods.** Pooled holdout log loss is 0.94 for the market against 1.10 for the GBM; the gap is small the day before (1.27 vs 1.32 at D-1 12:00) and large on the day (0.44 vs 0.70 at 15:00), and the Diebold-Mariano test rejects equality in the market's favour at every decision time. **The model nevertheless knows something the market does not.** In the encompassing regression the model's weight on the holdout is 0.28 [0.12, 0.43] with the market's at 1.00, and it is significantly positive at every decision time (validation: 0.29 [0.20, 0.39], fading to 0.12 and insignificant at 15:00). A blend of the two, with coefficients re-estimated walk-forward, beats the market out of sample: at D-1 12:00 on the holdout its log loss is 1.228 against 1.265 (DM p = <0.001), and it is ahead at all five decision times, significantly at three. The improvement is real and small: 0.01 to 0.04 nats.
+**The market is the better forecaster at every decision time, in both periods.** Pooled holdout log loss is 0.94 for the market against 1.10 for the GBM; the gap is small the day before (1.27 vs 1.32 at D-1 12:00) and large on the day (0.44 vs 0.70 at 15:00), and the Diebold-Mariano test rejects equality in the market's favour at every decision time. **The model nevertheless knows something the market does not.** In the encompassing regression the model's weight on the holdout is 0.28 [0.12, 0.43] with the market's at 1.00, and it is significantly positive at every decision time (validation: 0.29 [0.20, 0.39], fading to 0.12 and insignificant at 15:00). A blend of the two, with coefficients re-estimated walk-forward, beats the market out of sample: at D-1 12:00 on the holdout its log loss is 1.228 against 1.265 (DM p < 0.001), and it is ahead at all five decision times, significantly at three. The improvement is real and small: 0.01 to 0.04 nats.
 
 ![Figure 5: Multi-category log loss of the market and three models on the same events and timestamps, by decision time, validation (left) and holdout (right), with 95% block-bootstrap bands; lower is better.](figures/fig2_model_vs_market.png)
 
@@ -376,7 +377,7 @@ On 1-minute bid/ask candles (Nov 2025 to Nov 2026, the only period for which the
 
 **Observations.** When a METAR sets a new daily maximum (1,407 bucket-events), the market has already moved by 0.47 [0.41, 0.53] of the model's update at the moment I treat the report as public (ten minutes after its timestamp), up from 0.11 thirty minutes earlier, and it moves no further over the next four hours. The market is therefore at least ten minutes faster than my observation feed, and it sizes the news at about half of what the model does; there is no further adjustment to measure.
 
-**Model runs.** When a new GFS MOS bulletin (1,886 bucket-events) or NBM bulletin (1,321) arrives, prices barely respond: the share of the model's update in the price four hours later is 0.07 [-0.02, 0.15] for GFS MOS and 0.13 [0.01, 0.27] for NBM, and it is indistinguishable from zero in the first hour. There is also no drift before the assumed availability time, so the publication latencies are not too generous. The market does not reach half of the model's update within four hours. Either it prices these bulletins from other, earlier sources, or it under-reacts to them; the encompassing result (the model's information is not fully in the price) and the stress test below (the model's edge survives a six-hour delay) are consistent with slow incorporation of numerical guidance, although an event study cannot separate under-reaction from earlier pricing of the same information from sources not observed here.
+**Model runs.** When a new GFS MOS bulletin (1,886 bucket-events) or NBM bulletin (1,321) arrives, prices barely respond: the share of the model's update in the price four hours later is 0.07 [−0.02, 0.15] for GFS MOS and 0.13 [0.01, 0.27] for NBM, and it is indistinguishable from zero in the first hour. There is also no drift before the assumed availability time, so the publication latencies are not too generous. The market does not reach half of the model's update within four hours. Either it prices these bulletins from other, earlier sources, or it under-reacts to them; the encompassing result (the model's information is not fully in the price) and the stress test below (the model's edge survives a six-hour delay) are consistent with slow incorporation of numerical guidance, although an event study cannot separate under-reaction from earlier pricing of the same information from sources not observed here.
 
 ![Figure 7: Event study on one-minute quotes (holdout period): share of the model's probability update reflected in the market mid, by minutes from the news becoming public, for new observed daily maxima and new GFS MOS and NBM bulletins, with 95% intervals.](figures/fig6_event_study.png)
 
@@ -396,10 +397,10 @@ with a 3-cent threshold.
 
 | | Trades | P&L per contract [95% CI] | Predicted | Hit rate | Sharpe (ann.) | PSR / DSR |
 |---|---|---|---|---|---|---|
-| Validation | 662 | +1.3¢ [−3.1¢, +4.3¢] | +5.3¢ | 62% | 0.37 [-0.81, 1.39] | 0.73 / 0.27 |
+| Validation | 662 | +1.3¢ [−3.1¢, +4.3¢] | +5.3¢ | 62% | 0.37 [−0.81, 1.39] | 0.73 / 0.27 |
 | Holdout | 892 | +5.8¢ [+2.5¢, +9.3¢] | +5.4¢ | 65% | 3.14 [1.35, 5.07] | >0.99 / 0.99 |
 
-: Table 10: One contract per signal at the quoted ask, taker fee included, held to settlement. Intervals are 95% block-bootstrap (7-day blocks). PSR is the probabilistic Sharpe ratio; DSR deflates it for the 186 variants tried during selection, which was done on validation data (so the validation DSR is the one that tests the search).
+: Table 10: One contract per signal at the quoted ask, taker fee included, held to settlement. Intervals are 95% block-bootstrap (7-day blocks). PSR is the probabilistic Sharpe ratio; DSR deflates it for the 186 variants tried during selection on validation data, using their Sharpe ratios under the original sizing; the test of the search itself is the SPA test in Section 7.
 
 | Decision time | Validation | Holdout |
 |---|---|---|
@@ -432,8 +433,8 @@ with a 3-cent threshold.
 
 | | Trades | P&L [95% CI] | ROI on deployed | Sharpe (ann.) | Deployed |
 |---|---|---|---|---|---|
-| Validation, trailing-volume cap | 382 | −⁠$255 [−⁠$1,967, $1,395] | -2.0% | -0.16 [-1.11, 0.94] | $12,841 |
-| Validation, max 10 contracts | 382 | $53 [−⁠$107, $192] | 3.0% | 0.36 [-0.69, 1.31] | $1,804 |
+| Validation, trailing-volume cap | 382 | −⁠$255 [−⁠$1,967, $1,395] | −2.0% | −0.16 [−1.11, 0.94] | $12,841 |
+| Validation, max 10 contracts | 382 | $53 [−⁠$107, $192] | 3.0% | 0.36 [−0.69, 1.31] | $1,804 |
 | Holdout, trailing-volume cap | 852 | $5,247 [$153, $9,925] | 10.5% | 2.05 [0.06, 3.86] | $49,950 |
 | Holdout, max 10 contracts | 853 | $431 [$139, $722] | 9.5% | 2.74 [0.85, 4.70] | $4,545 |
 
@@ -461,13 +462,13 @@ with a 3-cent threshold.
 
 What I could not verify from inside the project: exactly how Open-Meteo builds its "previous run" values, and the true issuance times of GFS and NAM MOS (the stress test bounds both).
 
-**Data snooping.** The strategy was selected among 186 variants (signals, thresholds and execution assumptions) on validation data. Re-running every one of them at one contract per signal and testing whether *any* has positive expected daily P&L, accounting for the search, gives Hansen's [45] consistent SPA p-value 0.18 and White's [38] Reality Check p-value 0.19 (stationary bootstrap, mean block 7 days, 2,000 resamples). Over mean block lengths of 1 to 31 days the consistent p-value ranges from 0.12 to 0.21. The validation search therefore produced no significant evidence of an edge; the frozen strategy ranked 36 of 186 by mean daily P&L under this protocol. The holdout result is evidence about the recent year, not a confirmation of something already visible in the search.
+**Data snooping.** The strategy was selected among 186 variants (signals, thresholds and execution assumptions) on validation data. Re-running every one of them at one contract per signal and testing whether *any* has positive expected daily P&L, accounting for the search, gives Hansen's [38] consistent SPA p-value 0.18 and the studentised version of White's [37] Reality Check (Hansen's upper p-value) p-value 0.19 (stationary bootstrap, mean block 7 days, 2,000 resamples). Over mean block lengths of 1 to 31 days the consistent p-value ranges from 0.12 to 0.21. The validation search therefore produced no significant evidence of an edge; the frozen strategy ranked 36 of 186 by mean daily P&L under this protocol. The holdout result is evidence about the recent year, not a confirmation of something already visible in the search.
 
 **Fees.** At 0.07·P·(1−P) per contract, with a one-cent minimum on single-contract orders, the taker fee averaged 1.7¢ per holdout trade against a predicted edge of +5.4¢; it is the largest single cost. Doubling it would, mechanically, lower the holdout edge to about +4.1¢ and the validation edge to about −0.5¢ per contract, before counting the signals that would then no longer clear the threshold.
 
 **Early exit** (declared before it was run). Selling each one-contract entry at the bid at the next decision time, and paying the fee a second time, turns the validation edge of +1.3¢ into −6.0¢ [−8.3¢, −4.3¢] and the holdout edge of +5.8¢ into −0.6¢ [−1.9¢, +0.7¢]. Prices move toward the position too slowly to pay for a second spread and fee within hours; whatever edge there is is collected at settlement.
 
-**Settlement regime.** From the 14 August 2026 event onward, all seven cities settle on The Weather Company's data instead of the NWS Daily Climate Report. Splitting the holdout there: in NYC the one-contract edge is +5.5¢ [+2.0¢, +9.6¢] on 672 trades before the switch and +6.8¢ [+0.1¢, +13.7¢] on 220 trades after it. In the six replication cities it is +4.8¢ [+2.6¢, +7.0¢] before and +0.4¢ [−1.9¢, +3.1¢] after (699 trades): the replication edge disappears in the new regime. As forecasters, the market keeps its lead in both regimes (NYC log loss 0.98 against 1.15 for the model before, 0.79 against 0.94 after) and the blend stays slightly ahead of the market. Three months is too short to say whether the settlement change, rising volume or chance explains the six-city result. The label cross-check found no disagreement between Kalshi's results and the NWS report in the new regime.
+**Settlement regime.** From the 14 August 2026 event onward, all seven cities settle on The Weather Company's data instead of the NWS Daily Climate Report. Splitting the holdout there: in NYC the one-contract edge is +5.5¢ [+2.0¢, +9.6¢] on 672 trades before the switch and +6.8¢ [+0.1¢, +13.7¢] on 220 trades after it. In the six replication cities it is +4.8¢ [+2.6¢, +7.0¢] before and +0.4¢ [−1.9¢, +3.1¢] after (699 trades): the replication edge disappears in the new regime. As forecasters, the market keeps its lead in both regimes (NYC log loss 0.98 against 1.15 for the model before, 0.79 against 0.94 after) and the blend stays slightly ahead of the market. Three months is too short to say whether the settlement change, rising volume or chance explains the six-city result. In the new regime Kalshi's results agreed with the NWS climate report on all 89 NYC days and on 539 of 540 days in the other cities (one Miami disagreement).
 
 **Other cities (out-of-sample replication).** The NYC-frozen models, signal and threshold were applied unchanged to Denver, Philadelphia, Los Angeles, Miami, Austin and Chicago; nothing was selected on these cities, so both periods are out-of-sample for the strategy. The table gives the edge per contract by calendar period.
 
@@ -483,7 +484,7 @@ What I could not verify from inside the project: exactly how Open-Meteo builds i
 
 : Table 14: Replication cities: P&L per contract after fees, one contract per signal, 95% block-bootstrap interval, number of trades in parentheses. Periods are calendar years, with 2025 split at the holdout boundary.
 
-Three things stand out. First, the edge does not begin in November 2025: it is there, at about the same size, in January to October 2025, a period this strategy never saw for these cities. Second, 2023 and 2024 show nothing, on few trades (three of the six series only start in late 2024 or early 2025). Third, the cities differ: Los Angeles and Miami are clearly positive in both 2025 and the holdout year, Denver only in the latter, Austin only in the former, Philadelphia in neither (positive, but inside its interval), and Chicago is indistinguishable from zero throughout.
+Three features are notable. First, the edge does not begin in November 2025: it is there, at about the same size, in January to October 2025, a period this strategy never saw for these cities. Second, 2023 and 2024 show nothing, on few trades (three of the six series only start in late 2024 or early 2025). Third, the cities differ: Los Angeles and Miami are clearly positive in both 2025 and the holdout year, Denver only in the latter, Austin only in the former, Philadelphia in neither (positive, but inside its interval), and Chicago is indistinguishable from zero throughout.
 
 The pooled Sharpe ratio of the unit-size strategy since November 2025 is 4.5 [2.5, 6.7], above the level at which a leak investigation had been committed to in advance. Most of that height is arithmetic: about eleven small, nearly independent bets a day across six cities with a four-cent edge each. The checks used for NYC were repeated on the cities all the same. Forecasts shuffled across days lose money (−⁠$19,912 on average) and random entries lose money (−⁠$5,612); reading quotes four hours late changes the result; and selling at the bid at the next decision time instead of holding turns the edge into −4.8¢ and −1.0¢ per contract in the two periods, so the profit is not a stale quote that corrects within hours. With every forecast delayed six more hours and observations a full hour, the pooled edge is +3.7¢ [+1.8¢, +5.6¢] before November 2025 and +3.9¢ [+2.3¢, +5.6¢] since. Kalshi's results agree with the official climate report on all but 9 of 6,573 days.
 
@@ -493,7 +494,7 @@ As a forecaster the market again beats the model: pooled holdout log loss 0.96 a
 
 * **A short record.** The positive trading result covers the twelve months from November 2025 in NYC and about nineteen months (January 2025 to mid-August 2026) in six replication cities. 2023 and 2024 show no edge, on few trades, and all cities share one calendar, so a single 375-day holdout gives limited power against regime change.
 * **Settlement regime.** The settlement source changed to The Weather Company on 14 August 2026, inside the holdout. The replication edge is indistinguishable from zero in the three months since, while NYC's is not; three months cannot separate the switch from rising volume or chance. In that period Kalshi's results agreed with the NWS climate report on all 89 NYC days and on 539 of 540 days in the other cities (one Miami disagreement); the contract no longer guarantees agreement.
-* **Multiple testing.** The selection searched 186 strategy variants on validation. Re-run at one contract per signal, the best of them is not significant once the search is accounted for (Hansen's SPA p = 0.18, Reality Check p = 0.19). The deflated Sharpe ratio counts the same variants but uses their Sharpe ratios under the original sizing; neither counts the later model variant, the replication, the stress test or the early-exit test.
+* **Multiple testing.** The selection searched 186 strategy variants on validation. Re-run at one contract per signal, the best of them is not significant once the search is accounted for (Hansen's SPA p = 0.18, studentised Reality Check p = 0.19). The deflated Sharpe ratio counts the same variants but uses their Sharpe ratios under the original sizing; neither counts the later model variant, the replication, the stress test or the early-exit test.
 * **The holdout was examined 5 times.** It was evaluated as frozen, then re-run under a corrected sizing rule committed before the re-run, under a latency stress test, an early-exit test and the breakdowns of this version. No parameter was chosen on it and every look is logged, but it is no longer a single untouched evaluation.
 * **Depth and quote sizes are unobserved historically.** Candles give the best bid and ask but not their sizes, and Kalshi now allows fractional contracts, so even one contract per signal may not always have been available at the quoted price; fills beyond roughly ten contracts are an assumption. Paper trading records displayed depth going forward.
 * **Not a true ensemble.** No archive of ensemble members was available; spread comes from a handful of deterministic models, three of which only start in early 2024.
@@ -513,7 +514,7 @@ All inputs are public: Kalshi's unauthenticated market-data API, NWS climate rep
 METAR observations and MOS/NBM guidance via the Iowa Environmental Mesonet, and Open-Meteo's
 previous-runs archive. The code that downloads the data, enforces the point-in-time layer,
 fits the models, runs every test and builds this document from its result tables is
-available from the author's public repository, together with the decision log, the
+available at https://github.com/ArhaanDev24/Kalshi-Weather-Predictor, together with the decision log, the
 holdout-evaluation log (with the hash of the frozen configuration and the commit of every
 look) and the committed result tables. `make setup && make all` reproduces the tables.
 
@@ -570,13 +571,13 @@ Works marked † are working papers or preprints and have not been peer reviewed
 <li><span class="refnum">[34]</span>V. A. Satopää et al. Combining multiple probability predictions using a simple logit model. *International Journal of Forecasting*, 30(2):344–356, 2014.</li>
 <li><span class="refnum">[35]</span>R. Ranjan and T. Gneiting. Combining probability forecasts. *Journal of the Royal Statistical Society: Series B*, 72(1):71–91, 2010.</li>
 <li><span class="refnum">[36]</span>H. R. Künsch. The jackknife and the bootstrap for general stationary observations. *Annals of Statistics*, 17(3):1217–1241, 1989.</li>
-<li><span class="refnum">[37]</span>D. H. Bailey and M. López de Prado. The deflated Sharpe ratio: Correcting for selection bias, backtest overfitting, and non-normality. *Journal of Portfolio Management*, 40(5):94–107, 2014. doi: 10.3905/jpm.2014.40.5.094.</li>
-<li><span class="refnum">[38]</span>H. White. A reality check for data snooping. *Econometrica*, 68(5):1097–1126, 2000.</li>
-<li><span class="refnum">[39]</span>C. R. Harvey, Y. Liu, and H. Zhu. … and the cross-section of expected returns. *Review of Financial Studies*, 29(1):5–68, 2016.</li>
-<li><span class="refnum">[40]</span>R. Arnott, C. R. Harvey, and H. Markowitz. A backtesting protocol in the era of machine learning. *Journal of Financial Data Science*, 1(1):64–74, 2019.</li>
-<li><span class="refnum">[41]</span>D. Croushore and T. Stark. A real-time data set for macroeconomists. *Journal of Econometrics*, 105(1):111–130, 2001.</li>
-<li><span class="refnum">[42]</span>J. L. Kelly. A new interpretation of information rate. *Bell System Technical Journal*, 35(4):917–926, 1956.</li>
-<li><span class="refnum">[43]</span>L. C. MacLean, E. O. Thorp, and W. T. Ziemba. Long-term capital growth: The good and bad properties of the Kelly and fractional Kelly criteria. *Quantitative Finance*, 10(7):681–687, 2010.</li>
-<li><span class="refnum">[44]</span>K. Croxson and J. J. Reade. Information and efficiency: Goal arrival in soccer betting. *Economic Journal*, 124(575):62–91, 2014. doi: 10.1111/ecoj.12033.</li>
-<li><span class="refnum">[45]</span>P. R. Hansen. A test for superior predictive ability. *Journal of Business & Economic Statistics*, 23(4):365–380, 2005.</li>
+<li><span class="refnum">[37]</span>H. White. A reality check for data snooping. *Econometrica*, 68(5):1097–1126, 2000.</li>
+<li><span class="refnum">[38]</span>P. R. Hansen. A test for superior predictive ability. *Journal of Business & Economic Statistics*, 23(4):365–380, 2005.</li>
+<li><span class="refnum">[39]</span>D. H. Bailey and M. López de Prado. The deflated Sharpe ratio: Correcting for selection bias, backtest overfitting, and non-normality. *Journal of Portfolio Management*, 40(5):94–107, 2014. doi: 10.3905/jpm.2014.40.5.094.</li>
+<li><span class="refnum">[40]</span>C. R. Harvey, Y. Liu, and H. Zhu. … and the cross-section of expected returns. *Review of Financial Studies*, 29(1):5–68, 2016.</li>
+<li><span class="refnum">[41]</span>R. Arnott, C. R. Harvey, and H. Markowitz. A backtesting protocol in the era of machine learning. *Journal of Financial Data Science*, 1(1):64–74, 2019.</li>
+<li><span class="refnum">[42]</span>D. Croushore and T. Stark. A real-time data set for macroeconomists. *Journal of Econometrics*, 105(1):111–130, 2001.</li>
+<li><span class="refnum">[43]</span>J. L. Kelly. A new interpretation of information rate. *Bell System Technical Journal*, 35(4):917–926, 1956.</li>
+<li><span class="refnum">[44]</span>L. C. MacLean, E. O. Thorp, and W. T. Ziemba. Long-term capital growth: The good and bad properties of the Kelly and fractional Kelly criteria. *Quantitative Finance*, 10(7):681–687, 2010.</li>
+<li><span class="refnum">[45]</span>K. Croxson and J. J. Reade. Information and efficiency: Goal arrival in soccer betting. *Economic Journal*, 124(575):62–91, 2014. doi: 10.1111/ecoj.12033.</li>
 </ol>

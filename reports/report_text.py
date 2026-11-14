@@ -123,8 +123,8 @@ def main() -> None:
         f"{g(sk_h, 'emos', 'D 15:00')['crps']:.2f}). The GBM beats every simpler model on "
         "bucket log loss at every decision time against climatology, MOS and the raw ensemble "
         "(Diebold-Mariano p < 0.001); against EMOS with observations it is ahead on validation "
-        "from 07:00 onward but statistically indistinguishable on the holdout. It earns its "
-        "place narrowly. PIT histograms are close to flat the day before and show mild "
+        "from 07:00 onward but statistically indistinguishable on the holdout. Its advantage "
+        "over EMOS with observations is therefore small. PIT histograms are close to flat the day before and show mild "
         "under-dispersion on the event day."
     )
     v["fig1_caption"] = (
@@ -195,7 +195,7 @@ def main() -> None:
         f"{e_v['D 15:00']['model']['coef']:.2f} and insignificant at 15:00). A blend of the two, "
         "with coefficients re-estimated walk-forward, beats the market out of sample: at D-1 "
         f"12:00 on the holdout its log loss is {b12['mean_a']:.3f} against {b12['mean_b']:.3f} "
-        f"(DM p = {"<0.001" if b12['p_value'] < 0.0005 else format(b12['p_value'], '.3f')}), and it is ahead at all five decision times, "
+        f"(DM p {"< 0.001" if b12['p_value'] < 0.0005 else "= " + format(b12['p_value'], '.3f')}), and it is ahead at all five decision times, "
         "significantly at three. The improvement is real and small: 0.01 to 0.04 nats."
     )
     v["fig2_caption"] = (
@@ -312,8 +312,8 @@ def main() -> None:
         ": One contract per signal at the quoted ask, taker fee included, held to settlement. "
         "Intervals are 95% block-bootstrap (7-day blocks). PSR is the probabilistic Sharpe "
         f"ratio; DSR deflates it for the {frozen['n_variants_tried']} variants tried during "
-        "selection, which was done on validation data (so the validation DSR is the one that "
-        "tests the search).\n\n"
+        "selection on validation data, using their Sharpe ratios under the original sizing; "
+        "the test of the search itself is the SPA test in Section 7.\n\n"
         "| Decision time | Validation | Holdout |\n|---|---|---|\n"
         f"{lead_rows}\n\n"
         ": P&L per contract [95% CI] (trades) by the decision time that opened the trade, one "
@@ -412,7 +412,8 @@ def main() -> None:
         "execution assumptions) on validation data. Re-running every one of them at one "
         "contract per signal and testing whether *any* has positive expected daily P&L, "
         "accounting for the search, gives Hansen's [@hansen2005] consistent SPA p-value "
-        f"{spa.get('p_consistent', float('nan')):.2f} and White's [@white2000] Reality Check "
+        f"{spa.get('p_consistent', float('nan')):.2f} and the studentised version of White's "
+        "[@white2000] Reality Check (Hansen's upper p-value) "
         f"p-value {spa.get('p_reality_check', float('nan')):.2f} (stationary bootstrap, mean "
         f"block {spa.get('mean_block', 7):.0f} days, {spa.get('reps', 2000):,} resamples). "
         "Over mean block lengths of 1 to 31 days the consistent p-value ranges from "
@@ -456,8 +457,9 @@ def main() -> None:
         f"for the model before, {llr['twc_from_14aug2026']['mkt']:.2f} against "
         f"{llr['twc_from_14aug2026']['gbm']:.2f} after) and the blend stays slightly ahead of "
         "the market. Three months is too short to say whether the settlement change, rising "
-        "volume or chance explains the six-city result. The label cross-check found no "
-        "disagreement between Kalshi's results and the NWS report in the new regime."
+        "volume or chance explains the six-city result. In the new regime Kalshi's results "
+        "agreed with the NWS climate report on all 89 NYC days and on 539 of 540 days in the "
+        "other cities (one Miami disagreement)."
     )
     v["fig8_caption"] = (
         "Validation P&L of the selected signal across threshold, slippage and fee assumptions "
@@ -514,7 +516,7 @@ def main() -> None:
             ": Replication cities: P&L per contract after fees, one contract per signal, 95% "
             "block-bootstrap interval, number of trades in parentheses. Periods are calendar "
             "years, with 2025 split at the holdout boundary.\n\n"
-            "Three things stand out. First, the edge does not begin in November 2025: it is "
+            "Three features are notable. First, the edge does not begin in November 2025: it is "
             "there, at about the same size, in January to October 2025, a period this strategy "
             "never saw for these cities. Second, 2023 and 2024 show nothing, on few trades "
             "(three of the six series only start in late 2024 or early 2025). Third, the "
@@ -623,7 +625,7 @@ def main() -> None:
         "* **Multiple testing.** The selection searched "
         f"{frozen['n_variants_tried']} strategy variants on validation. Re-run at one contract "
         "per signal, the best of them is not significant once the search is accounted for "
-        f"(Hansen's SPA p = {spa.get('p_consistent', float('nan')):.2f}, Reality Check "
+        f"(Hansen's SPA p = {spa.get('p_consistent', float('nan')):.2f}, studentised Reality Check "
         f"p = {spa.get('p_reality_check', float('nan')):.2f}). The deflated Sharpe ratio counts "
         "the same variants but uses their Sharpe ratios under the original sizing; neither "
         "counts the later model variant, the replication, the stress test or the early-exit "
@@ -681,8 +683,10 @@ def main() -> None:
         f"fees and without lookahead, earns {cci(uv)} per contract on validation and "
         f"{cci(uh)} on the holdout. "
         + city_abs
-        + "The edge is small, recent and regime-dependent; I also document and correct a "
-        "lookahead in my own first backtest."
+        + "Accounting for all 186 variants searched on validation, no significant edge is "
+        f"found there (SPA p = {spa.get('p_consistent', float('nan')):.2f}). The edge is small, "
+        "recent and regime-dependent; I also document and correct a lookahead in my own first "
+        "backtest."
     )
     v["keywords"] = (
         "prediction markets; forecast encompassing; probabilistic forecasting; "
