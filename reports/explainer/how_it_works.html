@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kalshi Weather Edge: How It Works</title>
+<meta name="author" content="Arhaan Khan">
+<style>
+  @page { size: 612pt 792pt; margin: 54pt 60pt 58pt;
+    @bottom-center { content: counter(page); font: 9pt "Liberation Serif", serif; color: #444; } }
+  @page :first { @bottom-center { content: "Kalshi Weather Edge · How it works · November 2026"; font: 8pt "Liberation Serif", serif; color: #444; } }
+  html { background: #fff; }
+  body { margin: 0; color: #000; font: 10.5pt/1.45 "Liberation Serif", "Times New Roman", Times, serif; }
+  h1 { font-size: 21pt; line-height: 1.15; margin: 0 0 4pt; }
+  .sub { color: #333; margin: 0 0 4pt; font-size: 11pt; }
+  .byline { color: #444; font-size: 9.5pt; margin: 0 0 14pt; }
+  hr.top { border: 0; border-top: 3pt solid #000; margin: 0 0 12pt; }
+  h2 { font-size: 13pt; margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 0.75pt solid #000; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 10pt 0 3pt; break-after: avoid; }
+  p { margin: 0 0 6pt; }
+  ul, ol { margin: 0 0 6pt; padding-left: 16pt; }
+  li { margin: 0 0 2.5pt; }
+  b { font-weight: 700; }
+  code { font: 9pt "Liberation Mono", "Courier New", monospace; background: #f1f1f1; padding: 0 2pt; }
+  .box { border: 0.75pt solid #000; padding: 7pt 10pt; margin: 6pt 0 8pt; break-inside: avoid; }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; font-size: 9.5pt; }
+  tr { break-inside: avoid; }
+  th, td { text-align: left; padding: 3pt 5pt; vertical-align: top; border-bottom: 0.5pt solid #999; }
+  thead th { border-bottom: 1pt solid #000; border-top: 1pt solid #000; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .flow { counter-reset: s; list-style: none; padding: 0; }
+  .flow li { counter-increment: s; padding-left: 20pt; position: relative; margin-bottom: 4pt; }
+  .flow li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 13pt; height: 13pt; border: 0.75pt solid #000;
+    border-radius: 50%; font-size: 8pt; text-align: center; line-height: 13pt; }
+  dl.gloss { margin: 0; column-count: 2; column-gap: 18pt; font-size: 9.5pt; line-height: 1.35; }
+  dl.gloss dt { font-weight: 700; break-after: avoid; margin-top: 4pt; }
+  dl.gloss dd { margin: 0 0 2pt; break-inside: avoid; }
+  .cmd td:first-child { white-space: nowrap; }
+</style>
+</head>
+<body>
+<hr class="top">
+<h1>Kalshi Weather Edge: How It Works</h1>
+<p class="sub">A plain explanation of the research, the trading strategy, the simulator, and every term they use.</p>
+<p class="byline">Arhaan Khan · Independent Researcher · November 2026 · Read-only research software: it never places real orders.</p>
+
+<h2>1. The question in one paragraph</h2>
+<p>Kalshi runs markets on tomorrow's high temperature in cities such as New York. The price of each
+contract is the crowd's estimated probability. The project asks: <b>is that price as good as it
+can be, or can a careful forecast built only from free public weather data spot prices that are
+wrong, and profit after fees?</b> It builds such a forecast, compares it with the market at five
+fixed times before each day settles, and tests a trading strategy without letting any future
+information leak in.</p>
+
+<h2>2. How a Kalshi temperature market works</h2>
+<ul>
+  <li>Each day and city is one <b>event</b>, split into about six <b>buckets</b> (for example
+  “60° or below”, “61–62°”, … “69° or above”). Exactly one bucket wins.</li>
+  <li>A <b>contract</b> pays <b>$1</b> if its bucket wins and $0 otherwise. A YES price of 30¢ means
+  the market puts the chance at about 30%. Buying NO is betting the bucket loses.</li>
+  <li>Prices are a <b>bid</b> (what buyers pay) and an <b>ask</b> (what sellers want). You buy at the
+  ask. The gap is the <b>spread</b>. Kalshi also charges a <b>taker fee</b> of 0.07 × price × (1 − price)
+  per contract, at least 1¢ per order.</li>
+  <li>The winner is set by the official daily high: the NWS climate report until 13 Aug 2026,
+  The Weather Company's data since 14 Aug 2026. The day runs midnight to midnight standard time
+  (1 am to 1 am in summer).</li>
+</ul>
+
+<h2>3. How the system works</h2>
+<ol class="flow">
+  <li><b>Collect real data.</b> Kalshi prices and results; official highs, hourly observations and
+  forecast bulletins (GFS MOS, NAM MOS, NBM) from the Iowa Environmental Mesonet; global model
+  forecasts (GFS, ECMWF, ICON, GEM) from Open-Meteo.</li>
+  <li><b>Make it point-in-time.</b> Every number is stamped with when it became public. A forecast
+  is used only after its publication delay; nothing from later can be seen (no lookahead).</li>
+  <li><b>Forecast the high.</b> Several models, from simple to advanced, turn the inputs into a
+  probability for every whole degree. The best is a <b>gradient-boosted quantile model (GBM)</b>.
+  Summing degrees gives each bucket's probability.</li>
+  <li><b>Compare with the market.</b> Model and market are scored on the same events and times with
+  proper scoring rules, and tested for whether the model adds information the price lacks.</li>
+  <li><b>Trade on the gap.</b> The strategy blends model and market into a <b>signal</b> and buys
+  when the signal's chance beats the price plus fee by a <b>threshold</b> (3¢).</li>
+  <li><b>Test honestly.</b> Settings were chosen on older data (validation) and checked once on the
+  most recent year (holdout), plus six other cities, leak checks and a data-snooping test.</li>
+</ol>
+
+<h2>4. What the research found</h2>
+<table>
+  <thead><tr><th>Question</th><th>Answer (holdout year unless noted)</th></tr></thead>
+  <tbody>
+    <tr><td>Is the forecast good?</td><td>Yes: 79% better than climatology on CRPS; observations on the day help most.</td></tr>
+    <tr><td>Who forecasts better?</td><td>The market, at every decision time (log loss 0.94 vs 1.10).</td></tr>
+    <tr><td>Does the price contain everything?</td><td>No: the model keeps a weight of 0.28 next to the price, and a blend beats the market slightly.</td></tr>
+    <tr><td>How fast are prices?</td><td>Fast on new temperature readings; slow on new forecast bulletins.</td></tr>
+    <tr><td>Can you profit?</td><td>Small and uncertain: +1.3¢ per contract on 2023–25 (not significant), +5.8¢ in the last year; six other cities +4–5¢ in 2025–26 but about zero after the August 2026 settlement switch. Across all 186 strategy variants tried, no significant edge (SPA p = 0.18).</td></tr>
+  </tbody>
+</table>
+<div class="box"><p><b>Bottom line.</b> The market is an excellent forecaster but not perfect. The trading edge is a
+few cents per contract, appeared only recently, depends on market conditions, and is worth a few
+hundred dollars a year at the order sizes actually available. It is a research finding, not a money machine.</p></div>
+
+<h2>5. The simulator</h2>
+<p>Start it with <code>uv run kwe sim</code> and open <code>http://127.0.0.1:8787</code>. Two tabs:</p>
+<h3>Live</h3>
+<ul>
+  <li><b>Summary cards:</b> whether prices are live and how fresh, when the model was last fitted,
+  the strategy setting, how many bets are recommended, and the session's simulated P&amp;L.</li>
+  <li><b>Recommended bets:</b> one card per bet the strategy would place right now (see section 6).</li>
+  <li><b>Open markets:</b> every bucket with bid, ask, displayed size, market %, model %, the
+  strategy's chance of YES, the edge on each side after fees, and any recommendation.</li>
+  <li><b>How reliable are the win chances:</b> the track-record table (section 6).</li>
+  <li><b>Session blotter:</b> simulated fills at the ask, valued at the current bid. Not saved.</li>
+</ul>
+<h3>Replay</h3>
+<ul>
+  <li>Steps through the recorded history (Dec 2022 to Nov 2026, seven cities), one decision time
+  at a time, with the real prices, forecasts and outcomes. Needs the data bundle in <code>data/sim/</code>.</li>
+  <li><b>Controls:</b> city, period, signal, threshold, position size; Run; Play/Pause, step,
+  speed, go-to-date, slider. <b>Paper settings</b> restores the strategy tested in the paper.</li>
+  <li>Outcomes stay <b>Pending</b> until the day has ended, exactly as a trader saw it. Running
+  P&amp;L, hit rate and the track record count only bets already settled at that moment.</li>
+  <li><b>Charts:</b> the model's probability per degree against the market's price per bucket;
+  cumulative P&amp;L with the settlement switch marked. Hover for exact values.</li>
+  <li>Changing settings is exploration: results found that way are not proof of anything.</li>
+</ul>
+
+<h2>6. Reading a bet card</h2>
+<table>
+  <thead><tr><th>Item</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>Buy YES on 61–62° at 20¢</td><td>The bet: side, bucket and the price you would pay per contract.</td></tr>
+    <tr><td>Chance this bet wins</td><td>The strategy's estimated probability that this side settles in the money.</td></tr>
+    <tr><td>Break-even</td><td>Price plus fee per contract. The bet only makes sense if the win chance is above it.</td></tr>
+    <tr><td>Track record</td><td>How often past bets with a similar stated chance actually won, with a 95% range and the number of bets. This is how far to trust the chance.</td></tr>
+    <tr><td>Model alone</td><td>The forecast model's chance before blending with the market price.</td></tr>
+    <tr><td>Expected value</td><td>Win chance minus price minus fee, per contract: the average profit if the chance is right.</td></tr>
+    <tr><td>Size</td><td>Contracts the strategy wants, capped at what the order book shows at that price.</td></tr>
+    <tr><td>If it wins / loses</td><td>Total gain or loss on the bet after fees.</td></tr>
+    <tr><td>Caution</td><td>Shown when past bets at this confidence lost money or won less than break-even.</td></tr>
+  </tbody>
+</table>
+<p><b>How trustworthy are the chances?</b> Across 8,494 recorded bets they match reality closely,
+except below 20%:</p>
+<table>
+  <thead><tr><th>Stated chance</th><th class="n">Bets</th><th class="n">Average stated</th><th class="n">Actually won</th></tr></thead>
+  <tbody>
+    <tr><td>0–20%</td><td class="n">182</td><td class="n">15.7%</td><td class="n">8.8%</td></tr>
+    <tr><td>20–40%</td><td class="n">1,227</td><td class="n">31.8%</td><td class="n">29.4%</td></tr>
+    <tr><td>40–60%</td><td class="n">1,853</td><td class="n">49.5%</td><td class="n">51.5%</td></tr>
+    <tr><td>60–80%</td><td class="n">1,616</td><td class="n">70.7%</td><td class="n">70.2%</td></tr>
+    <tr><td>80–90%</td><td class="n">1,455</td><td class="n">85.4%</td><td class="n">83.8%</td></tr>
+    <tr><td>90–100%</td><td class="n">2,161</td><td class="n">95.2%</td><td class="n">93.7%</td></tr>
+  </tbody>
+</table>
+
+<h2>7. Commands</h2>
+<table class="cmd">
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>uv sync</code></td><td>Install everything (once).</td></tr>
+    <tr><td><code>uv run pytest</code></td><td>Run the tests, including the no-lookahead checks.</td></tr>
+    <tr><td><code>uv run kwe sim</code></td><td>Simulator with Live and Replay (<code>--cities all</code> for seven cities).</td></tr>
+    <tr><td><code>uv run kwe replay</code></td><td>Replay only, works offline.</td></tr>
+    <tr><td><code>uv run kwe paper-trade</code></td><td>Record what the strategy would buy now (the official paper log).</td></tr>
+    <tr><td><code>uv run kwe paper-report</code></td><td>Settle the paper log and compare with the backtest.</td></tr>
+    <tr><td><code>make all</code></td><td>Rebuild every result from scratch (several hours of downloads).</td></tr>
+  </tbody>
+</table>
+
+<h2>8. Glossary</h2>
+<dl class="gloss">
+  <dt>Ask / bid</dt><dd>Lowest price a seller accepts / highest price a buyer offers. You buy YES at the ask; buying NO costs 1 − bid.</dd>
+  <dt>Backtest</dt><dd>Running the strategy on past data as if live, with only information available at each moment.</dd>
+  <dt>Blend (model-market blend)</dt><dd>A combination of the model's and the market's probabilities, with weights learned only from earlier data. It is the strategy's signal.</dd>
+  <dt>Bootstrap / 95% CI</dt><dd>Resampling the days many times to measure uncertainty. A 95% confidence interval is the range the true value most likely lies in.</dd>
+  <dt>Break-even</dt><dd>Price plus fee per contract; the win chance needed for zero expected profit.</dd>
+  <dt>Bucket</dt><dd>One temperature range within an event (for example 61–62°).</dd>
+  <dt>Calibration</dt><dd>Whether stated probabilities come true as often as stated (70% events happen 70% of the time).</dd>
+  <dt>Climate day</dt><dd>Midnight to midnight local standard time; 1 am to 1 am during daylight saving.</dd>
+  <dt>Climatology</dt><dd>The baseline forecast: the spread of past highs around this date.</dd>
+  <dt>CLI (NWS climate report)</dt><dd>The National Weather Service's official daily report with the day's high.</dd>
+  <dt>Contract</dt><dd>Pays $1 if its bucket wins, $0 if not.</dd>
+  <dt>CRPS / skill</dt><dd>A score for a full probability forecast (lower is better). Skill is the improvement over climatology (0.79 = 79% better).</dd>
+  <dt>Data snooping / SPA test / Reality Check</dt><dd>The risk that the best of many tried strategies looks good by luck. These tests account for all variants tried; p = 0.18 means no significant edge after that adjustment.</dd>
+  <dt>Decision time</dt><dd>One of the five fixed moments the strategy looks at the market: 12:00 and 20:00 the day before, 07:00, 12:00 and 15:00 on the day.</dd>
+  <dt>Deflated Sharpe ratio</dt><dd>A Sharpe ratio corrected for the number of strategies tried.</dd>
+  <dt>Diebold-Mariano test</dt><dd>A test of whether one forecast is significantly more accurate than another.</dd>
+  <dt>Edge</dt><dd>Win chance minus price minus fee. The strategy trades when it exceeds the threshold.</dd>
+  <dt>EMOS</dt><dd>A standard statistical correction of weather forecasts that outputs a bell-shaped probability.</dd>
+  <dt>Encompassing test / weight</dt><dd>Checks whether the model adds information beyond the price. A weight of 0.28 above zero means it does.</dd>
+  <dt>Event</dt><dd>One city's high on one day, made of several buckets.</dd>
+  <dt>Expected value</dt><dd>Average profit per contract if the stated chance is correct.</dd>
+  <dt>Favourite-longshot bias</dt><dd>A common pattern where cheap long shots are overpriced. Tested here: simple rules exploiting it did not profit.</dd>
+  <dt>Fee (taker fee)</dt><dd>0.07 × price × (1 − price) per contract, at least 1¢ per order.</dd>
+  <dt>Frozen strategy / paper settings</dt><dd>The signal (blend) and 3¢ threshold fixed before the holdout was examined.</dd>
+  <dt>GBM (gradient-boosted quantile model)</dt><dd>The best forecast model: machine learning that predicts the full range of possible highs.</dd>
+  <dt>Hit rate</dt><dd>Share of settled bets that won.</dd>
+  <dt>Holdout / validation</dt><dd>Validation (Dec 2022–Oct 2025) is where settings were chosen; the holdout (Nov 2025–Nov 2026) was locked away and used only to check them.</dd>
+  <dt>Kelly sizing (quarter-Kelly)</dt><dd>A rule for bet size based on edge; a quarter of it is used to limit risk.</dd>
+  <dt>Leak / lookahead</dt><dd>Accidentally using information not yet public at decision time. Tests and checks are built to catch it.</dd>
+  <dt>Log loss</dt><dd>A score for bucket probabilities (lower is better), measured in nats.</dd>
+  <dt>Market %</dt><dd>The market's probability for a bucket: the mid price, adjusted so buckets sum to 100%.</dd>
+  <dt>METAR</dt><dd>Hourly airport and station weather observations; give the observed maximum so far.</dd>
+  <dt>Mid</dt><dd>Halfway between bid and ask.</dd>
+  <dt>MOS / NBM</dt><dd>National Weather Service forecast products: Model Output Statistics and the National Blend of Models.</dd>
+  <dt>Midnight high</dt><dd>A day whose official high happens just after midnight, usually before a cold front; the model's weakest case.</dd>
+  <dt>Observed max so far</dt><dd>Highest temperature recorded so far in the climate day; the final high cannot be lower.</dd>
+  <dt>One contract per signal (unit size)</dt><dd>Every signal buys exactly one contract, so results do not depend on a sizing rule.</dd>
+  <dt>Open-Meteo / IEM</dt><dd>Free public sources of past forecasts (Open-Meteo) and US weather records (Iowa Environmental Mesonet).</dd>
+  <dt>P&amp;L per contract</dt><dd>Average profit or loss per contract after fees; the main result measure.</dd>
+  <dt>Paper trading</dt><dd>Recording hypothetical trades at live prices without placing them.</dd>
+  <dt>Point-in-time</dt><dd>Data arranged so each value is visible only after it was actually published.</dd>
+  <dt>Replication</dt><dd>Running the unchanged strategy on six other cities as an independent check.</dd>
+  <dt>Settlement / TWC</dt><dd>How the winning bucket is decided; since 14 Aug 2026 by The Weather Company's data.</dd>
+  <dt>Sharpe ratio</dt><dd>Return divided by its volatility; higher means steadier profit.</dd>
+  <dt>Signal</dt><dd>The probability the strategy trades on (the blend).</dd>
+  <dt>Spread</dt><dd>Ask minus bid; a cost of trading.</dd>
+  <dt>Strategy chance (YES)</dt><dd>The signal's probability that the bucket wins.</dd>
+  <dt>Stress test</dt><dd>Re-running with all data assumed to arrive six hours later; the edge survived, so it was not a timing leak.</dd>
+  <dt>Threshold</dt><dd>Minimum edge, after fees, needed to trade (3¢).</dd>
+  <dt>Track record</dt><dd>How often past bets at a given stated chance actually won.</dd>
+  <dt>Walk-forward</dt><dd>Models are refitted every 30 days on past data only, then used on the next period.</dd>
+  <dt>Win chance</dt><dd>The strategy's estimated probability that a bet wins.</dd>
+</dl>
+</body>
+</html>
