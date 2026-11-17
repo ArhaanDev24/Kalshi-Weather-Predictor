@@ -89,7 +89,7 @@ cities from December 2022 to November 2026. These files are not in the repositor
 
 * **use the bundle you were given:** unzip `kwe-sim-bundle.zip` into the `data` folder, so
   that the files sit in `data/sim/` (`data/sim/panel.parquet`, `data/sim/manifest.json`, ...);
-* **or build it yourself** from the full pipeline (several hours of downloads, see step 9):
+* **or build it yourself** from the full pipeline (several hours of downloads, see step 10):
 
 ```bash
 uv run kwe sim-bundle
@@ -150,6 +150,22 @@ button for dark or light.
    Kalshi, record it as "Sold". After each day ends, the result is fetched from Kalshi
    automatically and the position is settled; the "Your record" card then compares how often
    your bets won with the win chance stated when you placed them.
+
+**Polymarket.** The same page also shows Polymarket's daily-high markets for New York,
+Chicago, Miami, Austin, Los Angeles and Denver (marked POLYMARKET), priced the same way, with
+tickets and journal entries that use Polymarket's fee (0.05 × shares × p × (1 − p)). Two
+differences matter:
+
+* Polymarket's New York market settles on **LaGuardia airport**, Chicago's on **O'Hare**; Kalshi
+  uses Central Park and Midway. These are different thermometers (LaGuardia's daily high is on
+  average 0.8°F above Central Park's and differs by 3°F or more on about one day in five), so
+  the two venues' prices are not comparable bucket for bucket.
+* Polymarket's main site lets US residents (and those of several other countries) only close
+  positions, not open new ones. Check you are allowed to trade it before using a ticket.
+
+For LaGuardia and O'Hare the program fits the same model recipe on that station's own
+history (one to two minutes per station at start-up); it has not been backtested there.
+`--polymarket none` turns Polymarket off, `--polymarket nyc,mia` picks cities.
 
 The journal is saved in `data/live/journal.json` and survives restarts. To start over, stop
 the program and delete the `data/live` folder.
@@ -218,7 +234,21 @@ says anything.
 `paper-logs` branch. To start it by hand: repository page → **Actions** → **paper-trade** →
 **Run workflow**.
 
-## 8. Rebuild the paper (optional)
+## 8. Re-run the Polymarket comparison (optional, about 45 minutes)
+
+```bash
+uv run kwe polymarket-ingest
+```
+
+```bash
+uv run kwe polymarket
+```
+
+The first downloads every Polymarket event and each bucket's one-minute price history for
+the six cities (public data, cached in `data/raw/polymarket`); the second writes
+`reports/tables/polymarket.json`, which the paper's Polymarket section reads.
+
+## 9. Rebuild the paper (optional)
 
 The result tables are committed, so the paper can be rebuilt without downloading anything:
 
@@ -234,7 +264,7 @@ This needs pandoc (https://pandoc.org/installing.html) and writes `reports/repor
 To also print `reports/report.pdf`, install Node.js and, in the repository folder, run
 `npm install playwright` and then `npx playwright install chromium` once.
 
-## 9. Reproduce every result from scratch (optional, several hours)
+## 10. Reproduce every result from scratch (optional, several hours)
 
 ```bash
 make all

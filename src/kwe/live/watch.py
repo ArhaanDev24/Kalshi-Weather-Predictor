@@ -30,7 +30,7 @@ from typing import Any
 
 from kwe.config import Config
 from kwe.ingest.kalshi import KalshiClient
-from kwe.live.account import Account, size_ticket
+from kwe.live.account import LIVE_DIR, Account, size_ticket
 from kwe.live.paper_trader import (
     EventForecast,
     Strategy,
@@ -38,8 +38,10 @@ from kwe.live.paper_trader import (
     live_config,
     price_event,
 )
+from kwe.live.polymarket_live import PolymarketLive, is_polymarket
+from kwe.live.polymarket_live import fee_schedule as polymarket_fees
 from kwe.log import get_logger
-from kwe.markets.fees import fee_per_contract_approx
+from kwe.markets.fees import FeeSchedule, fee_per_contract_approx
 
 log = get_logger(__name__)
 PAGE = Path(__file__).with_name("sim.html")
@@ -132,8 +134,14 @@ class Watcher:
         model_refresh_min: float = 15.0,
         client: KalshiClient | None = None,
         account: Account | None = None,
+        polymarket: list[str] | None = None,
     ) -> None:
         self.cfg = cfg
+        self.poly = (
+            PolymarketLive(cfg, polymarket, registry_path=LIVE_DIR / "polymarket_markets.json")
+            if polymarket
+            else None
+        )
         self.refresh_s = refresh_s
         self.model_refresh_s = model_refresh_min * 60.0
         self.strat = Strategy.load(cfg)
@@ -198,7 +206,75 @@ class Watcher:
             self.say(f"model: {city.name}: priced {len(forecasts)} open event(s)")
             if len(self.cfg.cities) > 1:
                 self.refresh_books(dt.datetime.now(dt.UTC))
+        if self.poly is not None:
+            shared = {
+                (self.cfg.cities[f.city_id].station_icao, f.date): f.pmf
+                for f in self.forecasts
+                if f.pmf is not None and f.city_id in self.cfg.cities
+            }
+            self.poly.refresh_model(self.strat, now, shared, self.say)
         self.model_asof = now
+
+    def _event_view(
+        self,
+        ef: EventForecast,
+        books: list[dict[str, Any]],
+        orders: list[dict[str, Any]],
+        notes: list[str],
+        fees: FeeSchedule,
+        now: dt.datetime,
+        **extra: Any,
+    ) -> dict[str, Any]:
+        mult = fees.rule(ef.event_ticker.rsplit("-", 1)[0], now).multiplier
+        wanted = {(o["market_ticker"], o["side"]): o for o in orders}
+        mid_sum = sum((b["yes_bid"] + b["yes_ask"]) / 2 for b in books) or 1.0
+        buckets = []
+        for b in books:
+            ask, bid = b["yes_ask"], b["yes_bid"]
+            action = None
+            rec = None
+            for side in ("yes", "no"):
+                o = wanted.get((b["market_ticker"], side))
+                if o:
+                    action = f"BUY {side.upper()} {o['qty']:.0f} @ {o['price']:.2f}"
+                    rec = {
+                        "side": side,
+                        "qty": o["qty"],
+                        "price": o["price"],
+                        "win_prob": o["p_signal"],
+                        "edge": o["edge"],
+                    }
+            buckets.append(
+                {
+                    "label": bucket_label(b["lower_f"], b["upper_f"]),
+                    "ticker": b["market_ticker"],
+                    "bid": bid,
+                    "ask": ask,
+                    "bid_size": b["yes_bid_size"],
+                    "ask_size": b["yes_ask_size"],
+                    "p_market": round((bid + ask) / 2 / mid_sum, 4),
+                    "p_model": round(b["p_model"], 4),
+                    "p_signal": round(b["p_signal"], 4),
+                    "edge_yes": net_edge(b["p_signal"], ask, mult, fees.coefficient),
+                    "edge_no": net_edge(1.0 - b["p_signal"], 1.0 - bid, mult, fees.coefficient),
+                    "action": action,
+                    "rec": rec,
+                }
+            )
+        return {
+            "venue": "kalshi",
+            "event_ticker": ef.event_ticker,
+            "city": self.cfg.cities[ef.city_id].name if ef.city_id in self.cfg.cities else "",
+            "date": ef.date.isoformat(),
+            "decision_id": ef.decision_id,
+            "pmf_mean": round(ef.pmf_mean, 1),
+            "pmf_std": round(ef.pmf_std, 1),
+            "obs_max": ef.obs_max,
+            "guidance_mean": ef.inputs.get("ens_mean"),
+            "guidance_n": ef.inputs.get("ens_n"),
+            "notes": notes,
+            "buckets": buckets,
+        } | extra
 
     def refresh_books(self, now: dt.datetime) -> None:
         events: list[dict[str, Any]] = []
@@ -207,60 +283,39 @@ class Watcher:
         fees = self.strat.fees
         for ef in self.forecasts:
             books, orders, notes = price_event(self.cfg, self.client, self.strat, ef, now)
+            for o in orders:
+                o["venue"] = "kalshi"
             all_books += books
             all_orders += orders
-            mult = fees.rule(ef.event_ticker.rsplit("-", 1)[0], now).multiplier
-            wanted = {(o["market_ticker"], o["side"]): o for o in orders}
-            mid_sum = sum((b["yes_bid"] + b["yes_ask"]) / 2 for b in books) or 1.0
-            buckets = []
-            for b in books:
-                ask, bid = b["yes_ask"], b["yes_bid"]
-
-                action = None
-                rec = None
-                for side in ("yes", "no"):
-                    o = wanted.get((b["market_ticker"], side))
-                    if o:
-                        action = f"BUY {side.upper()} {o['qty']:.0f} @ {o['price']:.2f}"
-                        rec = {
-                            "side": side,
-                            "qty": o["qty"],
-                            "price": o["price"],
-                            "win_prob": o["p_signal"],
-                            "edge": o["edge"],
-                        }
-                buckets.append(
-                    {
-                        "label": bucket_label(b["lower_f"], b["upper_f"]),
-                        "ticker": b["market_ticker"],
-                        "bid": bid,
-                        "ask": ask,
-                        "bid_size": b["yes_bid_size"],
-                        "ask_size": b["yes_ask_size"],
-                        "p_market": round((bid + ask) / 2 / mid_sum, 4),
-                        "p_model": round(b["p_model"], 4),
-                        "p_signal": round(b["p_signal"], 4),
-                        "edge_yes": net_edge(b["p_signal"], ask, mult, fees.coefficient),
-                        "edge_no": net_edge(1.0 - b["p_signal"], 1.0 - bid, mult, fees.coefficient),
-                        "action": action,
-                        "rec": rec,
-                    }
+            events.append(self._event_view(ef, books, orders, notes, fees, now))
+        if self.poly is not None:
+            try:
+                priced, orders, notes = self.poly.price(self.strat, now)
+            except Exception as exc:
+                self.say(f"ERROR: Polymarket books: {exc!r}"[:300])
+                priced, orders, notes = [], [], []
+            all_orders += orders
+            for ef, books in priced:
+                all_books += books
+                meta = self.poly.meta.get(ef.event_ticker, {})
+                mine = [o for o in orders if o["event_ticker"] == ef.event_ticker]
+                ev_notes = [n for n in notes if n.startswith(ef.event_ticker)]
+                events.append(
+                    self._event_view(
+                        ef,
+                        books,
+                        mine,
+                        ev_notes,
+                        polymarket_fees(self.cfg, bool(meta.get("fees_enabled", True))),
+                        now,
+                        venue="polymarket",
+                        city=meta.get("city", ""),
+                        station=meta.get("station"),
+                        model_source=meta.get("model_source"),
+                        settlement=meta.get("settlement"),
+                        url=f"https://polymarket.com/event/{meta.get('slug', '')}",
+                    )
                 )
-            events.append(
-                {
-                    "event_ticker": ef.event_ticker,
-                    "city": self.cfg.cities[ef.city_id].name,
-                    "date": ef.date.isoformat(),
-                    "decision_id": ef.decision_id,
-                    "pmf_mean": round(ef.pmf_mean, 1),
-                    "pmf_std": round(ef.pmf_std, 1),
-                    "obs_max": ef.obs_max,
-                    "guidance_mean": ef.inputs.get("ens_mean"),
-                    "guidance_n": ef.inputs.get("ens_n"),
-                    "notes": notes,
-                    "buckets": buckets,
-                }
-            )
         self.quotes = {b["market_ticker"]: b for b in all_books}
         self._publish(
             status="LIVE",
@@ -307,7 +362,14 @@ class Watcher:
         from kwe.live.paper_report import market_result
 
         for ticker in self.account.unsettled_tickers():
-            res = market_result(self.client, ticker)
+            try:
+                if is_polymarket(ticker):
+                    res = self.poly.result(ticker) if self.poly is not None else None
+                else:
+                    res = market_result(self.client, ticker)
+            except Exception as exc:
+                self.say(f"settle: {ticker}: {exc!r}"[:200])
+                continue
             if res is not None:
                 self.account.record_result(ticker, res)
                 self.say(f"settled: {ticker} resolved {res.upper()}")
@@ -480,6 +542,7 @@ def serve(
     model_refresh_min: float = 15.0,
     live: bool = True,
     replay: bool = True,
+    polymarket: list[str] | None = None,
 ) -> None:
     """Run the simulator: live mode, replay mode, or both."""
     rp = None
@@ -494,7 +557,8 @@ def serve(
     watcher = None
     if live:
         watcher = Watcher(
-            live_config(cfg),
+            live_config(cfg).model_copy(update={"polymarket": cfg.polymarket}),
+            polymarket=polymarket,
             refresh_s=refresh_s,
             model_refresh_min=model_refresh_min,
             account=account,

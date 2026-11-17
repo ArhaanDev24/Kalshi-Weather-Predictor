@@ -250,11 +250,28 @@ def sim(
     port: int = typer.Option(8787, help="Local port for the page."),
     cities: str = typer.Option("nyc", help="Live cities: comma-separated ids, or 'all'."),
     host: str = typer.Option("127.0.0.1", help="Interface to bind (local only by default)."),
+    polymarket: str = typer.Option(
+        "all", help="Polymarket cities to show: comma-separated ids, 'all' or 'none'."
+    ),
 ) -> None:
     """Simulator: live mode (real-time books) plus replay of the recorded history."""
     from kwe.live.watch import serve, with_cities
 
-    serve(with_cities(load_config(), cities), host=host, port=port)
+    cfg = load_config()
+    pm = polymarket.strip().lower()
+    pm_cities = (
+        []
+        if pm == "none"
+        else list(cfg.polymarket.cities)
+        if pm == "all"
+        else [c for c in pm.split(",") if c]
+    )
+    unknown = [c for c in pm_cities if c not in cfg.polymarket.cities]
+    if unknown:
+        raise typer.BadParameter(
+            f"unknown Polymarket city {unknown}; have {list(cfg.polymarket.cities)}"
+        )
+    serve(with_cities(cfg, cities), host=host, port=port, polymarket=pm_cities)
 
 
 @app.command()
@@ -274,6 +291,24 @@ def track_record_cmd() -> None:
     from kwe.pipeline_analysis import track_record
 
     _show("track-record", track_record())
+
+
+@app.command("polymarket-ingest")
+def polymarket_ingest(
+    offline: bool = typer.Option(False, help="Rebuild from the raw cache only."),
+) -> None:
+    """Download Polymarket temperature events and 1-minute midpoints (public, read-only)."""
+    from kwe.ingest.polymarket import ingest as run
+
+    _show("polymarket ingest", run(load_config(), offline=offline))
+
+
+@app.command("polymarket")
+def polymarket_study() -> None:
+    """Polymarket comparison: calibration, settlement agreement, frozen strategy (D-035)."""
+    from kwe.polymarket_study import run
+
+    _show("polymarket", run(load_config()))
 
 
 @app.command("sim-bundle")

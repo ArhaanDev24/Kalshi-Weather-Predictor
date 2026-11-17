@@ -34,7 +34,7 @@ from kwe.ingest.kalshi import KalshiClient, market_row
 from kwe.log import get_logger
 from kwe.markets.buckets import Bucket as _Bucket
 from kwe.markets.buckets import BucketParseError, is_exhaustive
-from kwe.markets.fees import taker_fee
+from kwe.markets.fees import FeeSchedule, taker_fee
 from kwe.markets.implied_probs import mid_price
 from kwe.models.pmf import Pmf
 
@@ -280,6 +280,63 @@ class EventForecast:
     obs_max: float | None = None
     minutes_late: float = 0.0
     inputs: dict[str, Any] = field(default_factory=dict)
+    pmf: Pmf | None = None
+
+
+def predict_pmfs(
+    cfg: Config,
+    city_id: str,
+    city: City,
+    strat: Strategy,
+    now: dt.datetime,
+    items: list[tuple[str, dt.date, str]],
+) -> tuple[dict[str, tuple[Pmf, dict[str, Any]]], list[str]]:
+    """Refit the frozen model recipe on one station's trailing history and forecast each item.
+
+    ``items`` are (key, event date, decision id). Returns {key: (pmf, feature row)} and notes.
+    Any station with NWS climate reports, MOS and ASOS data works (Kalshi or Polymarket).
+    """
+    from kwe.features import add_ensemble_stats, add_recent_bias
+    from kwe.pipeline_research import model_factories
+
+    out: dict[str, tuple[Pmf, dict[str, Any]]] = {}
+    notes: list[str] = []
+    pit = live_point_in_time(cfg, city_id, city, now)
+    hist = build_features(cfg, pit, city_id, city, history_grid(cfg, city_id, city, pit))
+    model = model_factories(cfg)[strat.model_name]()
+    model.fit(hist.filter(pl.col("tmax_f").is_not_null() & (pl.col("known_at") <= now)))
+    for event_ticker, date, did in items:
+        grid = pl.DataFrame(
+            {
+                "city": [city_id],
+                "date": [date],
+                "decision_id": [did],
+                "decision_ts": [now],
+                "event_ticker": [event_ticker],
+            },
+            schema={
+                "city": pl.String,
+                "date": pl.Date,
+                "decision_id": pl.String,
+                "decision_ts": TS,
+                "event_ticker": pl.String,
+            },
+        )
+        feats = pl.concat(
+            [hist, build_features(cfg, pit, city_id, city, grid)], how="diagonal_relaxed"
+        )
+        # Recompute as-of bias/ensemble stats with history present, then take today's row.
+        base_cols = [c for c in feats.columns if not c.startswith(("bias_", "ens_"))]
+        feats = add_ensemble_stats(cfg, add_recent_bias(cfg, feats.select(base_cols)))
+        row = feats.filter((pl.col("date") == date) & (pl.col("decision_ts") == now)).row(
+            0, named=True
+        )
+        pmf: Pmf | None = model.predict_pmf(row, now)
+        if pmf is None:
+            notes.append(f"{event_ticker}: model inputs unavailable")
+            continue
+        out[event_ticker] = (pmf, row)
+    return out, notes
 
 
 def forecast_open_events(
@@ -297,9 +354,6 @@ def forecast_open_events(
     skipped if that one is already recorded. Without it (the watch page, ``force``), the
     latest past decision time is used.
     """
-    from kwe.features import add_ensemble_stats, add_recent_bias
-    from kwe.pipeline_research import model_factories
-
     out: list[EventForecast] = []
     notes: list[str] = []
     for city_id, city in cfg.cities.items():
@@ -338,41 +392,15 @@ def forecast_open_events(
         if not todo:
             notes.append(f"{city_id}: no open event with an unrecorded decision time")
             continue
-        pit = live_point_in_time(cfg, city_id, city, now)
-        hist = build_features(cfg, pit, city_id, city, history_grid(cfg, city_id, city, pit))
-        model = model_factories(cfg)[strat.model_name]()
-        model.fit(hist.filter(pl.col("tmax_f").is_not_null() & (pl.col("known_at") <= now)))
+        preds, pnotes = predict_pmfs(
+            cfg, city_id, city, strat, now, [(t[0], t[1][0]["date"], t[2]) for t in todo]
+        )
+        notes += pnotes
         for event_ticker, rows, did, late in todo:
             date = rows[0]["date"]
-            grid = pl.DataFrame(
-                {
-                    "city": [city_id],
-                    "date": [date],
-                    "decision_id": [did],
-                    "decision_ts": [now],
-                    "event_ticker": [event_ticker],
-                },
-                schema={
-                    "city": pl.String,
-                    "date": pl.Date,
-                    "decision_id": pl.String,
-                    "decision_ts": TS,
-                    "event_ticker": pl.String,
-                },
-            )
-            feats = pl.concat(
-                [hist, build_features(cfg, pit, city_id, city, grid)], how="diagonal_relaxed"
-            )
-            # Recompute as-of bias/ensemble stats with history present, then take today's row.
-            base_cols = [c for c in feats.columns if not c.startswith(("bias_", "ens_"))]
-            feats = add_ensemble_stats(cfg, add_recent_bias(cfg, feats.select(base_cols)))
-            row = feats.filter((pl.col("date") == date) & (pl.col("decision_ts") == now)).row(
-                0, named=True
-            )
-            pmf: Pmf | None = model.predict_pmf(row, now)
-            if pmf is None:
-                notes.append(f"{event_ticker}: model inputs unavailable")
+            if event_ticker not in preds:
                 continue
+            pmf, row = preds[event_ticker]
             buckets = [_Bucket(r["lower_f"], r["upper_f"], r["strike_type"]) for r in rows]
             if not is_exhaustive(buckets):
                 notes.append(f"{event_ticker}: ladder not exhaustive, skipped")
@@ -391,27 +419,42 @@ def forecast_open_events(
                     obs_max=row.get("obs_max"),
                     minutes_late=late,
                     inputs={k: row.get(k) for k in ("ens_mean", "ens_n", "obs_last", "obs_n")},
+                    pmf=pmf,
                 )
             )
     return out, notes
 
 
 def price_event(
-    cfg: Config, client: KalshiClient, strat: Strategy, ef: EventForecast, now: dt.datetime
+    cfg: Config,
+    client: KalshiClient | None,
+    strat: Strategy,
+    ef: EventForecast,
+    now: dt.datetime,
+    *,
+    levels: list[dict[str, float | None]] | None = None,
+    fees: FeeSchedule | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
     """Snapshot the live books of one event and size the orders the strategy would send.
 
-    Returns (book rows, hypothetical orders, notes). Nothing is ever sent to the exchange.
+    ``levels`` (best bid/ask and sizes per row) and ``fees`` replace Kalshi's order books and
+    fee schedule for another venue (Polymarket). Returns (book rows, hypothetical orders,
+    notes). Nothing is ever sent to any exchange.
     """
-    signal, params, fees = strat.signal, strat.params, strat.fees
+    signal, params = strat.signal, strat.params
+    fees = fees or strat.fees
     event_ticker, did = ef.event_ticker, ef.decision_id
     floor = cfg.models.prob_floor
     books: list[dict[str, Any]] = []
     orders: list[dict[str, Any]] = []
     notes: list[str] = []
     snap = []
-    for r, pm in zip(ef.rows, ef.p_model, strict=True):
-        lv = best_levels(client.orderbook(r["market_ticker"]))
+    for i, (r, pm) in enumerate(zip(ef.rows, ef.p_model, strict=True)):
+        if levels is not None:
+            lv = levels[i]
+        else:
+            assert client is not None
+            lv = best_levels(client.orderbook(r["market_ticker"]))
         snap.append({**r, **lv, "decision_ts": now, "decision_id": did, "p_model": pm})
     # Same market-forecast rule as the backtest: an absent bid is a bid of zero; every
     # bucket needs a usable quote no wider than the configured maximum spread.

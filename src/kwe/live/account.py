@@ -53,17 +53,31 @@ class Settings:
         return self
 
 
-def fee_for(price: float, qty: int) -> float:
-    """Kalshi taker fee for one order: 0.07 x qty x P x (1 - P), rounded up to the cent."""
+POLY_FEE_COEFFICIENT = 0.05  # Polymarket weather taker fee rate (docs; feeSchedule.rate)
+POLY_PRECISION = 0.000001  # USDC, six decimals
+
+
+def venue_of(ticker: str) -> str:
+    return "polymarket" if ticker.startswith("PM") else "kalshi"
+
+
+def fee_for(price: float, qty: int, venue: str = "kalshi") -> float:
+    """Taker fee for one order.
+
+    Kalshi: 0.07 x qty x P x (1 - P), rounded up to the cent. Polymarket weather markets:
+    0.05 x qty x P x (1 - P) in USDC (zero on the few events with fees switched off; enter the
+    fee actually paid in the journal).
+    """
     if qty <= 0:
         return 0.0
+    poly = venue == "polymarket"
     return float(
         taker_fee(
             price,
             qty,
             multiplier=1.0,
-            coefficient=FEE_COEFFICIENT,
-            balance_precision=BALANCE_PRECISION,
+            coefficient=POLY_FEE_COEFFICIENT if poly else FEE_COEFFICIENT,
+            balance_precision=POLY_PRECISION if poly else BALANCE_PRECISION,
         )
     )
 
@@ -78,7 +92,8 @@ def size_ticket(order: dict[str, Any], s: Settings, spent_today: float) -> dict[
     """
     price = float(order["price"])
     p_win = float(order["win_prob"])
-    per_contract = price + fee_for(price, 100) / 100  # cost per contract including fee
+    venue = str(order.get("venue") or venue_of(str(order["market_ticker"])))
+    per_contract = price + fee_for(price, 100, venue) / 100  # cost per contract including fee
     kelly = math.floor(
         float(order["qty_desired"])
         * (s.bankroll / STRATEGY_BANKROLL)
@@ -93,7 +108,7 @@ def size_ticket(order: dict[str, Any], s: Settings, spent_today: float) -> dict[
     }
     binding = min(caps, key=lambda k: caps[k])
     qty = max(0, caps[binding])
-    fee = fee_for(price, qty)
+    fee = fee_for(price, qty, venue)
     cost = price * qty + fee
     ticket = {
         "market_ticker": order["market_ticker"],
@@ -110,8 +125,10 @@ def size_ticket(order: dict[str, Any], s: Settings, spent_today: float) -> dict[
         "expected_profit": round(qty * (p_win - price) - fee, 2),
         "win_prob": p_win,
         "risk_pct_of_bankroll": cost / s.bankroll if s.bankroll else None,
-        "series_url": "https://kalshi.com/markets/"
-        + str(order["market_ticker"]).split("-")[0].lower(),
+        "venue": venue,
+        "series_url": order.get("url")
+        if venue == "polymarket"
+        else "https://kalshi.com/markets/" + str(order["market_ticker"]).split("-")[0].lower(),
     }
     if qty == 0:
         ticket["too_small"] = (
@@ -151,7 +168,11 @@ class Fill:
         if not 0.0 < self.price < 1.0:
             raise ValueError("price must be between 1 and 99 cents")
         raw: Any = self.fee
-        self.fee = fee_for(self.price, self.qty) if raw in (None, "") else float(raw)
+        self.fee = (
+            fee_for(self.price, self.qty, venue_of(self.market_ticker))
+            if raw in (None, "")
+            else float(raw)
+        )
         if not 0.0 <= self.fee < 10_000:
             raise ValueError("fee must be zero or positive")
         self.note = str(self.note)[:200]
@@ -339,7 +360,11 @@ class Account:
                 if q is not None:
                     sell_price = q["yes_bid"] if side == "yes" else 1.0 - q["yes_ask"]
                     p_side = q["p_signal"] if side == "yes" else 1.0 - q["p_signal"]
-                    fee_pc = fee_for(sell_price, open_qty) / open_qty if 0 < sell_price < 1 else 0.0
+                    fee_pc = (
+                        fee_for(sell_price, open_qty, venue_of(ticker)) / open_qty
+                        if 0 < sell_price < 1
+                        else 0.0
+                    )
                     value_now = open_qty * max(sell_price, 0.0) - (fee_pc * open_qty)
                     unreal = sp + value_now - bc
                     tot["unrealised"] += unreal
@@ -390,4 +415,4 @@ class Account:
         }
 
 
-__all__ = ["Account", "Fill", "Settings", "fee_for", "size_ticket"]
+__all__ = ["Account", "Fill", "Settings", "fee_for", "size_ticket", "venue_of"]

@@ -200,6 +200,50 @@ class FeesCfg(_Model):
     balance_precision: float
 
 
+class PolymarketCity(_Model):
+    name: str
+    series_id: int
+    station_icao: str  # station named in the market rules
+    latitude: float
+    longitude: float
+    timezone: str
+    lst_utc_offset_hours: int
+    kalshi_city: str | None = None  # Kalshi city settled on the same station, if any
+
+    def as_city(self) -> City:
+        """The station as a model city (NWS climate report, MOS and METAR all keyed by it)."""
+        return City(
+            name=self.name,
+            series=[],
+            timezone=self.timezone,
+            lst_utc_offset_hours=self.lst_utc_offset_hours,
+            station_icao=self.station_icao,
+            station_iem=self.station_icao[1:],
+            cli_pil="CLI" + self.station_icao[1:],
+            latitude=self.latitude,
+            longitude=self.longitude,
+        )
+
+
+class PolymarketCfg(_Model):
+    gamma_url: str = "https://gamma-api.polymarket.com"
+    clob_url: str = "https://clob.polymarket.com"
+    requests_per_second: float = 8.0
+    workers: int = 6
+    # Weather taker fee: rate x shares x p x (1 - p), in force from fees_from (docs, Gamma
+    # feeSchedule); zero before. Fees are charged in USDC to six decimals.
+    fee_rate: float = 0.05
+    fees_from: dt.datetime = dt.datetime(2026, 3, 30, tzinfo=dt.UTC)
+    fee_precision: float = 0.000001
+    # No historical order book exists: execution is the 1-minute midpoint plus this half-spread.
+    # Primary value: half the median live spread of 10-90c buckets (3.9c, measured 2026-11-17).
+    half_spread: float = 0.02
+    half_spread_grid: list[float] = [0.0, 0.01, 0.02, 0.03]
+    # Snapshots whose midpoints sum outside this range are treated as unusable books.
+    overround_range: list[float] = [0.9, 1.15]
+    cities: dict[str, PolymarketCity] = {}
+
+
 class Config(_Model):
     seed: int
     paths: Paths
@@ -216,6 +260,7 @@ class Config(_Model):
     backtest: BacktestCfg
     fees: FeesCfg
     experimental: ExperimentalCfg = ExperimentalCfg()
+    polymarket: PolymarketCfg = PolymarketCfg()
 
     def path(self, name: str) -> Path:
         p: Path = getattr(self.paths, name)

@@ -441,3 +441,31 @@ fees set to zero) earns 3.4c per contract; the frozen strategy ranks 36th of 186
 P&L. The validation search therefore shows no significant edge once it is accounted for. The
 implementation (kwe.backtest.spa) is tested on synthetic searches; a cross-check against the
 `arch` package's SPA was attempted but not run in this session.
+
+## D-035 Polymarket comparison (2026-11-17, declared before running)
+Polymarket lists daily highest-temperature markets for many cities. Six US cities are used:
+New York (LaGuardia, KLGA), Chicago (O'Hare, KORD), Miami, Austin, Los Angeles and Denver; the
+last four settle on the same station as the Kalshi markets of the replication. Data come only
+from public, unauthenticated endpoints (Gamma event listings; CLOB `/prices-history`, the
+1-minute order-book midpoint). There is no public history of bids and asks, so execution is
+modelled as the midpoint plus a half-spread: primary 2c (half the 3.9c median live spread of
+10-90c buckets measured on 17 Nov 2026), reported also at 0, 1 and 3c. Polymarket's weather
+taker fee (0.05 x shares x p x (1 - p), from 30 Mar 2026; zero before) is charged.
+
+Plan, all fixed in advance and nothing fitted on Polymarket outcomes:
+1. Snapshots at the paper's five decision times (city local clock), latest midpoint at or
+   before the decision and at most `max_quote_age_hours` old; an event snapshot is usable only
+   if every bucket has a midpoint and the midpoints sum to between 0.90 and 1.15.
+2. Calibration of the normalised midpoints against Polymarket's own resolution (all six).
+3. Settlement agreement: share of resolved events whose NWS climate-report high for the named
+   station lies in the winning bucket, by settlement era (Wunderground to 22 Aug 2026, NWS
+   time series to 22 Oct 2026, METAR hourly maximum after).
+4. Model vs market (Miami, Austin, Los Angeles, Denver): event log loss of the market, the
+   walk-forward GBM of the replication and the frozen blend, on Polymarket, and on Kalshi for
+   the same city-days and decision times. Difference with a 7-day block-bootstrap CI.
+5. The frozen strategy unchanged (blend_gbm with the frozen NYC blend weights, 3c edge, one
+   contract per signal) on Polymarket in those four cities; the model alone (gbm) as a
+   secondary signal. P&L per contract with a block-bootstrap CI.
+New York and Chicago get no model test: the paper has no walk-forward forecasts for their
+Polymarket stations. The live page may refit the frozen recipe on those stations; that is
+not evidence and is labelled as such.

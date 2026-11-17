@@ -153,6 +153,8 @@
   .form-row input[type="text"] { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 10px; min-height: 34px; width: 240px; max-width: 100%; }
   .form-msg { font-size: 12.5px; min-height: 1em; }
   .pill.sell { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent); }
+  .venue { display: inline-block; font-size: 11px; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; border-radius: 5px; padding: 1px 7px; margin-right: 6px; vertical-align: 1px; border: 1px solid var(--border-strong); color: var(--text-2); }
+  .venue.polymarket { border-color: color-mix(in srgb, var(--series-2) 60%, transparent); }
   .btn.small { min-height: 26px; padding: 2px 10px; font-size: 12px; }
   .honest { font-size: 13px; color: var(--text-2); }
   .honest b { color: var(--text); }
@@ -222,7 +224,7 @@
 </header>
 
 <main>
-  <p class="notice"><strong>NO AUTOMATIC TRADING.</strong> This app never logs in to Kalshi and never places orders: it tells you what to buy, how much and the risk, and you decide. Prices come from Kalshi's public market data; forecasts from NWS, the Iowa Environmental Mesonet and Open-Meteo. Win chances are model estimates, shown next to how often past bets at the same confidence actually won.</p>
+  <p class="notice"><strong>NO AUTOMATIC TRADING.</strong> This app never logs in to Kalshi or Polymarket and never places orders: it tells you what to buy, how much and the risk, and you decide. Prices come from Kalshi's and Polymarket's public market data; forecasts from NWS, the Iowa Environmental Mesonet and Open-Meteo. Win chances are model estimates, shown next to how often past bets at the same confidence actually won.</p>
 
   <!-- ================================================================ LIVE -->
   <section id="view-live" role="tabpanel" aria-labelledby="tab-live">
@@ -239,7 +241,7 @@
           <button class="btn primary" type="submit">Save</button>
           <span class="form-msg" id="budget-msg" role="status"></span>
         </form>
-        <p class="honest" style="margin:12px 0 0"><b>Is the edge real?</b> Not proven. Over the held-out year the tested strategy made +5.8¢ per contract in New York, but only +1.3¢ (not significant) over the three earlier years, the strategy search does not pass a data-snooping test (p = 0.18), and the edge across six other cities is about zero since the August 2026 settlement switch. Treat this as an experiment: risk only money you can afford to lose. The app never places orders; you place them yourself on kalshi.com.</p>
+        <p class="honest" style="margin:12px 0 0"><b>Is the edge real?</b> Not proven. Over the held-out year the tested strategy made +5.8¢ per contract in New York, but only +1.3¢ (not significant) over the three earlier years, the strategy search does not pass a data-snooping test (p = 0.18), and the edge across six other cities is about zero since the August 2026 settlement switch. Treat this as an experiment: risk only money you can afford to lose. The app never places orders; you place them yourself on kalshi.com or polymarket.com. Polymarket was never part of the tested strategy: see the paper's Polymarket section for how the same strategy did there.</p>
       </div>
     </div>
     <h2 class="section-title">Recommended bets</h2>
@@ -257,7 +259,7 @@
       <div class="card-head"><h3 class="card-title">Trade journal</h3><span class="card-sub">record each order Kalshi actually filled · stored in data/live/journal.json</span></div>
       <div class="card-body">
         <form id="fill-form" class="form-row" autocomplete="off">
-          <label class="field"><span>Market ticker</span><input type="text" id="f-ticker" placeholder="KXHIGHNY-26NOV18-B50.5" required></label>
+          <label class="field"><span>Market ticker (Kalshi, or PM… for Polymarket)</span><input type="text" id="f-ticker" placeholder="KXHIGHNY-26NOV18-B50.5" required></label>
           <label class="field"><span>Action</span><select id="f-action"><option value="buy">Bought</option><option value="sell">Sold</option></select></label>
           <label class="field"><span>Side</span><select id="f-side"><option value="yes">YES</option><option value="no">NO</option></select></label>
           <label class="field"><span>Contracts</span><input type="number" id="f-qty" min="1" step="1" required></label>
@@ -443,7 +445,7 @@ function renderLive(st) {
       }
       return `<article class="card bet">
         <div class="bet-top">
-          <div><div class="bet-market">${esc(meta.ev.city || "")} · high on ${esc(meta.ev.date || o.date)}</div>
+          <div><div class="bet-market"><span class="venue ${esc(o.venue || "kalshi")}">${o.venue === "polymarket" ? "Polymarket" : "Kalshi"}</span>${esc(meta.ev.city || "")} · high on ${esc(meta.ev.date || o.date)}</div>
             <div class="bet-ticker mono">${esc(o.market_ticker)}</div>
             <div class="bet-action" style="margin-top:6px">Buy ${o.side.toUpperCase()} on ${esc(bucket(meta.label))} at ${price(o.price)}</div></div>
           <div class="chance"><div class="big">${pct(o.win_prob, 0)}</div><div class="lbl">chance this bet wins</div></div>
@@ -472,7 +474,8 @@ function renderLive(st) {
           <td class="${b.edge_no > st.edge_threshold ? "pos" : "muted"}">${cents(b.edge_no)}</td><td>${rec}</td></tr>`;
       }).join("");
       const notes = ev.notes.map((n) => `<div class="muted" style="margin-top:8px">${esc(n.replace(ev.event_ticker + ": ", ""))}</div>`).join("");
-      return `<div class="card"><div class="card-head"><h3 class="card-title">${esc(ev.city)} · daily high on ${esc(ev.date)}</h3><span class="card-sub mono">${esc(ev.event_ticker)}</span></div>
+      const pmNote = ev.venue === "polymarket" ? `<div class="muted" style="margin-top:8px;white-space:normal">Polymarket settles on <b>${esc(ev.station)}</b> (${esc(ev.settlement)} rule)${ev.station === "KLGA" ? ", not Central Park like Kalshi" : ""}. Model: ${ev.model_source === "shared" ? "the same forecast as the Kalshi market on this station" : "the frozen recipe refitted on this station, not backtested here"}. <a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer">Open on polymarket.com</a></div>` : "";
+      return `<div class="card"><div class="card-head"><h3 class="card-title"><span class="venue ${esc(ev.venue)}">${ev.venue === "polymarket" ? "Polymarket" : "Kalshi"}</span>${esc(ev.city)} · daily high on ${esc(ev.date)}</h3><span class="card-sub mono">${esc(ev.event_ticker)}</span></div>
         <div class="card-body">
           <div class="event-head event-meta">
             <span>Model forecast <b>${ev.pmf_mean.toFixed(1)}°F ± ${ev.pmf_std.toFixed(1)}</b></span>
@@ -483,7 +486,7 @@ function renderLive(st) {
           <div class="table-wrap" style="margin-top:10px"><table>
             <thead><tr><th scope="col">Bucket</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Size bid / ask</th>
               <th scope="col">Market</th><th scope="col">Model</th><th scope="col">Strategy chance (YES)</th><th scope="col">Edge YES</th><th scope="col">Edge NO</th><th scope="col">Recommendation</th></tr></thead>
-            <tbody>${rows}</tbody></table></div>${notes}
+            <tbody>${rows}</tbody></table></div>${pmNote}${notes}
         </div></div>`;
     }).join("");
   }
@@ -508,9 +511,12 @@ function ticketHtml(t, meta) {
       <dt>Size set by</dt><dd class="muted">${esc(t.limited_by)}</dd>
       <dt>Fee included</dt><dd>${usd(t.fee, false)}</dd>
     </dl>
-    <ol>
+    <ol>${t.venue === "polymarket" ? `
+      <li>Open <a href="${esc(t.series_url)}" target="_blank" rel="noopener noreferrer">the event on polymarket.com</a> and pick the ${esc(bucket(meta.label))} outcome.</li>
+      <li>Choose <b>Buy ${t.side === "yes" ? "Yes" : "No"}</b>, a <b>limit</b> order at <b>${price(lim)}</b>, <b>${t.qty}</b> shares. If the price has moved above ${price(lim)}, skip it.</li>
+      <li class="muted">Polymarket's main site lets US residents (and several other countries) only close positions, not open them. Check you are allowed to trade it where you live.</li>` : `
       <li>Open <a href="${esc(t.series_url)}" target="_blank" rel="noopener noreferrer">the market on kalshi.com</a> and pick the ${esc(bucket(meta.label))} bracket for ${esc(meta.ev.date || "")} (ticker <span class="mono">${esc(t.market_ticker)}</span>).</li>
-      <li>Choose <b>Buy ${t.side.toUpperCase()}</b>, a <b>limit</b> order at <b>${price(lim)}</b>, <b>${t.qty}</b> contracts. If the price has moved above ${price(lim)}, skip it.</li>
+      <li>Choose <b>Buy ${t.side.toUpperCase()}</b>, a <b>limit</b> order at <b>${price(lim)}</b>, <b>${t.qty}</b> contracts. If the price has moved above ${price(lim)}, skip it.</li>`}
       <li>When it fills, record what you actually got: <button class="btn small" type="button" data-fill='${esc(JSON.stringify({ t: t.market_ticker, s: t.side, q: t.qty, p: Math.round(t.price * 100), w: t.win_prob }))}'>Record this fill</button></li>
     </ol></div>`;
 }
