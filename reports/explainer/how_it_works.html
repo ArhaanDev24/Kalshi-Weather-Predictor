@@ -120,6 +120,20 @@ hundred dollars a year at the order sizes actually available. It is a research f
   Results are fetched from Kalshi after each day ends.</li>
   <li><b>Trade journal:</b> every fill you record (saved in <code>data/live/</code>).</li>
 </ul>
+<h3>Polymarket</h3>
+<ul>
+  <li>The Live tab also shows Polymarket's daily-high markets for New York, Chicago, Miami,
+  Austin, Los Angeles and Denver (marked POLYMARKET), priced with the same frozen strategy and
+  Polymarket's fee (0.05 &times; shares &times; p(1 &minus; p)).</li>
+  <li><b>Different thermometers.</b> Polymarket's New York settles on LaGuardia and Chicago on
+  O'Hare (Kalshi: Central Park, Midway). Even where the station is the same, Polymarket reads
+  hourly observations, which usually come out a little lower than the official daily high: the
+  official high lands in Polymarket's winning bucket on only 58&ndash;79% of days.</li>
+  <li><b>Backtest:</b> in Miami, Austin, Los Angeles and Denver the strategy made +2.2&cent; per
+  contract [&minus;0.2, +4.7] on Polymarket (assumed 2&cent; half-spread; no historical bids and
+  asks exist), against +4.1&cent; on Kalshi on the same days. Not significant.</li>
+  <li><b>Access:</b> Polymarket's main site lets US residents only close positions.</li>
+</ul>
 <h3>Replay</h3>
 <ul>
   <li>Steps through the recorded history (Dec 2022 to Nov 2026, seven cities), one decision time

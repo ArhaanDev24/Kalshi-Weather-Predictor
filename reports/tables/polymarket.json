@@ -1,0 +1,697 @@
+{
+  "generated": "2026-11-17T12:59:14+00:00",
+  "data": {
+    "nyc": {
+      "events": 661,
+      "resolved_events": 658,
+      "first_date": "2025-01-22",
+      "last_date": "2026-11-19",
+      "station": "KLGA",
+      "same_station_as_kalshi": false
+    },
+    "chi": {
+      "events": 302,
+      "resolved_events": 299,
+      "first_date": "2025-12-04",
+      "last_date": "2026-11-19",
+      "station": "KORD",
+      "same_station_as_kalshi": false
+    },
+    "mia": {
+      "events": 302,
+      "resolved_events": 299,
+      "first_date": "2025-12-04",
+      "last_date": "2026-11-19",
+      "station": "KMIA",
+      "same_station_as_kalshi": true
+    },
+    "aus": {
+      "events": 238,
+      "resolved_events": 235,
+      "first_date": "2026-03-24",
+      "last_date": "2026-11-19",
+      "station": "KAUS",
+      "same_station_as_kalshi": true
+    },
+    "lax": {
+      "events": 239,
+      "resolved_events": 236,
+      "first_date": "2026-03-24",
+      "last_date": "2026-11-19",
+      "station": "KLAX",
+      "same_station_as_kalshi": true
+    },
+    "den": {
+      "events": 240,
+      "resolved_events": 237,
+      "first_date": "2025-12-04",
+      "last_date": "2026-11-19",
+      "station": "KDEN",
+      "same_station_as_kalshi": true
+    }
+  },
+  "usable_snapshot_share": 0.8380855397148677,
+  "calibration_all": [
+    {
+      "band": [
+        0.0,
+        0.2
+      ],
+      "n": 69289,
+      "stated": 0.02151146938184929,
+      "won": 0.018170272337600483,
+      "won_lo": 0.017202112801956083,
+      "won_hi": 0.01919185722105997
+    },
+    {
+      "band": [
+        0.2,
+        0.4
+      ],
+      "n": 8243,
+      "stated": 0.2959399201617855,
+      "won": 0.29503821424238746,
+      "won_lo": 0.28529007643194704,
+      "won_hi": 0.30497730544671053
+    },
+    {
+      "band": [
+        0.4,
+        0.6
+      ],
+      "n": 4354,
+      "stated": 0.4836007101079487,
+      "won": 0.5156178226917777,
+      "won_lo": 0.500765945352356,
+      "won_hi": 0.5304421646441156
+    },
+    {
+      "band": [
+        0.6,
+        0.8
+      ],
+      "n": 1249,
+      "stated": 0.6740158881145493,
+      "won": 0.7309847878302642,
+      "won_lo": 0.7057107030496632,
+      "won_hi": 0.7548423309492078
+    },
+    {
+      "band": [
+        0.8,
+        0.9
+      ],
+      "n": 343,
+      "stated": 0.8517825469467354,
+      "won": 0.9008746355685131,
+      "won_lo": 0.8646730943953823,
+      "won_hi": 0.9281960424094299
+    },
+    {
+      "band": [
+        0.9,
+        1.0
+      ],
+      "n": 1096,
+      "stated": 0.9675677795982078,
+      "won": 0.9781021897810219,
+      "won_lo": 0.9676231578112581,
+      "won_hi": 0.9852413274018855
+    }
+  ],
+  "logloss_market_by_city": {
+    "lax": 0.8868879176470104,
+    "nyc": 1.058557368734631,
+    "chi": 0.9426921155893787,
+    "den": 1.0740174426842708,
+    "aus": 0.9712691315689918,
+    "mia": 0.9193013427650731
+  },
+  "settlement_agreement": {
+    "nyc": {
+      "station": "KLGA",
+      "events": 656,
+      "agree": 0.7088414634146342,
+      "cli_above_winner": 0.2865853658536585,
+      "by_era": {
+        "Wunderground": {
+          "events": 570,
+          "agree": 0.7192982456140351,
+          "cli_above_winner": 0.2754385964912281
+        },
+        "METAR": {
+          "events": 25,
+          "agree": 0.76,
+          "cli_above_winner": 0.24
+        },
+        "NWS timeseries": {
+          "events": 61,
+          "agree": 0.5901639344262295,
+          "cli_above_winner": 0.4098360655737705
+        }
+      }
+    },
+    "chi": {
+      "station": "KORD",
+      "events": 299,
+      "agree": 0.7926421404682275,
+      "cli_above_winner": 0.2040133779264214,
+      "by_era": {
+        "Wunderground": {
+          "events": 213,
+          "agree": 0.784037558685446,
+          "cli_above_winner": 0.215962441314554
+        },
+        "METAR": {
+          "events": 25,
+          "agree": 0.76,
+          "cli_above_winner": 0.24
+        },
+        "NWS timeseries": {
+          "events": 61,
+          "agree": 0.8360655737704918,
+          "cli_above_winner": 0.14754098360655737
+        }
+      }
+    },
+    "mia": {
+      "station": "KMIA",
+      "events": 298,
+      "agree": 0.6342281879194631,
+      "cli_above_winner": 0.3624161073825503,
+      "by_era": {
+        "Wunderground": {
+          "events": 212,
+          "agree": 0.6273584905660378,
+          "cli_above_winner": 0.36792452830188677
+        },
+        "METAR": {
+          "events": 25,
+          "agree": 0.68,
+          "cli_above_winner": 0.32
+        },
+        "NWS timeseries": {
+          "events": 61,
+          "agree": 0.639344262295082,
+          "cli_above_winner": 0.36065573770491804
+        }
+      }
+    },
+    "aus": {
+      "station": "KAUS",
+      "events": 235,
+      "agree": 0.6425531914893617,
+      "cli_above_winner": 0.3574468085106383,
+      "by_era": {
+        "METAR": {
+          "events": 25,
+          "agree": 0.64,
+          "cli_above_winner": 0.36
+        },
+        "NWS timeseries": {
+          "events": 61,
+          "agree": 0.5409836065573771,
+          "cli_above_winner": 0.45901639344262296
+        },
+        "Wunderground": {
+          "events": 149,
+          "agree": 0.6845637583892618,
+          "cli_above_winner": 0.31543624161073824
+        }
+      }
+    },
+    "lax": {
+      "station": "KLAX",
+      "events": 236,
+      "agree": 0.576271186440678,
+      "cli_above_winner": 0.423728813559322,
+      "by_era": {
+        "NWS timeseries": {
+          "events": 61,
+          "agree": 0.5409836065573771,
+          "cli_above_winner": 0.45901639344262296
+        },
+        "Wunderground": {
+          "events": 150,
+          "agree": 0.5866666666666667,
+          "cli_above_winner": 0.41333333333333333
+        },
+        "METAR": {
+          "events": 25,
+          "agree": 0.6,
+          "cli_above_winner": 0.4
+        }
+      }
+    },
+    "den": {
+      "station": "KDEN",
+      "events": 237,
+      "agree": 0.6075949367088608,
+      "cli_above_winner": 0.21940928270042195,
+      "by_era": {
+        "METAR": {
+          "events": 25,
+          "agree": 0.6,
+          "cli_above_winner": 0.36
+        },
+        "NWS timeseries": {
+          "events": 61,
+          "agree": 0.5901639344262295,
+          "cli_above_winner": 0.19672131147540983
+        },
+        "Wunderground": {
+          "events": 151,
+          "agree": 0.6158940397350994,
+          "cli_above_winner": 0.2052980132450331
+        }
+      }
+    }
+  },
+  "model_vs_market": {
+    "snapshots": 4394,
+    "days": 292,
+    "polymarket": {
+      "market": 0.960957836183565,
+      "model": 1.2983481611612622,
+      "blend": 0.9533912981761912,
+      "model_minus_market": {
+        "mean": 0.33739032497769733,
+        "lo": 0.28344538394412333,
+        "hi": 0.3855193393856442
+      }
+    },
+    "kalshi": {
+      "market": 0.929143841500913,
+      "model": 1.1536932899975771,
+      "model_minus_market": {
+        "mean": 0.22454944849666408,
+        "lo": 0.18979438680023855,
+        "hi": 0.25846503747607236
+      }
+    },
+    "by_city": {
+      "lax": {
+        "snapshots": 1032,
+        "pm_model_minus_market": 0.4544341004644777,
+        "kalshi_model_minus_market": 0.3434842460142659
+      },
+      "mia": {
+        "snapshots": 1289,
+        "pm_model_minus_market": 0.35025190896942554,
+        "kalshi_model_minus_market": 0.11429793376004582
+      },
+      "aus": {
+        "snapshots": 1040,
+        "pm_model_minus_market": 0.3062564804955561,
+        "kalshi_model_minus_market": 0.245496232816774
+      },
+      "den": {
+        "snapshots": 1033,
+        "pm_model_minus_market": 0.23575570754665343,
+        "kalshi_model_minus_market": 0.22221531080491339
+      }
+    }
+  },
+  "frozen_strategy": {
+    "signal": "blend_gbm",
+    "edge_threshold": 0.03,
+    "half_spread_0.00": {
+      "blend_gbm": {
+        "n_trades": 5676,
+        "n_days": 292,
+        "pnl_per_contract": 0.02209367847075405,
+        "pnl_per_contract_lo": 0.00276213552708521,
+        "pnl_per_contract_hi": 0.0407353275150689,
+        "hit_rate": 0.5789288231148696,
+        "mean_price": 0.5495542635658914,
+        "fee_per_contract": 0.007280881078224102,
+        "first_date": "2025-12-04",
+        "last_date": "2026-11-10",
+        "by_city": {
+          "mia": {
+            "n_trades": 1992,
+            "n_days": 291,
+            "pnl_per_contract": 0.051628594377510044,
+            "pnl_per_contract_lo": 0.01813388708358179,
+            "pnl_per_contract_hi": 0.08528513144114507,
+            "hit_rate": 0.623995983935743,
+            "mean_price": 0.5663002008032129,
+            "fee_per_contract": 0.006067188755020081,
+            "first_date": "2025-12-04",
+            "last_date": "2026-11-10"
+          },
+          "den": {
+            "n_trades": 1201,
+            "n_days": 195,
+            "pnl_per_contract": 0.025420283097418818,
+            "pnl_per_contract_lo": -0.014675243387026509,
+            "pnl_per_contract_hi": 0.07864354859293887,
+            "hit_rate": 0.5836802664446294,
+            "mean_price": 0.5503155703580349,
+            "fee_per_contract": 0.007944412989175687,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-10"
+          },
+          "aus": {
+            "n_trades": 1277,
+            "n_days": 205,
+            "pnl_per_contract": -0.001832556773688331,
+            "pnl_per_contract_lo": -0.037762574767867665,
+            "pnl_per_contract_hi": 0.03438899039903572,
+            "hit_rate": 0.5505090054815975,
+            "mean_price": 0.544187940485513,
+            "fee_per_contract": 0.008153621769772907,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-10"
+          },
+          "lax": {
+            "n_trades": 1206,
+            "n_days": 222,
+            "pnl_per_contract": -0.004668346600331676,
+            "pnl_per_contract_lo": -0.03911499039154601,
+            "pnl_per_contract_hi": 0.02721771525671572,
+            "hit_rate": 0.5298507462686567,
+            "mean_price": 0.526818407960199,
+            "fee_per_contract": 0.007700684908789386,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-10"
+          }
+        }
+      },
+      "gbm": {
+        "n_trades": 10428,
+        "n_days": 292,
+        "pnl_per_contract": 0.005420138089758342,
+        "pnl_per_contract_lo": -0.006246591947700277,
+        "pnl_per_contract_hi": 0.018413035784822198,
+        "hit_rate": 0.4491752972765631,
+        "mean_price": 0.4369844649021864,
+        "fee_per_contract": 0.006770694284618335,
+        "first_date": "2025-12-04",
+        "last_date": "2026-11-10"
+      }
+    },
+    "half_spread_0.01": {
+      "blend_gbm": {
+        "n_trades": 4399,
+        "n_days": 290,
+        "pnl_per_contract": 0.021192570811548083,
+        "pnl_per_contract_lo": -9.950804200771837e-05,
+        "pnl_per_contract_hi": 0.04373885205070415,
+        "hit_rate": 0.5721754944305524,
+        "mean_price": 0.543365310297795,
+        "fee_per_contract": 0.007617613321209366,
+        "first_date": "2025-12-04",
+        "last_date": "2026-11-10",
+        "by_city": {
+          "mia": {
+            "n_trades": 1644,
+            "n_days": 287,
+            "pnl_per_contract": 0.050271131995133826,
+            "pnl_per_contract_lo": 0.012595640914263703,
+            "pnl_per_contract_hi": 0.08553380308746814,
+            "hit_rate": 0.6131386861313869,
+            "mean_price": 0.5565039537712896,
+            "fee_per_contract": 0.006363600364963503,
+            "first_date": "2025-12-04",
+            "last_date": "2026-11-10"
+          },
+          "lax": {
+            "n_trades": 922,
+            "n_days": 207,
+            "pnl_per_contract": -0.007850100867678953,
+            "pnl_per_contract_lo": -0.051379769508582494,
+            "pnl_per_contract_hi": 0.03252723901458015,
+            "hit_rate": 0.5325379609544468,
+            "mean_price": 0.532263557483731,
+            "fee_per_contract": 0.008124504338394794,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-10"
+          },
+          "den": {
+            "n_trades": 883,
+            "n_days": 190,
+            "pnl_per_contract": 0.026477986409966014,
+            "pnl_per_contract_lo": -0.016691421765688177,
+            "pnl_per_contract_hi": 0.08894212457722543,
+            "hit_rate": 0.5639864099660249,
+            "mean_price": 0.5292146092865233,
+            "fee_per_contract": 0.008293814269535675,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-10"
+          },
+          "aus": {
+            "n_trades": 950,
+            "n_days": 199,
+            "pnl_per_contract": -0.005854622105263158,
+            "pnl_per_contract_lo": -0.04411869117469493,
+            "pnl_per_contract_hi": 0.035773113295976454,
+            "hit_rate": 0.5473684210526316,
+            "mean_price": 0.5445557894736842,
+            "fee_per_contract": 0.008667253684210527,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-10"
+          }
+        }
+      },
+      "gbm": {
+        "n_trades": 10117,
+        "n_days": 292,
+        "pnl_per_contract": -0.005106646140160128,
+        "pnl_per_contract_lo": -0.01705234481188708,
+        "pnl_per_contract_hi": 0.00848093083907809,
+        "hit_rate": 0.4170208559849758,
+        "mean_price": 0.4154076801423347,
+        "fee_per_contract": 0.006719821982801227,
+        "first_date": "2025-12-04",
+        "last_date": "2026-11-10"
+      }
+    },
+    "half_spread_0.02": {
+      "blend_gbm": {
+        "n_trades": 3409,
+        "n_days": 289,
+        "pnl_per_contract": 0.022471589615723087,
+        "pnl_per_contract_lo": -0.0020122057711777935,
+        "pnl_per_contract_hi": 0.04735233056972671,
+        "hit_rate": 0.5684951598709299,
+        "mean_price": 0.5382210325608683,
+        "fee_per_contract": 0.0078025376943385155,
+        "first_date": "2025-12-04",
+        "last_date": "2026-11-10",
+        "by_city": {
+          "mia": {
+            "n_trades": 1362,
+            "n_days": 276,
+            "pnl_per_contract": 0.04876195888399412,
+            "pnl_per_contract_lo": 0.008278816492997804,
+            "pnl_per_contract_hi": 0.08971310229447102,
+            "hit_rate": 0.6108663729809104,
+            "mean_price": 0.555690161527166,
+            "fee_per_contract": 0.006414252569750367,
+            "first_date": "2025-12-04",
+            "last_date": "2026-11-10"
+          },
+          "aus": {
+            "n_trades": 708,
+            "n_days": 186,
+            "pnl_per_contract": -0.0015943870056497151,
+            "pnl_per_contract_lo": -0.051252826228263784,
+            "pnl_per_contract_hi": 0.050433141584224135,
+            "hit_rate": 0.5466101694915254,
+            "mean_price": 0.5391115819209039,
+            "fee_per_contract": 0.009092974576271187,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-09"
+          },
+          "lax": {
+            "n_trades": 705,
+            "n_days": 199,
+            "pnl_per_contract": -0.014601460992907801,
+            "pnl_per_contract_lo": -0.06032234655099067,
+            "pnl_per_contract_hi": 0.02803686626943049,
+            "hit_rate": 0.5205673758865248,
+            "mean_price": 0.5267156028368795,
+            "fee_per_contract": 0.00845323404255319,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-10"
+          },
+          "den": {
+            "n_trades": 634,
+            "n_days": 176,
+            "pnl_per_contract": 0.034092613564668764,
+            "pnl_per_contract_lo": -0.019066037492927543,
+            "pnl_per_contract_hi": 0.10576870195632156,
+            "hit_rate": 0.555205047318612,
+            "mean_price": 0.5124921135646688,
+            "fee_per_contract": 0.00862032018927445,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-10"
+          }
+        }
+      },
+      "gbm": {
+        "n_trades": 9876,
+        "n_days": 291,
+        "pnl_per_contract": -0.014804938436614016,
+        "pnl_per_contract_lo": -0.026381228954751677,
+        "pnl_per_contract_hi": -0.0016518392622427783,
+        "hit_rate": 0.38558120696638315,
+        "mean_price": 0.3937785034426894,
+        "fee_per_contract": 0.006607641960307816,
+        "first_date": "2025-12-04",
+        "last_date": "2026-11-10"
+      }
+    },
+    "half_spread_0.03": {
+      "blend_gbm": {
+        "n_trades": 2604,
+        "n_days": 288,
+        "pnl_per_contract": 0.01781324500768049,
+        "pnl_per_contract_lo": -0.008952098612174076,
+        "pnl_per_contract_hi": 0.047081901445008824,
+        "hit_rate": 0.5645161290322581,
+        "mean_price": 0.5387511520737327,
+        "fee_per_contract": 0.007951731950844854,
+        "first_date": "2025-12-04",
+        "last_date": "2026-11-10",
+        "by_city": {
+          "den": {
+            "n_trades": 444,
+            "n_days": 157,
+            "pnl_per_contract": 0.03040049324324324,
+            "pnl_per_contract_lo": -0.03431544559471367,
+            "pnl_per_contract_hi": 0.1155167767550952,
+            "hit_rate": 0.5405405405405406,
+            "mean_price": 0.5013806306306307,
+            "fee_per_contract": 0.008759416666666665,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-10"
+          },
+          "aus": {
+            "n_trades": 528,
+            "n_days": 175,
+            "pnl_per_contract": -0.007839098484848485,
+            "pnl_per_contract_lo": -0.061130049150529796,
+            "pnl_per_contract_hi": 0.04879880884108803,
+            "hit_rate": 0.5397727272727273,
+            "mean_price": 0.5383068181818181,
+            "fee_per_contract": 0.009305007575757574,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-09"
+          },
+          "lax": {
+            "n_trades": 532,
+            "n_days": 179,
+            "pnl_per_contract": -0.03199628383458646,
+            "pnl_per_contract_lo": -0.08849517171561994,
+            "pnl_per_contract_hi": 0.01807899095285149,
+            "hit_rate": 0.5056390977443609,
+            "mean_price": 0.5288204887218045,
+            "fee_per_contract": 0.008814892857142856,
+            "first_date": "2026-03-24",
+            "last_date": "2026-11-09"
+          },
+          "mia": {
+            "n_trades": 1100,
+            "n_days": 263,
+            "pnl_per_contract": 0.04913539818181819,
+            "pnl_per_contract_lo": 0.003629877211879426,
+            "pnl_per_contract_hi": 0.0974028887567204,
+            "hit_rate": 0.6145454545454545,
+            "mean_price": 0.5588513636363637,
+            "fee_per_contract": 0.006558692727272728,
+            "first_date": "2025-12-04",
+            "last_date": "2026-11-07"
+          }
+        }
+      },
+      "gbm": {
+        "n_trades": 9075,
+        "n_days": 291,
+        "pnl_per_contract": -0.02487006754820937,
+        "pnl_per_contract_lo": -0.03740520194082655,
+        "pnl_per_contract_hi": -0.010652497033104972,
+        "hit_rate": 0.3845730027548209,
+        "mean_price": 0.4025676033057851,
+        "fee_per_contract": 0.006875466997245179,
+        "first_date": "2025-12-04",
+        "last_date": "2026-11-10"
+      }
+    }
+  },
+  "kalshi_same_days": {
+    "n_trades": 1871,
+    "n_days": 285,
+    "pnl_per_contract": 0.04119722073757348,
+    "pnl_per_contract_lo": 0.012032031845409484,
+    "pnl_per_contract_hi": 0.06852454369968784,
+    "hit_rate": 0.6878674505611972,
+    "mean_price": 0.629893105291288,
+    "fee_per_contract": 0.016777124532335652,
+    "first_date": "2025-12-04",
+    "last_date": "2026-11-10",
+    "by_city": {
+      "lax": {
+        "n_trades": 432,
+        "n_days": 146,
+        "pnl_per_contract": 0.036712962962962954,
+        "pnl_per_contract_lo": -0.008432739664627719,
+        "pnl_per_contract_hi": 0.08049720044792832,
+        "hit_rate": 0.6944444444444444,
+        "mean_price": 0.6418287037037038,
+        "fee_per_contract": 0.01590277777777778,
+        "first_date": "2026-03-25",
+        "last_date": "2026-11-01"
+      },
+      "mia": {
+        "n_trades": 643,
+        "n_days": 235,
+        "pnl_per_contract": 0.03144634525660962,
+        "pnl_per_contract_lo": -0.01878208157640971,
+        "pnl_per_contract_hi": 0.08376163047214828,
+        "hit_rate": 0.7060653188180405,
+        "mean_price": 0.6579937791601865,
+        "fee_per_contract": 0.016625194401244166,
+        "first_date": "2025-12-04",
+        "last_date": "2026-11-08"
+      },
+      "den": {
+        "n_trades": 446,
+        "n_days": 185,
+        "pnl_per_contract": 0.09605381165919281,
+        "pnl_per_contract_lo": 0.041031971947194705,
+        "pnl_per_contract_hi": 0.1429596275617165,
+        "hit_rate": 0.7040358744394619,
+        "mean_price": 0.5908295964125561,
+        "fee_per_contract": 0.017152466367713008,
+        "first_date": "2026-03-24",
+        "last_date": "2026-11-10"
+      },
+      "aus": {
+        "n_trades": 350,
+        "n_days": 157,
+        "pnl_per_contract": -0.005257142857142865,
+        "pnl_per_contract_lo": -0.061796491228070176,
+        "pnl_per_contract_hi": 0.0541054087736789,
+        "hit_rate": 0.6257142857142857,
+        "mean_price": 0.6133142857142858,
+        "fee_per_contract": 0.01765714285714286,
+        "first_date": "2026-03-24",
+        "last_date": "2026-11-07"
+      }
+    }
+  },
+  "placebo_shuffled_model": {
+    "n_trades": 7925,
+    "n_days": 292,
+    "pnl_per_contract": -0.02401136858044164,
+    "pnl_per_contract_lo": -0.034770482663501065,
+    "pnl_per_contract_hi": -0.013791281251788398,
+    "hit_rate": 0.42712933753943216,
+    "mean_price": 0.44526069400630913,
+    "fee_per_contract": 0.005880012113564669,
+    "first_date": "2025-12-04",
+    "last_date": "2026-11-10"
+  }
+}

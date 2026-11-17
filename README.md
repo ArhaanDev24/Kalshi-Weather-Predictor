@@ -132,6 +132,18 @@ make test lint typecheck
 runs 110+ unit tests without network access (recorded API fixtures), `ruff`, and
 `mypy --strict`.
 
+## Polymarket comparison
+
+`kwe polymarket-ingest` downloads Polymarket's daily highest-temperature markets for six US
+cities (public endpoints only: Gamma listings and CLOB one-minute midpoints) and
+`kwe polymarket` runs the comparison declared in DECISIONS D-035
+(`reports/tables/polymarket.json`, paper Section 8). Polymarket's New York settles on
+LaGuardia and Chicago on O'Hare; even on shared stations its hourly-reading settlement puts
+the official high in the winning bucket on only 58-79% of days. The frozen strategy,
+unchanged, earns +2.2¢ [−0.2¢, +4.7¢] per contract there under an assumed 2-cent half-spread,
+against +4.1¢ [+1.2¢, +6.9¢] on Kalshi for the same stations and days. The live page shows
+Polymarket markets too (`kwe sim --polymarket none` turns them off).
+
 ## Watching it live
 
 ```bash

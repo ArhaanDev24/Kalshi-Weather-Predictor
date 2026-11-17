@@ -85,10 +85,15 @@ class PolymarketLive:
         now: dt.datetime,
         shared: dict[tuple[str, dt.date], Pmf],
         say: Any,
+        on_city: Any = None,
     ) -> None:
-        """Re-list open events and forecast each one. ``shared`` maps (station, date) -> pmf."""
-        out: list[EventForecast] = []
+        """Re-list open events and forecast each one. ``shared`` maps (station, date) -> pmf.
+
+        ``on_city`` is called after each city so the page can show it without waiting for the
+        others (a station fit downloads weeks of forecasts and takes a minute or more).
+        """
         for city_id, pc in self.cities.items():
+            out: list[EventForecast] = []
             try:
                 rows = self.open_events(city_id, pc)
             except Exception as exc:
@@ -104,6 +109,7 @@ class PolymarketLive:
                 if did is not None:
                     todo.append((ev, sorted(rs, key=_order), did))
             if not todo:
+                self.forecasts = [f for f in self.forecasts if f.city_id != city_id]
                 continue
             need = [
                 (ev, rs[0]["date"], did)
@@ -159,12 +165,13 @@ class PolymarketLive:
                         pmf=pmf,
                     )
                 )
-            n_ev = sum(1 for f in out if f.city_id == city_id)
-            say(f"model: Polymarket {pc.name}: priced {n_ev} open event(s)")
-        self.forecasts = out
-        if self.registry_path is not None:
-            self.registry_path.parent.mkdir(parents=True, exist_ok=True)
-            self.registry_path.write_text(json.dumps(self.registry))
+            self.forecasts = [f for f in self.forecasts if f.city_id != city_id] + out
+            say(f"model: Polymarket {pc.name}: priced {len(out)} open event(s)")
+            if self.registry_path is not None:
+                self.registry_path.parent.mkdir(parents=True, exist_ok=True)
+                self.registry_path.write_text(json.dumps(self.registry))
+            if on_city is not None:
+                on_city()
 
     # ------------------------------------------------------------------ book cycle
     def books(self, tokens: list[str]) -> dict[str, dict[str, Any]]:

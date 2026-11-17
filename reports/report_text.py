@@ -609,6 +609,130 @@ def main() -> None:
         )
     else:
         midnight_bullet = ""
+
+    # ------------------------------------------------------------- Polymarket (D-035)
+    pmj = js("polymarket.json")
+    pm_abs = pm_concl = pm_limit = pm_intro = ""
+    v["polymarket_text"] = "The Polymarket comparison has not been run (`kwe polymarket`)."
+    if pmj:
+        dd = pmj["data"]
+        n_ev = sum(x["events"] for x in dd.values())
+        sa = pmj["settlement_agreement"]
+        mvm = pmj["model_vs_market"]
+        fz = pmj["frozen_strategy"]
+        prim = fz["half_spread_0.02"]["blend_gbm"]
+        mod2 = fz["half_spread_0.02"]["gbm"]
+        mid0 = fz["half_spread_0.00"]["blend_gbm"]
+        h3 = fz["half_spread_0.03"]["blend_gbm"]
+        ks = pmj["kalshi_same_days"]
+        plc = pmj["placebo_shuffled_model"]
+        cal = {tuple(b["band"]): b for b in pmj["calibration_all"]}
+        agree = [x["agree"] for x in sa.values()]
+        above = [x["cli_above_winner"] / (1 - x["agree"]) for x in sa.values() if x["agree"] < 1]
+
+        def pc(x: float) -> str:
+            return f"{x * 100:.0f}%"
+
+        def pmrow(name: str, u: dict[str, Any]) -> str:
+            return f"| {name} | {u['n_trades']:,} | {cci(u)} | {u['hit_rate'] * 100:.0f}% |"
+
+        city_names = {"mia": "Miami", "aus": "Austin", "lax": "Los Angeles", "den": "Denver"}
+        bycity = ", ".join(
+            f"{city_names[k]} {c(prim['by_city'][k]['pnl_per_contract'])}"
+            for k in ("mia", "den", "aus", "lax")
+            if k in prim["by_city"]
+        )
+        mm = mvm["polymarket"]["model_minus_market"]
+        km = mvm["kalshi"]["model_minus_market"]
+        v["polymarket_text"] = (
+            "Polymarket, a second exchange, lists daily highest-temperature markets for many "
+            "cities. I apply the paper's protocol to six US cities: New York and Chicago, whose "
+            "Polymarket markets settle on LaGuardia (KLGA) and O'Hare (KORD) rather than "
+            "Kalshi's Central Park and Midway, and Miami, Austin, Los Angeles and Denver, where "
+            "both venues name the same airport station. The plan (DECISIONS D-035) was fixed "
+            "before any result was seen and nothing is fitted on Polymarket outcomes.\n\n"
+            "**Data.** Public, unauthenticated endpoints give every event with its buckets, "
+            f"final resolution and fee flags, and each bucket's one-minute order-book midpoint: "
+            f"{n_ev:,} events from January 2025 (New York) or December 2025 to March 2026 "
+            "(other cities) to November 2026. No history of bids and asks is public, so "
+            "execution is modelled as the midpoint plus a half-spread of 2 cents (half the "
+            "median live spread of 10-90-cent buckets, 3.9 cents, measured on 17 November 2026), "
+            "with 0, 1 and 3 cents as sensitivities. Polymarket's weather taker fee, "
+            "0.05 x shares x p(1 - p) since 30 March 2026, is charged. Snapshots are taken at the "
+            "same five decision times, with the latest midpoint no more than six hours old; "
+            f"{pc(pmj['usable_snapshot_share'])} of event snapshots have a complete, coherent "
+            "set of midpoints.\n\n"
+            "**Different numbers settle the contracts.** Polymarket settled on the Wunderground "
+            "history page until 22 August 2026, on the NWS time-series viewer until 22 October "
+            "and on the hourly METAR maximum since. The NWS climate-report high of the named "
+            f"station falls in Polymarket's winning bucket on only {pc(min(agree))} to "
+            f"{pc(max(agree))} of days, depending on the city; when it does not, it lies above "
+            f"the winning bucket in {pc(min(above))} to {pc(max(above))} of cases. Polymarket's "
+            "sources read the hourly observations, which can miss the peak between them, so the "
+            "same station usually yields a lower number than the official daily maximum. In New York the station "
+            "itself differs as well: over 2016-2026 LaGuardia's climate-report high averages "
+            "0.8°F above Central Park's (standard deviation 1.8°F), matches it on 21% of days "
+            "and differs by 3°F or more on 19% (own calculation from the NWS reports). The two "
+            "venues' contracts are therefore not the same asset, and price gaps between them are "
+            "not arbitrage [@gebele2026].\n\n"
+            "**Calibration.** Normalised midpoints are close to calibrated, with a "
+            "favourite-longshot pattern: buckets priced under 20% won "
+            f"{cal[(0.0, 0.2)]['won'] * 100:.1f}% of the time against "
+            f"{cal[(0.0, 0.2)]['stated'] * 100:.1f}% stated, while those priced 60-80% won "
+            f"{pc(cal[(0.6, 0.8)]['won'])} against {pc(cal[(0.6, 0.8)]['stated'])} and those at "
+            f"80-90% won {pc(cal[(0.8, 0.9)]['won'])} against {pc(cal[(0.8, 0.9)]['stated'])}.\n\n"
+            "**Model and market.** On the same "
+            f"{mvm['snapshots']:,} city-day-decision snapshots in the four shared-station "
+            "cities, the replication's walk-forward model, trained on climate-report highs, "
+            f"trails the market by {mm['mean']:.2f} nats [{mm['lo']:.2f}, {mm['hi']:.2f}] of "
+            f"event log loss on Polymarket, against {km['mean']:.2f} [{km['lo']:.2f}, "
+            f"{km['hi']:.2f}] on Kalshi: it forecasts a slightly different number. The frozen "
+            f"blend scores {mvm['polymarket']['blend']:.3f} nats against the market's "
+            f"{mvm['polymarket']['market']:.3f}.\n\n"
+            "**The frozen strategy on Polymarket.** Unchanged (blend with the frozen New York "
+            "weights, 3-cent edge after fees, one contract per signal), it earns:\n\n"
+            "| Venue and execution | Trades | P&L per contract [95% CI] | Won |\n"
+            "|:--|--:|--:|--:|\n"
+            + pmrow("Polymarket, at the midpoint", mid0) + "\n"
+            + pmrow("Polymarket, midpoint + 2c (primary)", prim) + "\n"
+            + pmrow("Polymarket, midpoint + 3c", h3) + "\n"
+            + pmrow("Polymarket, model alone, + 2c", mod2) + "\n"
+            + pmrow("Polymarket, forecasts shuffled across days, + 2c", plc) + "\n"
+            + pmrow("Kalshi, same stations and days, at the ask", ks) + "\n\n"
+            ": The frozen strategy on Polymarket (Miami, Austin, Los Angeles, Denver; "
+            f"{prim['first_date']} to {prim['last_date']}). The shuffled-forecast placebo was "
+            "added after the plan.\n\n"
+            "The point estimate is positive at every assumed spread but its interval includes "
+            "zero at the primary assumption, and it is about half the Kalshi result for the "
+            "same stations and days. The model alone loses money, as on Kalshi, and replacing "
+            "each day's forecast with another day's turns the result negative, so what profit "
+            "there is comes from combining the model with the price, not from the price alone. "
+            f"By city (exploratory): {bycity}. Polymarket's main site does not let US residents "
+            "open positions, so this is a test of efficiency, not of a strategy most US readers "
+            "could run.\n"
+        )
+        pm_abs = (
+            "On Polymarket, whose temperature contracts settle on hourly readings that run "
+            "below the official high, the same strategy earns "
+            f"{cci(prim)} per contract under an assumed 2-cent half-spread. "
+        )
+        pm_intro = (
+            "\n\n**C6.** *A second venue.* On Polymarket, the official high of the named station "
+            f"falls in the winning bucket on only {pc(min(agree))}-{pc(max(agree))} of days, so "
+            "the venues trade different numbers; the frozen strategy, unchanged, earns "
+            f"{cci(prim)} per contract there under an assumed spread, against {cci(ks)} on "
+            "Kalshi for the same stations and days."
+        )
+        pm_concl = (
+            "On Polymarket, which settles on a different number, the same strategy earns about "
+            f"{prim['pnl_per_contract'] * 100:.0f} cents per contract under an assumed spread, "
+            "with an interval that includes zero. "
+        )
+        pm_limit = (
+            "* **Polymarket execution is assumed.** Only midpoints are public historically; "
+            "results depend on the assumed half-spread, Polymarket's record is at most a year "
+            "long in the four tested cities, and its settlement source changed twice in 2026.\n"
+        )
     n_looks = len(hl)
     v["limitations_text"] = (
         "* **A short record.** The positive trading result covers the twelve months from "
@@ -649,6 +773,7 @@ def main() -> None:
         "* **Hold to settlement is required.** Exiting at the next decision time loses money, "
         "so capital is tied up until settlement and the result cannot be realised early.\n"
         + midnight_bullet
+        + pm_limit
         + "* **Microstructure change.** Quoted spreads fell from about five cents to one in late "
         "2025. An edge that appears with that change may disappear the same way."
     )
@@ -662,6 +787,7 @@ def main() -> None:
         "settled. In NYC over 2023-25 it was not; over the last year a lookahead-free test "
         f"shows about {uh['pnl_per_contract'] * 100:.0f} cents per contract after fees. "
         + city_concl
+        + pm_concl
         + "The scheduled paper trader, which records live asks and displayed depth, "
         "is the way to find out which period is the better guide."
     )
@@ -683,6 +809,7 @@ def main() -> None:
         f"fees and without lookahead, earns {cci(uv)} per contract on validation and "
         f"{cci(uh)} on the holdout. "
         + city_abs
+        + pm_abs
         + "Accounting for all 186 variants searched on validation, no significant edge is "
         f"found there (SPA p = {spa.get('p_consistent', float('nan')):.2f}). The edge is small, "
         "recent and regime-dependent; I also document and correct a lookahead in my own first "
@@ -690,7 +817,7 @@ def main() -> None:
     )
     v["keywords"] = (
         "prediction markets; forecast encompassing; probabilistic forecasting; "
-        "temperature; market efficiency; favourite-longshot bias"
+        "temperature; market efficiency; favourite-longshot bias; Kalshi; Polymarket"
     )
     v["intro_text"] = (
         "Prediction-market prices are routinely read as probabilities, and short-dated, "
@@ -741,7 +868,7 @@ def main() -> None:
         "Model-free favourite-longshot rules lose money or break even. I document and correct a sizing "
         "lookahead in my own first evaluation and report every look at the holdout.\n\n"
         "**C5.** *Replication across stations and a regime break.* Applied unchanged to six "
-        f"other cities, the strategy {intro_cities}.\n"
+        f"other cities, the strategy {intro_cities}." + pm_intro + "\n"
         ":::\n\n"
         "Together these results say the market is an excellent but not fully efficient "
         "aggregator of public weather information, and that the inefficiency is small: at the "
@@ -749,10 +876,10 @@ def main() -> None:
         f"{mci(m10h)} for a year at no more than ten contracts per trade. The closest work, "
         "Crosier [@crosier2026], finds the market-implied point forecast about 10% more "
         "accurate than the best public guidance; this paper confirms the market's advantage "
-        "with proper scores on full distributions and adds C2 to C5. Section 2 reviews related "
+        "with proper scores on full distributions and adds C2 to C6. Section 2 reviews related "
         "work, Section 3 describes the contracts, Section 4 the data and point-in-time design, "
         "Section 5 the models, Section 6 the results, Section 7 robustness and the replication, "
-        "Section 8 limitations and Section 9 concludes. Throughout, log loss is measured in "
+        "Section 8 the Polymarket comparison, Section 9 limitations and Section 10 concludes. Throughout, log loss is measured in "
         "nats (natural logarithms); the *signal* is the probability a strategy trades on; the "
         "*frozen* strategy is the signal and threshold fixed on validation data before the "
         "holdout was opened; and *one contract per signal* (unit size) means every signal "

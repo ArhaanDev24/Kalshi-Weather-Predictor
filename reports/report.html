@@ -155,14 +155,17 @@ validation and +5.8¢ [+2.5¢, +9.3¢] on the holdout. Applied unchanged to
 six other cities that played no part in any choice, it earns +4.9¢
 [+2.7¢, +7.2¢] in January-October 2025 and +4.0¢ [+2.2¢, +5.7¢] from
 November 2025, but only +0.4¢ [−1.9¢, +3.1¢] after the 14 August 2026
-settlement change. Accounting for all 186 variants searched on
-validation, no significant edge is found there (SPA p = 0.18). The edge
-is small, recent and regime-dependent; I also document and correct a
-lookahead in my own first backtest.
+settlement change. On Polymarket, whose temperature contracts settle on
+hourly readings that run below the official high, the same strategy
+earns +2.2¢ [−0.2¢, +4.7¢] per contract under an assumed 2-cent
+half-spread. Accounting for all 186 variants searched on validation, no
+significant edge is found there (SPA p = 0.18). The edge is small,
+recent and regime-dependent; I also document and correct a lookahead in
+my own first backtest.
     </div>
     <p class="keywords"><strong>Keywords:</strong> prediction markets;
 forecast encompassing; probabilistic forecasting; temperature; market
-efficiency; favourite-longshot bias</p>
+efficiency; favourite-longshot bias; Kalshi; Polymarket</p>
     <p class="keywords jel"><strong>JEL codes:</strong> G14, C53, G13,
 C52</p>
   </section>
@@ -228,6 +231,12 @@ break.</em> Applied unchanged to six other cities, the strategy earns
 [+2.2¢, +5.7¢] from November 2025, nothing distinguishable from zero in
 2023-24, and +0.4¢ [−1.9¢, +3.1¢] after the August 2026 change of
 settlement source.</p>
+<p><strong>C6.</strong> <em>A second venue.</em> On Polymarket, the
+official high of the named station falls in the winning bucket on only
+58%-79% of days, so the venues trade different numbers; the frozen
+strategy, unchanged, earns +2.2¢ [−0.2¢, +4.7¢] per contract there under
+an assumed spread, against +4.1¢ [+1.2¢, +6.9¢] on Kalshi for the same
+stations and days.</p>
 </div>
 <p>Together these results say the market is an excellent but not fully
 efficient aggregator of public weather information, and that the
@@ -236,16 +245,16 @@ edge is worth $431 [$139, $722] for a year at no more than ten contracts
 per trade. The closest work, Crosier [1], finds the market-implied point
 forecast about 10% more accurate than the best public guidance; this
 paper confirms the market’s advantage with proper scores on full
-distributions and adds C2 to C5. Section 2 reviews related work, Section
+distributions and adds C2 to C6. Section 2 reviews related work, Section
 3 describes the contracts, Section 4 the data and point-in-time design,
 Section 5 the models, Section 6 the results, Section 7 robustness and
-the replication, Section 8 limitations and Section 9 concludes.
-Throughout, log loss is measured in nats (natural logarithms); the
-<em>signal</em> is the probability a strategy trades on; the
-<em>frozen</em> strategy is the signal and threshold fixed on validation
-data before the holdout was opened; and <em>one contract per signal</em>
-(unit size) means every signal buys exactly one contract, so results do
-not depend on a sizing rule.</p>
+the replication, Section 8 the Polymarket comparison, Section 9
+limitations and Section 10 concludes. Throughout, log loss is measured
+in nats (natural logarithms); the <em>signal</em> is the probability a
+strategy trades on; the <em>frozen</em> strategy is the signal and
+threshold fixed on validation data before the holdout was opened; and
+<em>one contract per signal</em> (unit size) means every signal buys
+exactly one contract, so results do not depend on a sizing rule.</p>
 <h1 data-number="2" id="related-work"><span class="header-section-number">2</span> Related work</h1>
 <p><strong>Prediction-market accuracy and bias.</strong>
 Prediction-market prices are widely read as probability forecasts [2],
@@ -305,7 +314,7 @@ operational “maximum temperature” guidance targets a daytime window (7
 a.m. to 7 p.m. local standard time for MOS). Settlement instead uses the
 maximum over the whole climate day, midnight to midnight local standard
 time. Crosier [1] reports that the settlement high fell outside the
-daytime window on 4.6% of city-days; Section 8 finds that the high falls
+daytime window on 4.6% of city-days; Section 9 finds that the high falls
 in the first two hours of the climate day on about 8% of NYC validation
 days (a broader definition) and that the model is weakest on those days.
 Here the climate-day maximum is modelled directly, as a distribution
@@ -330,6 +339,20 @@ jointly over the mutually exclusive buckets of an event, and the
 headline result uses one contract per signal so that it does not depend
 on the sizing rule. The speed-of-incorporation analysis is an event
 study in the spirit of Croxson and Reade [45].</p>
+<p><strong>Polymarket and cross-venue comparisons.</strong> Polymarket
+runs a central limit order book whose contracts settle on chain through
+an optimistic oracle. Studies of the 2024 US election find significant
+price differences for the same outcome across Polymarket, Kalshi and
+other venues, with Polymarket tending to lead price discovery when it is
+more liquid [46], and daily price changes that are only weakly
+correlated across venues [47]. Gebele and Matthes [48] argue that many
+apparent violations of the law of one price across venues come from
+contracts that look alike but are not interchangeable, because their
+resolution terms differ; Section 8 is a clean instance. On Polymarket
+itself, arbitrage within and across related markets has been large in
+total [49], and a network-based method flags a substantial share of
+historical volume as wash trading [50], so reported volume overstates
+liquidity. I know of no study of Polymarket’s temperature markets.</p>
 <h1 data-number="3" id="market-and-settlement-mechanics"><span class="header-section-number">3</span> Market and settlement
 mechanics</h1>
 <p>Kalshi lists one <strong>event</strong> per city per day (“Highest
@@ -1962,7 +1985,124 @@ model again carries a positive weight next to the price (0.17 [0.12,
 replication across stations much more than across time: the evidence
 that the edge persists is about nineteen months (January 2025 to
 mid-August 2026), not several independent years.</p>
-<h1 data-number="8" id="limitations-and-threats-to-validity"><span class="header-section-number">8</span> Limitations and threats to
+<h1 data-number="8" id="a-second-venue-polymarket"><span class="header-section-number">8</span> A second venue: Polymarket</h1>
+<p>Polymarket, a second exchange, lists daily highest-temperature
+markets for many cities. I apply the paper’s protocol to six US cities:
+New York and Chicago, whose Polymarket markets settle on LaGuardia
+(KLGA) and O’Hare (KORD) rather than Kalshi’s Central Park and Midway,
+and Miami, Austin, Los Angeles and Denver, where both venues name the
+same airport station. The plan (DECISIONS D-035) was fixed before any
+result was seen and nothing is fitted on Polymarket outcomes.</p>
+<p><strong>Data.</strong> Public, unauthenticated endpoints give every
+event with its buckets, final resolution and fee flags, and each
+bucket’s one-minute order-book midpoint: 1,982 events from January 2025
+(New York) or December 2025 to March 2026 (other cities) to November
+2026. No history of bids and asks is public, so execution is modelled as
+the midpoint plus a half-spread of 2 cents (half the median live spread
+of 10-90-cent buckets, 3.9 cents, measured on 17 November 2026), with 0,
+1 and 3 cents as sensitivities. Polymarket’s weather taker fee, 0.05 x
+shares x p(1 - p) since 30 March 2026, is charged. Snapshots are taken
+at the same five decision times, with the latest midpoint no more than
+six hours old; 84% of event snapshots have a complete, coherent set of
+midpoints.</p>
+<p><strong>Different numbers settle the contracts.</strong> Polymarket
+settled on the Wunderground history page until 22 August 2026, on the
+NWS time-series viewer until 22 October and on the hourly METAR maximum
+since. The NWS climate-report high of the named station falls in
+Polymarket’s winning bucket on only 58% to 79% of days, depending on the
+city; when it does not, it lies above the winning bucket in 56% to 100%
+of cases. Polymarket’s sources read the hourly observations, which can
+miss the peak between them, so the same station usually yields a lower
+number than the official daily maximum. In New York the station itself
+differs as well: over 2016-2026 LaGuardia’s climate-report high averages
+0.8°F above Central Park’s (standard deviation 1.8°F), matches it on 21%
+of days and differs by 3°F or more on 19% (own calculation from the NWS
+reports). The two venues’ contracts are therefore not the same asset,
+and price gaps between them are not arbitrage [48].</p>
+<p><strong>Calibration.</strong> Normalised midpoints are close to
+calibrated, with a favourite-longshot pattern: buckets priced under 20%
+won 1.8% of the time against 2.2% stated, while those priced 60-80% won
+73% against 67% and those at 80-90% won 90% against 85%.</p>
+<p><strong>Model and market.</strong> On the same 4,394
+city-day-decision snapshots in the four shared-station cities, the
+replication’s walk-forward model, trained on climate-report highs,
+trails the market by 0.34 nats [0.28, 0.39] of event log loss on
+Polymarket, against 0.22 [0.19, 0.26] on Kalshi: it forecasts a slightly
+different number. The frozen blend scores 0.953 nats against the
+market’s 0.961.</p>
+<p><strong>The frozen strategy on Polymarket.</strong> Unchanged (blend
+with the frozen New York weights, 3-cent edge after fees, one contract
+per signal), it earns:</p>
+<table>
+<caption>Table 15: The frozen strategy on Polymarket (Miami, Austin, Los
+Angeles, Denver; 2025-12-04 to 2026-11-10). The shuffled-forecast
+placebo was added after the plan.</caption>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Venue and execution</th>
+<th style="text-align: right;">Trades</th>
+<th style="text-align: right;">P&amp;L per contract [95% CI]</th>
+<th style="text-align: right;">Won</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Polymarket, at the midpoint</td>
+<td style="text-align: right;">5,676</td>
+<td style="text-align: right;">+2.2¢ [+0.3¢, +4.1¢]</td>
+<td style="text-align: right;">58%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Polymarket, midpoint + 2c (primary)</td>
+<td style="text-align: right;">3,409</td>
+<td style="text-align: right;">+2.2¢ [−0.2¢, +4.7¢]</td>
+<td style="text-align: right;">57%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Polymarket, midpoint + 3c</td>
+<td style="text-align: right;">2,604</td>
+<td style="text-align: right;">+1.8¢ [−0.9¢, +4.7¢]</td>
+<td style="text-align: right;">56%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Polymarket, model alone, + 2c</td>
+<td style="text-align: right;">9,876</td>
+<td style="text-align: right;">−1.5¢ [−2.6¢, −0.2¢]</td>
+<td style="text-align: right;">39%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Polymarket, forecasts shuffled across
+days, + 2c</td>
+<td style="text-align: right;">7,925</td>
+<td style="text-align: right;">−2.4¢ [−3.5¢, −1.4¢]</td>
+<td style="text-align: right;">43%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Kalshi, same stations and days, at the
+ask</td>
+<td style="text-align: right;">1,871</td>
+<td style="text-align: right;">+4.1¢ [+1.2¢, +6.9¢]</td>
+<td style="text-align: right;">69%</td>
+</tr>
+</tbody>
+</table>
+<p>The point estimate is positive at every assumed spread but its
+interval includes zero at the primary assumption, and it is about half
+the Kalshi result for the same stations and days. The model alone loses
+money, as on Kalshi, and replacing each day’s forecast with another
+day’s turns the result negative, so what profit there is comes from
+combining the model with the price, not from the price alone. By city
+(exploratory): Miami +4.9¢, Denver +3.4¢, Austin −0.2¢, Los Angeles
+−1.5¢. Polymarket’s main site does not let US residents open positions,
+so this is a test of efficiency, not of a strategy most US readers could
+run.</p>
+<h1 data-number="9" id="limitations-and-threats-to-validity"><span class="header-section-number">9</span> Limitations and threats to
 validity</h1>
 <ul>
 <li><strong>A short record.</strong> The positive trading result covers
@@ -2016,11 +2156,15 @@ inputs, selected on validation only, lowers pooled CRPS from 1.058 to
 1.025 and the midnight-high figure to 1.63, without closing the gap to
 the market. It runs in the live paper trader; it was not evaluated on
 the holdout and no result in this report uses it.</li>
+<li><strong>Polymarket execution is assumed.</strong> Only midpoints are
+public historically; results depend on the assumed half-spread,
+Polymarket’s record is at most a year long in the four tested cities,
+and its settlement source changed twice in 2026.</li>
 <li><strong>Microstructure change.</strong> Quoted spreads fell from
 about five cents to one in late 2025. An edge that appears with that
 change may disappear the same way.</li>
 </ul>
-<h1 data-number="9" id="conclusion"><span class="header-section-number">9</span> Conclusion</h1>
+<h1 data-number="10" id="conclusion"><span class="header-section-number">10</span> Conclusion</h1>
 <p>Kalshi’s NYC high-temperature market is a good forecaster: better
 than a carefully post-processed blend of public numerical guidance at
 every lead time, well calibrated, and faster than a public observation
@@ -2036,9 +2180,12 @@ nothing distinguishable from zero in the three months after Kalshi
 switched settlement to The Weather Company’s data, while NYC’s edge
 persisted over the same months. The evidence for a tradable edge is
 therefore about nineteen months long and regime-dependent, and the
-amounts are small: no more than about ten contracts per trade. The
-scheduled paper trader, which records live asks and displayed depth, is
-the way to find out which period is the better guide.</p>
+amounts are small: no more than about ten contracts per trade. On
+Polymarket, which settles on a different number, the same strategy earns
+about 2 cents per contract under an assumed spread, with an interval
+that includes zero. The scheduled paper trader, which records live asks
+and displayed depth, is the way to find out which period is the better
+guide.</p>
 <h1 class="unnumbered" id="data-and-code-availability">Data and code
 availability</h1>
 <p>All inputs are public: Kalshi’s unauthenticated market-data API, NWS
@@ -2306,6 +2453,33 @@ Kelly and fractional Kelly criteria. <em>Quantitative Finance</em>,
 <span class="refnum">[45]</span>K. Croxson and J. J. Reade. Information
 and efficiency: Goal arrival in soccer betting. <em>Economic
 Journal</em>, 124(575):62–91, 2014. doi: 10.1111/ecoj.12033.
+</li>
+<li>
+<span class="refnum">[46]</span><sup>†</sup> H. Ng, L. Peng, Y. Tao, and
+D. Zhou. Price discovery and trading in modern prediction markets. SSRN
+Working Paper 5331995, 2025.
+</li>
+<li>
+<span class="refnum">[47]</span><sup>†</sup> J. D. Clinton and T. Huang.
+Prediction markets? The accuracy and efficiency of $2.4 billion in the
+2024 presidential election. Working paper, Vanderbilt University,
+SocArXiv d5yx2, 2025.
+</li>
+<li>
+<span class="refnum">[48]</span><sup>†</sup> J. Gebele and F. Matthes.
+Semantic non-fungibility and violations of the law of one price in
+prediction markets. arXiv:2601.01706, 2026.
+</li>
+<li>
+<span class="refnum">[49]</span>O. Saguillo, V. Ghafouri, L. Kiffer, and
+G. Suarez-Tangil. Unravelling the probabilistic forest: Arbitrage in
+prediction markets. In <em>7th Conference on Advances in Financial
+Technologies (AFT 2025)</em>, LIPIcs 354, paper 27, 2025.
+</li>
+<li>
+<span class="refnum">[50]</span><sup>†</sup> A. Sirolly, H. Ma, Y.
+Kanoria, and R. Sethi. Network-based detection of wash trading. Working
+paper, Columbia University, 2025.
 </li>
 </ol>
 </main>

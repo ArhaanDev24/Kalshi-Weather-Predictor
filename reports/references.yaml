@@ -161,3 +161,28 @@ anaborne2026:
 hansen2005: >-
   P. R. Hansen. A test for superior predictive ability. *Journal of Business & Economic
   Statistics*, 23(4):365–380, 2005.
+clinton2025:
+  nonpeer: true
+  text: >-
+    J. D. Clinton and T. Huang. Prediction markets? The accuracy and efficiency of $2.4
+    billion in the 2024 presidential election. Working paper, Vanderbilt University, SocArXiv
+    d5yx2, 2025.
+gebele2026:
+  nonpeer: true
+  text: >-
+    J. Gebele and F. Matthes. Semantic non-fungibility and violations of the law of one price
+    in prediction markets. arXiv:2601.01706, 2026.
+ng2025:
+  nonpeer: true
+  text: >-
+    H. Ng, L. Peng, Y. Tao, and D. Zhou. Price discovery and trading in modern prediction
+    markets. SSRN Working Paper 5331995, 2025.
+saguillo2025: >-
+  O. Saguillo, V. Ghafouri, L. Kiffer, and G. Suarez-Tangil. Unravelling the probabilistic
+  forest: Arbitrage in prediction markets. In *7th Conference on Advances in Financial
+  Technologies (AFT 2025)*, LIPIcs 354, paper 27, 2025.
+sirolly2025:
+  nonpeer: true
+  text: >-
+    A. Sirolly, H. Ma, Y. Kanoria, and R. Sethi. Network-based detection of wash trading.
+    Working paper, Columbia University, 2025.

@@ -71,7 +71,7 @@ ensemble [@craven2020]. These benchmarks target 2 m temperature at fixed
 lead times, and operational "maximum temperature" guidance targets a daytime window (7 a.m.
 to 7 p.m. local standard time for MOS). Settlement instead uses the maximum over the whole
 climate day, midnight to midnight local standard time. Crosier [@crosier2026] reports that the
-settlement high fell outside the daytime window on 4.6% of city-days; Section 8 finds that
+settlement high fell outside the daytime window on 4.6% of city-days; Section 9 finds that
 the high falls in the first two hours of the climate day on about 8% of NYC validation days (a
 broader definition) and that the model is weakest on those days. Here the climate-day maximum is
 modelled directly, as a distribution over whole degrees Fahrenheit, which reflects the
@@ -94,6 +94,18 @@ strategy's Sharpe ratio is deflated for the number of trials [@bailey2014], in t
 the headline result uses one contract per signal so that it does not depend on the sizing
 rule. The speed-of-incorporation analysis is an event study in the spirit of Croxson and
 Reade [@croxson2014].
+
+**Polymarket and cross-venue comparisons.** Polymarket runs a central limit order book whose
+contracts settle on chain through an optimistic oracle. Studies of the 2024 US election find
+significant price differences for the same outcome across Polymarket, Kalshi and other venues,
+with Polymarket tending to lead price discovery when it is more liquid [@ng2025], and daily
+price changes that are only weakly correlated across venues [@clinton2025]. Gebele and Matthes
+[@gebele2026] argue that many apparent violations of the law of one price across venues come
+from contracts that look alike but are not interchangeable, because their resolution terms
+differ; Section 8 is a clean instance. On Polymarket itself, arbitrage within and across
+related markets has been large in total [@saguillo2025], and a network-based method flags a
+substantial share of historical volume as wash trading [@sirolly2025], so reported volume
+overstates liquidity. I know of no study of Polymarket's temperature markets.
 
 ## Market and settlement mechanics
 
@@ -297,6 +309,10 @@ with a {{threshold}}-cent threshold.
 {{robustness_text}}
 
 {{cities_text}}
+
+## A second venue: Polymarket
+
+{{polymarket_text}}
 
 ## Limitations and threats to validity
 

@@ -424,6 +424,61 @@ def run(cfg: Config) -> dict[str, Any]:
             strat[f"half_spread_{h:.2f}"] = res
         out["frozen_strategy"] = strat
 
+        # Kalshi, same strategy (replication, one contract per signal), same four stations and
+        # the same (city, date) pairs that the Polymarket test could trade.
+        rev = {c.kalshi_city: pid for pid, c in pm.cities.items() if c.kalshi_city}
+        kt = [
+            pl.read_parquet(f)
+            for f in (ROOT / "data" / "cities" / "results").glob("trades_unit_*.parquet")
+        ]
+        if kt:
+            days = pmv.select("city", "date").unique()
+            k = (
+                pl.concat(kt)
+                .filter(pl.col("city").is_in(list(rev)))
+                .with_columns(city=pl.col("city").replace_strict(rev, default=None))
+                .join(days, on=["city", "date"], how="inner")
+            )
+            out["kalshi_same_days"] = per_contract(cfg, k) | {
+                "by_city": {cid: per_contract(cfg, g) for (cid,), g in k.group_by(["city"])}
+            }
+
+        # Exploratory placebo (not in the D-035 plan): the same strategy with each day's model
+        # forecast replaced by another day's (dates permuted within city), at the primary
+        # half-spread. A real model edge should vanish; a pure market effect would not.
+        rng = np.random.default_rng(cfg.seed)
+        perm = []
+        for (_cty,), g in (
+            pmfs.filter(pl.col("model_id") == "gbm")
+            .sort("city", "date", "decision_id")
+            .group_by(["city"], maintain_order=True)
+        ):
+            dates = g["date"].unique().sort()
+            shuffled = pl.Series(rng.permutation(dates.to_numpy()))
+            mapping = dict(zip(dates.to_list(), shuffled.to_list(), strict=True))
+            perm.append(g.with_columns(pl.col("date").replace_strict(mapping)))
+        placebo = add_model(cfg, snaps, pl.concat(perm)).filter(
+            pl.col("y").is_not_null() & pl.col("p_blend_gbm").is_not_null()
+        )
+        h = pm.half_spread
+        t = run_backtest(
+            placebo.with_columns(
+                yes_bid=(pl.col("mid") - h).clip(0.0, 1.0),
+                yes_ask=(pl.col("mid") + h).clip(0.0, 1.0),
+                _unlimited=pl.lit(1e12),
+            ),
+            fees,
+            BtParams.from_config(
+                cfg,
+                "pm|placebo",
+                edge_threshold=frozen["edge_threshold"],
+                max_contracts=1.0,
+                liquidity_col="_unlimited",
+            ),
+            prob_col="p_blend_gbm",
+        )
+        out["placebo_shuffled_model"] = per_contract(cfg, t)
+
     tables = cfg.path("tables")
     tables.mkdir(parents=True, exist_ok=True)
     (tables / "polymarket.json").write_text(json.dumps(out, indent=2, default=str))

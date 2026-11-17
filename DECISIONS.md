@@ -469,3 +469,21 @@ Plan, all fixed in advance and nothing fitted on Polymarket outcomes:
 New York and Chicago get no model test: the paper has no walk-forward forecasts for their
 Polymarket stations. The live page may refit the frozen recipe on those stations; that is
 not evidence and is labelled as such.
+
+**Outcome.** 1,982 events and 19,885 bucket markets (77.8 million one-minute midpoints);
+84% of resolved event snapshots usable.
+- Calibration: longshots overpriced (stated under 20%: 2.2% stated, 1.8% won), favourites
+  underpriced (60-80%: 67% stated, 73% won; 80-90%: 85%, 90%).
+- Settlement: the station's NWS climate-report high falls in Polymarket's winning bucket on
+  only 58-79% of days; when it does not, it is almost always above it. Polymarket's sources
+  (Wunderground, NWS time series, hourly METAR) read lower than the official daily maximum.
+- Model vs market: the model trained on climate-report highs is further behind the market on
+  Polymarket (+0.34 nats [0.28, 0.39]) than on Kalshi for the same city-days (+0.22 [0.19,
+  0.26]); the blend is slightly better than the market on both.
+- Frozen strategy, 2c half-spread: 3,409 trades, +2.2c [-0.2, +4.7] per contract; +2.2c
+  [+0.3, +4.1] at the midpoint, +1.8c [-0.9, +4.7] at 3c. Model alone: -1.5c [-2.6, -0.2].
+  Kalshi, same strategy, same stations and days: 1,871 trades, +4.1c [+1.2, +6.9].
+- Exploratory placebo (added after the plan, before writing up): forecasts shuffled across
+  days within city lose -2.4c [-3.5, -1.4], so the result is not a pure market effect.
+- Exploratory, by city (not planned; four tests): Miami +4.9c [+0.8, +9.0], Denver +3.4c,
+  Austin -0.2c, Los Angeles -1.5c.

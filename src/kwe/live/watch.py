@@ -98,6 +98,21 @@ def load_track_record(path: Path = TRACK_RECORD) -> dict[str, Any] | None:
         return None
 
 
+def load_polymarket_record(path: Path | None = None) -> dict[str, Any] | None:
+    """The frozen strategy's Polymarket backtest (D-035), if `kwe polymarket` has been run."""
+    from kwe.config import ROOT
+
+    p = path or ROOT / "reports" / "tables" / "polymarket.json"
+    if not p.exists():
+        return None
+    d = json.loads(p.read_text())
+    fz = d.get("frozen_strategy", {}).get("half_spread_0.02", {}).get("blend_gbm")
+    ks = d.get("kalshi_same_days")
+    if not fz:
+        return None
+    return {"polymarket": fz, "kalshi_same_days": ks}
+
+
 def band_for(track: dict[str, Any] | None, p: float | None) -> dict[str, Any] | None:
     """The track-record band containing a stated win probability ``p``."""
     if not track or p is None:
@@ -182,6 +197,7 @@ class Watcher:
             "orders": [],
             "log": list(self.lines),
             "track_record": self.track,
+            "polymarket_record": load_polymarket_record(),
         }
 
     # ------------------------------------------------------------------ cycles
@@ -204,7 +220,7 @@ class Watcher:
             for n in notes:
                 self.say(f"note: {n}")
             self.say(f"model: {city.name}: priced {len(forecasts)} open event(s)")
-            if len(self.cfg.cities) > 1:
+            if len(self.cfg.cities) > 1 or self.poly is not None:
                 self.refresh_books(dt.datetime.now(dt.UTC))
         if self.poly is not None:
             shared = {
@@ -212,7 +228,13 @@ class Watcher:
                 for f in self.forecasts
                 if f.pmf is not None and f.city_id in self.cfg.cities
             }
-            self.poly.refresh_model(self.strat, now, shared, self.say)
+            self.poly.refresh_model(
+                self.strat,
+                now,
+                shared,
+                self.say,
+                on_city=lambda: self.refresh_books(dt.datetime.now(dt.UTC)),
+            )
         self.model_asof = now
 
     def _event_view(
