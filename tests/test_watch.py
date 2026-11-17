@@ -42,32 +42,6 @@ def test_net_edge_subtracts_price_and_fee_and_needs_a_quote():
     assert watch.net_edge(0.60, 0.0, 1.0, 0.07) is None
 
 
-def test_blotter_fills_once_per_signal_per_decision_time():
-    pos: dict = {}
-    assert len(watch.update_blotter(pos, [order()], NOW)) == 1
-    # The same signal seen again on the next book refresh must not add a second fill.
-    assert watch.update_blotter(pos, [order()], NOW + dt.timedelta(seconds=30)) == []
-    # A different side, or the same market at a later decision time, is a new entry.
-    assert len(watch.update_blotter(pos, [order(side="no")], NOW)) == 1
-    assert len(watch.update_blotter(pos, [order(did="D 15:00")], NOW)) == 1
-    assert len(pos) == 3
-
-
-def test_blotter_marks_yes_at_bid_and_no_at_one_minus_ask():
-    pos: dict = {}
-    watch.update_blotter(pos, [order(side="yes"), order(side="no")], NOW)
-    book = [{"market_ticker": "E-B50.5", "yes_bid": 0.35, "yes_ask": 0.40}]
-    watch.mark_blotter(pos, book)
-    yes, no = (pos[f"E-B50.5|{s}|D 12:00"] for s in ("yes", "no"))
-    assert yes["mark"] == 0.35
-    assert yes["pnl"] == pytest.approx(10 * (0.35 - 0.30) - 0.15)
-    assert no["mark"] == 0.60
-    assert no["pnl"] == pytest.approx(10 * (0.60 - 0.30) - 0.15)
-    # A market missing from the snapshot keeps its last mark.
-    watch.mark_blotter(pos, [])
-    assert yes["mark"] == 0.35
-
-
 class FakeWatcher:
     def snapshot(self) -> dict:
         return {"status": "LIVE", "events": [], "now": NOW.isoformat()}

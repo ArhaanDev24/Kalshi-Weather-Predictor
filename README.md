@@ -141,15 +141,15 @@ uv run kwe watch
 then open <http://127.0.0.1:8787>. A blue, DOS-style terminal page (`?theme=green` for green
 phosphor) shows, for every open NYC event, each
 bucket's live bid/ask and displayed size next to the market, model and blend probabilities,
-the edge after fees on each side, the orders the frozen strategy would send right now, and a
-simulated session blotter marked at the bid. Order books refresh every 30 seconds
+the edge after fees on each side, the orders the frozen strategy would send right now. (`uv run kwe sim` serves the newer
+dashboard with buy tickets sized to your budget and a trade journal; see RUN_GUIDE.md.) Order books refresh every 30 seconds
 (`--refresh`), the model is refit every 15 minutes (`--model-refresh`); the first fit takes a
 minute or two. It needs no prior `make ingest`: it downloads the trailing window it needs.
 `--cities all` adds the six replication cities (or name some: `--cities nyc,mia,lax`), priced
 with the same frozen NYC strategy; the first fit then takes about two minutes per city.
 
-It is read-only like everything else here: no orders, no authentication. The session blotter
-lives in memory only and is not part of the paper-trading record, and between the five
+It is read-only like everything else here: no orders, no authentication. Fills you record
+yourself are kept in `data/live/` and are not part of the paper-trading record, and between the five
 decision times it uses the blend weights of the latest one, which is outside the backtested
 protocol. Treat it as a display, not as evidence.
 

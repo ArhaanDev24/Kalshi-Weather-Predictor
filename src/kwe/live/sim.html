@@ -145,6 +145,18 @@
   details.log summary { cursor: pointer; color: var(--text-2); }
   details.log pre { margin: 10px 0 0; font: 12px/1.5 "JetBrains Mono", Menlo, Consolas, monospace; color: var(--text-2); white-space: pre-wrap; }
 
+  .ticket { border: 1px solid var(--border-strong); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); display: grid; gap: 6px; }
+  .ticket-line { font-size: 16px; font-weight: 700; }
+  .ticket ol { margin: 4px 0 0 18px; padding: 0; color: var(--text-2); font-size: 12.5px; }
+  .ticket a { color: var(--accent); }
+  .form-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+  .form-row input[type="text"] { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 10px; min-height: 34px; width: 240px; max-width: 100%; }
+  .form-msg { font-size: 12.5px; min-height: 1em; }
+  .pill.sell { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent); }
+  .btn.small { min-height: 26px; padding: 2px 10px; font-size: 12px; }
+  .honest { font-size: 13px; color: var(--text-2); }
+  .honest b { color: var(--text); }
+
   /* ---------- replay ---------- */
   .toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; padding: 14px 18px; }
   .field { display: grid; gap: 4px; }
@@ -199,7 +211,7 @@
 <header class="app-header">
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">KW</div>
-    <div><div class="brand-name">Kalshi Weather Edge</div><div class="brand-sub">Market simulator · read-only</div></div>
+    <div><div class="brand-name">Kalshi Weather Edge</div><div class="brand-sub">Live tickets · replay · no automatic trading</div></div>
   </div>
   <div class="segmented" role="tablist" aria-label="Mode">
     <button role="tab" id="tab-live" aria-selected="true" aria-controls="view-live">Live</button>
@@ -210,20 +222,53 @@
 </header>
 
 <main>
-  <p class="notice"><strong>READ-ONLY.</strong> No orders are ever placed. Prices come from Kalshi's public market data; forecasts from NWS, the Iowa Environmental Mesonet and Open-Meteo. Win chances are model estimates, shown next to how often past bets at the same confidence actually won.</p>
+  <p class="notice"><strong>NO AUTOMATIC TRADING.</strong> This app never logs in to Kalshi and never places orders: it tells you what to buy, how much and the risk, and you decide. Prices come from Kalshi's public market data; forecasts from NWS, the Iowa Environmental Mesonet and Open-Meteo. Win chances are model estimates, shown next to how often past bets at the same confidence actually won.</p>
 
   <!-- ================================================================ LIVE -->
   <section id="view-live" role="tabpanel" aria-labelledby="tab-live">
     <div class="kpis" id="live-kpis"></div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-head"><h3 class="card-title">Your budget</h3><span class="card-sub">every ticket below is sized to these limits · saved on this computer only</span></div>
+      <div class="card-body">
+        <form id="budget-form" class="form-row" autocomplete="off">
+          <label class="field"><span>Money you are willing to risk in total ($)</span><input type="number" id="b-bankroll" min="1" step="1" required></label>
+          <label class="field"><span>Most on one bet ($)</span><input type="number" id="b-perbet" min="0" step="1" required></label>
+          <label class="field"><span>Most per day ($)</span><input type="number" id="b-perday" min="0" step="1" required></label>
+          <label class="field"><span>Aggressiveness</span><select id="b-kelly">
+            <option value="0.1">Cautious (0.1 Kelly)</option><option value="0.25">Tested (0.25 Kelly)</option><option value="0.5">Aggressive (0.5 Kelly)</option></select></label>
+          <button class="btn primary" type="submit">Save</button>
+          <span class="form-msg" id="budget-msg" role="status"></span>
+        </form>
+        <p class="honest" style="margin:12px 0 0"><b>Is the edge real?</b> Not proven. Over the held-out year the tested strategy made +5.8¢ per contract in New York, but only +1.3¢ (not significant) over the three earlier years, the strategy search does not pass a data-snooping test (p = 0.18), and the edge across six other cities is about zero since the August 2026 settlement switch. Treat this as an experiment: risk only money you can afford to lose. The app never places orders; you place them yourself on kalshi.com.</p>
+      </div>
+    </div>
     <h2 class="section-title">Recommended bets</h2>
     <div class="bets" id="live-bets"></div>
     <h2 class="section-title">Open markets</h2>
     <div class="grid" id="live-events"></div>
-    <div class="two-col" id="live-lower">
+    <div id="live-lower" style="margin-top:16px">
       <div class="card"><div class="card-head"><h3 class="card-title">How reliable are the win chances?</h3><span class="card-sub" id="track-sub"></span></div>
         <div class="card-body table-wrap" id="track-table"></div></div>
-      <div class="card"><div class="card-head"><h3 class="card-title">Session blotter</h3><span class="card-sub">simulated fills at the ask, marked at the bid, this session only</span></div>
-        <div class="card-body table-wrap" id="blotter"></div></div>
+
+    </div>
+    <div class="card" style="margin-top:16px"><div class="card-head"><h3 class="card-title">Your positions</h3><span class="card-sub" id="pos-sub">from the fills you record · sell or hold advice from the live model</span></div>
+      <div class="card-body table-wrap" id="positions"></div></div>
+    <div class="card" style="margin-top:16px" id="journal-card">
+      <div class="card-head"><h3 class="card-title">Trade journal</h3><span class="card-sub">record each order Kalshi actually filled · stored in data/live/journal.json</span></div>
+      <div class="card-body">
+        <form id="fill-form" class="form-row" autocomplete="off">
+          <label class="field"><span>Market ticker</span><input type="text" id="f-ticker" placeholder="KXHIGHNY-26NOV18-B50.5" required></label>
+          <label class="field"><span>Action</span><select id="f-action"><option value="buy">Bought</option><option value="sell">Sold</option></select></label>
+          <label class="field"><span>Side</span><select id="f-side"><option value="yes">YES</option><option value="no">NO</option></select></label>
+          <label class="field"><span>Contracts</span><input type="number" id="f-qty" min="1" step="1" required></label>
+          <label class="field"><span>Price (¢)</span><input type="number" id="f-price" min="1" max="99" step="1" required></label>
+          <label class="field"><span>Fee paid ($, blank = standard)</span><input type="number" id="f-fee" min="0" step="0.01"></label>
+          <input type="hidden" id="f-winprob">
+          <button class="btn primary" type="submit">Record fill</button>
+          <span class="form-msg" id="fill-msg" role="status"></span>
+        </form>
+        <div class="table-wrap" style="margin-top:12px" id="fills"></div>
+      </div>
     </div>
     <div class="card" style="margin-top:16px"><div class="card-body"><details class="log"><summary>Activity log</summary><pre id="log"></pre></details></div></div>
   </section>
@@ -368,12 +413,17 @@ function renderLive(st) {
   const ok = st.status === "LIVE", err = String(st.status).startsWith("ERROR");
   if (!$("view-live").hidden) setStatus(ok ? `Live · books ${ago(st.books_asof)}` : err ? "Error, retrying" : "Fitting model", ok ? "ok" : err ? "err" : "busy");
   const nOrders = st.orders.length;
+  const A = st.account || { realised_pnl: 0, unrealised_pnl: 0, settled_bets: 0, positions: [], fills: [], settings: {}, spent_today: 0 };
+  fillBudget(A);
+  const tix = {};
+  for (const t of st.tickets || []) tix[t.market_ticker + "|" + t.side] = t;
   $("live-kpis").innerHTML =
     kpi("Market data", ok ? "Live" : esc(st.status), `order books ${ago(st.books_asof)} · every ${st.refresh_s}s`) +
     kpi("Forecast model", st.model_asof ? "Fitted" : "Fitting", `refit ${ago(st.model_asof)} · every ${Math.round(st.model_refresh_s / 60)} min`) +
     kpi("Strategy", `${(st.edge_threshold * 100).toFixed(1)}¢ edge`, esc(st.signal) + " · after fees") +
     kpi("Recommended bets", String(nOrders), nOrders ? "see below" : "none clear the threshold now") +
-    kpi("Session P&L", `<span class="${signCls(st.pnl_total)}">${usd(st.pnl_total)}</span>`, "simulated, marked at the bid");
+    kpi("Your P&L", `<span class="${signCls(A.realised_pnl + A.unrealised_pnl)}">${usd(A.realised_pnl + A.unrealised_pnl)}</span>`, `settled ${usd(A.realised_pnl)} · open, at the bid ${usd(A.unrealised_pnl)}`) +
+    kpi("Your record", A.settled_bets ? `${A.won}/${A.settled_bets} won` : "No results yet", A.settled_bets ? `${pct(A.win_rate)} won vs ${pct(A.avg_stated)} stated` : "from your recorded fills");
 
   // Recommended bets
   const labels = {};
@@ -404,11 +454,7 @@ function renderLive(st) {
           <dt>Track record</dt><dd>${trackLine(o.track)}</dd>
           <dt>Model alone</dt><dd>${pct(o.model_prob)} chance</dd>
           <dt>Expected value</dt><dd class="${signCls(o.ev_per_contract)}">${cents(o.ev_per_contract)} per contract</dd>
-          <dt>Size</dt><dd>${o.qty.toLocaleString()} contracts${o.qty < o.qty_desired ? ` <span class="muted">(${Math.round(o.displayed_depth)} shown at this price; wanted ${Math.round(o.qty_desired)})</span>` : ""}</dd>
-          <dt>If it wins</dt><dd class="pos">${usd(o.if_right)}</dd>
-          <dt>If it loses</dt><dd class="neg">${usd(o.if_wrong)}</dd>
-          <dt>Fee</dt><dd>${usd(o.fee, false)}</dd>
-        </dl>${caution}</article>`;
+        </dl>${ticketHtml(tix[o.market_ticker + "|" + o.side], meta)}${caution}</article>`;
     }).join("");
   }
 
@@ -444,11 +490,103 @@ function renderLive(st) {
 
   $("track-sub").textContent = st.track_record ? `${st.track_record.n_trades.toLocaleString()} past bets, ${st.track_record.first_date} to ${st.track_record.last_date}` : "";
   $("track-table").innerHTML = trackTable(st.track_record);
-  $("blotter").innerHTML = st.positions.length ? `<table><thead><tr><th scope="col">Opened</th><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Qty</th><th scope="col">Entry</th><th scope="col">Mark</th><th scope="col">P&amp;L</th></tr></thead><tbody>${
-    st.positions.map((p) => `<tr><td>${new Date(p.opened).toLocaleTimeString()}</td><td class="left mono">${esc(p.market_ticker)}</td><td>${p.side.toUpperCase()}</td><td>${p.qty}</td><td>${price(p.price)}</td><td>${price(p.mark)}</td><td class="${signCls(p.pnl)}">${usd(p.pnl)}</td></tr>`).join("")}</tbody></table>`
-    : `<div class="empty">No simulated fills this session yet.</div>`;
+  renderAccount(A);
   $("log").textContent = st.log.slice(-40).join("\n");
 }
+
+function ticketHtml(t, meta) {
+  if (!t) return "";
+  if (!t.qty) return `<div class="ticket"><div class="muted">${esc(t.too_small || "Size rounds to zero for your budget.")}</div></div>`;
+  const lim = t.price;
+  return `<div class="ticket">
+    <div class="ticket-line">BUY ${t.qty.toLocaleString()} ${t.side.toUpperCase()} at ${price(lim)} or better</div>
+    <dl class="facts">
+      <dt>You pay (most you can lose)</dt><dd class="neg">${usd(t.max_loss, false)}</dd>
+      <dt>Profit if it wins</dt><dd class="pos">${usd(t.profit_if_right)}</dd>
+      <dt>Expected profit</dt><dd class="${signCls(t.expected_profit)}">${usd(t.expected_profit)}</dd>
+      <dt>Share of your money</dt><dd>${pct(t.risk_pct_of_bankroll)}</dd>
+      <dt>Size set by</dt><dd class="muted">${esc(t.limited_by)}</dd>
+      <dt>Fee included</dt><dd>${usd(t.fee, false)}</dd>
+    </dl>
+    <ol>
+      <li>Open <a href="${esc(t.series_url)}" target="_blank" rel="noopener noreferrer">the market on kalshi.com</a> and pick the ${esc(bucket(meta.label))} bracket for ${esc(meta.ev.date || "")} (ticker <span class="mono">${esc(t.market_ticker)}</span>).</li>
+      <li>Choose <b>Buy ${t.side.toUpperCase()}</b>, a <b>limit</b> order at <b>${price(lim)}</b>, <b>${t.qty}</b> contracts. If the price has moved above ${price(lim)}, skip it.</li>
+      <li>When it fills, record what you actually got: <button class="btn small" type="button" data-fill='${esc(JSON.stringify({ t: t.market_ticker, s: t.side, q: t.qty, p: Math.round(t.price * 100), w: t.win_prob }))}'>Record this fill</button></li>
+    </ol></div>`;
+}
+
+let budgetDirty = false;
+function fillBudget(A) {
+  if (budgetDirty || !A.settings || A.settings.bankroll == null) return;
+  $("b-bankroll").value = A.settings.bankroll;
+  $("b-perbet").value = A.settings.max_per_bet;
+  $("b-perday").value = A.settings.max_per_day;
+  $("b-kelly").value = String(A.settings.kelly_fraction);
+}
+
+function renderAccount(A) {
+  const P = A.positions || [];
+  $("pos-sub").textContent = `spent today ${usd(A.spent_today || 0, false)} of ${usd(A.settings.max_per_day || 0, false)}`;
+  $("positions").innerHTML = P.length ? `<table><thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Held</th><th scope="col">Avg cost</th><th scope="col">Sell now at</th><th scope="col">Model chance</th><th scope="col">P&amp;L</th><th scope="col" class="left">Advice</th></tr></thead><tbody>${
+    P.map((p) => {
+      let adv;
+      if (p.status === "settled") adv = `<span class="pill ${p.won ? "won" : "lost"}">Settled ${String(p.result).toUpperCase()} · ${p.won ? "won" : "lost"}</span>`;
+      else if (p.status === "closed") adv = `<span class="pill hold">Closed</span>`;
+      else adv = `<span class="pill ${p.advice === "SELL" ? "sell" : "hold"}" title="${esc(p.advice_why)}">${p.advice}</span> <span class="muted" style="white-space:normal">${esc(p.advice_why)}</span>`;
+      return `<tr><td class="left mono">${esc(p.market_ticker)}</td><td>${p.side.toUpperCase()}</td><td>${p.open}</td><td>${price(p.avg_cost)}</td>
+        <td>${p.status === "open" ? price(p.sell_price) : "–"}</td><td>${p.status === "open" ? pct(p.p_side) : "–"}</td>
+        <td class="${signCls(p.pnl)}">${p.pnl == null ? "–" : usd(p.pnl)}</td><td class="left" style="white-space:normal;min-width:260px">${adv}</td></tr>`;
+    }).join("")}</tbody></table><p class="muted" style="white-space:normal;margin:10px 0 0">Sell advice compares the price you could sell at now (after fee) with the model's chance. It was not part of the tested strategy, which always held to settlement. Results are fetched from Kalshi automatically after each day ends.</p>`
+    : `<div class="empty">No positions yet. Place a ticket on kalshi.com, then record the fill below.</div>`;
+  const F = A.fills || [];
+  $("fills").innerHTML = F.length ? `<table><thead><tr><th scope="col">Time</th><th scope="col">Market</th><th scope="col">Action</th><th scope="col">Qty</th><th scope="col">Price</th><th scope="col">Fee</th><th scope="col">Stated chance</th><th scope="col"></th></tr></thead><tbody>${
+    F.map((f) => `<tr><td>${new Date(f.time).toLocaleString()}</td><td class="left mono">${esc(f.market_ticker)}</td><td>${f.action === "buy" ? "Bought" : "Sold"} ${f.side.toUpperCase()}</td><td>${f.qty}</td><td>${price(f.price)}</td><td>${usd(f.fee, false)}</td><td>${f.win_prob == null ? "–" : pct(f.win_prob, 0)}</td><td><button class="btn small" type="button" data-del="${esc(f.id)}">Delete</button></td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty">No fills recorded.</div>`;
+}
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function flash(id, text, bad) { const el = $(id); el.textContent = text; el.className = "form-msg " + (bad ? "neg" : "pos"); }
+
+["b-bankroll", "b-perbet", "b-perday", "b-kelly"].forEach((id) => $(id).addEventListener("input", () => { budgetDirty = true; }));
+$("budget-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await post("/api/account/settings", { bankroll: +$("b-bankroll").value, max_per_bet: +$("b-perbet").value, max_per_day: +$("b-perday").value, kelly_fraction: +$("b-kelly").value });
+    budgetDirty = false; flash("budget-msg", "Saved. Tickets now use these limits.");
+    pollLive();
+  } catch (err) { flash("budget-msg", err.message, true); }
+});
+$("fill-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fee = $("f-fee").value, wp = $("f-winprob").value;
+  try {
+    await post("/api/account/fill", { market_ticker: $("f-ticker").value.trim(), action: $("f-action").value, side: $("f-side").value,
+      qty: +$("f-qty").value, price: +$("f-price").value / 100, fee: fee === "" ? null : +fee, win_prob: wp === "" ? null : +wp });
+    flash("fill-msg", "Recorded.");
+    $("fill-form").reset(); $("f-winprob").value = "";
+    pollLive();
+  } catch (err) { flash("fill-msg", err.message, true); }
+});
+document.addEventListener("click", async (e) => {
+  const fb = e.target.closest("[data-fill]");
+  if (fb) {
+    const d = JSON.parse(fb.dataset.fill);
+    $("f-ticker").value = d.t; $("f-side").value = d.s; $("f-action").value = "buy";
+    $("f-qty").value = d.q; $("f-price").value = d.p; $("f-fee").value = ""; $("f-winprob").value = d.w;
+    flash("fill-msg", "Filled in from the ticket. Change the contracts and price to what Kalshi actually filled, then Record.");
+    $("journal-card").scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  const db = e.target.closest("[data-del]");
+  if (db && confirm("Delete this fill from your journal?")) {
+    try { await post("/api/account/delete", { id: db.dataset.del }); pollLive(); } catch (err) { alert(err.message); }
+  }
+});
 
 /* ================================================================ REPLAY */
 const R = { meta: null, run: null, i: 0, n: 0, frame: null, timer: null, busy: false, inited: false };

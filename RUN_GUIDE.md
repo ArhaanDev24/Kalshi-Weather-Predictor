@@ -1,11 +1,12 @@
 # How to run and test Kalshi Weather Edge
 
-Everything here is **read-only**: it reads Kalshi's public market data and public weather
-data, and it never logs in or places an order. The simulator has two modes: **replay**, which steps
+The program reads Kalshi's public market data and public weather data. It never logs in to
+Kalshi and never places an order: on the Live tab it tells you what to buy, how many contracts
+and how much you risk, and **you** place the order yourself on kalshi.com. The simulator has two modes: **replay**, which steps
 through the recorded history, and **live**, which shows today's markets. Nothing is invented:
 every price, forecast and outcome on screen is a real recorded or live value.
 
-These steps were checked on a fresh copy of the repository on 14 November 2026: all tests
+These steps were checked on a fresh copy of the repository on 14 November 2026 (the live tickets and journal on 17 November 2026): all tests
 passed, the paper trader ran, the live page came up, and the replay reproduced the paper.
 
 ## 1. Install two tools (once)
@@ -127,20 +128,45 @@ button for dark or light.
    (NYC holdout: 892 trades, +5.8¢ per contract). Anything you find by trying settings on
    the holdout is exploratory: the paper fixed its settings before looking.
 
-**Live: today's markets.** For every open New York event: live bids, asks and displayed
-sizes; the market, model and strategy probabilities; and the edge after fees. Each
-recommended bet shows:
+**Live: today's markets, with buy tickets for your own Kalshi account.**
 
-* **the chance it wins**, as the strategy estimates it, against the break-even chance
-  implied by the price plus fee;
-* **the track record**: how often past bets at that stated chance actually won (for example,
-  bets stated at 40-60% won 51.5% of the time over 1,853 recorded bets), with a 95% interval;
-* the expected value per contract, the payout if it wins and the loss if it does not, and the
-  fee.
+1. **Set your budget** in the card at the top: the total money you are willing to risk, the
+   most on one bet, the most per day, and the aggressiveness (0.25 Kelly is what was tested).
+   Click **Save**. It is stored only on your computer, in `data/live/settings.json`.
+2. **Wait for a recommended bet.** Most of the time there is none: the strategy only bets when
+   its win chance beats the price plus fee by 3¢. Each bet card shows the chance it wins, the
+   break-even chance, the track record of past bets at that chance, and a **ticket**:
+   "BUY 30 YES at 20¢ or better", what you pay (the most you can lose), profit if it wins,
+   expected profit, share of your money, and which limit set the size.
+3. **Place it yourself.** Follow the link to the market on kalshi.com, pick the bracket the
+   ticket names, choose Buy YES (or NO), a **limit** order at the ticket's price and the
+   ticket's number of contracts. If the price has moved above the ticket's price, skip it.
+4. **Record the fill.** Click **Record this fill** on the ticket; the trade journal is filled
+   in for you. Change the contracts and price to what Kalshi actually filled (and the fee, if
+   Kalshi shows a different one), then **Record fill**. A partial fill is just a smaller number.
+5. **Watch your positions.** The positions table shows each holding, its value at the current
+   bid, your P&L, and advice: **HOLD**, or **SELL** when you could sell now for more (after
+   the fee) than the model thinks the contract is worth, by more than 3¢. If you sell on
+   Kalshi, record it as "Sold". After each day ends, the result is fetched from Kalshi
+   automatically and the position is settled; the "Your record" card then compares how often
+   your bets won with the win chance stated when you placed them.
 
-A table at the bottom gives the full track record across all 8,494 recorded bets, plus a
-session blotter and an activity log. Books refresh every 30 seconds, the
-model every 15 minutes; the first fit takes one to two minutes. For all seven cities:
+The journal is saved in `data/live/journal.json` and survives restarts. To start over, stop
+the program and delete the `data/live` folder.
+
+**Is it real money-making? Not proven.** The tested strategy made +5.8¢ per contract on the
+New York holdout year, but only +1.3¢ (not statistically significant) over the three earlier
+years; the search over strategies does not pass a data-snooping test (p = 0.18); and across
+the six other cities the edge is about zero since Kalshi switched settlement source in August
+2026. The SELL advice was never backtested (the tested strategy always held to settlement).
+Bets the model rates below 20% have won less often than stated. Use small amounts you can
+afford to lose and treat the first weeks as a test: compare "Your record" with the stated
+chances before risking more.
+
+Further down the page: every open market's bids, asks, displayed sizes, the market, model and
+strategy probabilities and the edge after fees; the full track record across 8,494 recorded
+bets; and an activity log. Books refresh every 30 seconds, the model every 15 minutes; the
+first fit takes one to two minutes. For all seven cities:
 
 ```bash
 uv run kwe sim --cities all
@@ -154,8 +180,8 @@ uv run kwe replay
 
 Stop with **Ctrl+C**. Use `--port 8790` if port 8787 is busy.
 
-**How to read the live tab.** It is a display, not evidence: the blotter lives only in
-memory, and between the five official decision times it reuses the nearest one's settings.
+**How to read the live tab.** Between the five official decision times it reuses the nearest
+one's settings, which is outside the tested protocol.
 Very large "edges" usually mean the model is wrong (for example on days whose high comes just
 after midnight), not that money is on the table.
 

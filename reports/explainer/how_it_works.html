@@ -42,7 +42,7 @@
 <hr class="top">
 <h1>Kalshi Weather Edge: How It Works</h1>
 <p class="sub">A plain explanation of the research, the trading strategy, the simulator, and every term they use.</p>
-<p class="byline">Arhaan Khan · Independent Researcher · November 2026 · Read-only research software: it never places real orders.</p>
+<p class="byline">Arhaan Khan · Independent Researcher · November 2026 · Research software: it never logs in to Kalshi or places orders; you do that yourself.</p>
 
 <h2>1. The question in one paragraph</h2>
 <p>Kalshi runs markets on tomorrow's high temperature in cities such as New York. The price of each
@@ -104,12 +104,21 @@ hundred dollars a year at the order sizes actually available. It is a research f
 <h3>Live</h3>
 <ul>
   <li><b>Summary cards:</b> whether prices are live and how fresh, when the model was last fitted,
-  the strategy setting, how many bets are recommended, and the session's simulated P&amp;L.</li>
+  the strategy setting, how many bets are recommended, your P&amp;L and your win record.</li>
+  <li><b>Your budget:</b> total money at risk, most per bet, most per day, aggressiveness
+  (Kelly fraction). Every ticket is sized to these.</li>
   <li><b>Recommended bets:</b> one card per bet the strategy would place right now (see section 6).</li>
   <li><b>Open markets:</b> every bucket with bid, ask, displayed size, market %, model %, the
   strategy's chance of YES, the edge on each side after fees, and any recommendation.</li>
   <li><b>How reliable are the win chances:</b> the track-record table (section 6).</li>
-  <li><b>Session blotter:</b> simulated fills at the ask, valued at the current bid. Not saved.</li>
+  <li><b>Buy ticket</b> (on each bet): "BUY N YES at P¢ or better", what you pay (the most you
+  can lose), profit if it wins, expected profit, share of your money, which limit set the size,
+  and the steps to place it on kalshi.com as a limit order.</li>
+  <li><b>Your positions:</b> built from the fills you record; P&amp;L at the current bid and
+  <b>SELL/HOLD</b> advice (sell when the bid after fee beats the model's chance by more than
+  the 3¢ threshold). Sell advice was <i>not</i> backtested: the tested strategy holds to settlement.
+  Results are fetched from Kalshi after each day ends.</li>
+  <li><b>Trade journal:</b> every fill you record (saved in <code>data/live/</code>).</li>
 </ul>
 <h3>Replay</h3>
 <ul>
@@ -192,12 +201,14 @@ except below 20%:</p>
   <dt>Expected value</dt><dd>Average profit per contract if the stated chance is correct.</dd>
   <dt>Favourite-longshot bias</dt><dd>A common pattern where cheap long shots are overpriced. Tested here: simple rules exploiting it did not profit.</dd>
   <dt>Fee (taker fee)</dt><dd>0.07 × price × (1 − price) per contract, at least 1¢ per order.</dd>
+  <dt>Fill / ticket</dt><dd>A ticket is the app's instruction (what to buy, how many, at what limit). A fill is what Kalshi actually executed; you record it in the journal.</dd>
   <dt>Frozen strategy / paper settings</dt><dd>The signal (blend) and 3¢ threshold fixed before the holdout was examined.</dd>
   <dt>GBM (gradient-boosted quantile model)</dt><dd>The best forecast model: machine learning that predicts the full range of possible highs.</dd>
   <dt>Hit rate</dt><dd>Share of settled bets that won.</dd>
   <dt>Holdout / validation</dt><dd>Validation (Dec 2022–Oct 2025) is where settings were chosen; the holdout (Nov 2025–Nov 2026) was locked away and used only to check them.</dd>
   <dt>Kelly sizing (quarter-Kelly)</dt><dd>A rule for bet size based on edge; a quarter of it is used to limit risk.</dd>
   <dt>Leak / lookahead</dt><dd>Accidentally using information not yet public at decision time. Tests and checks are built to catch it.</dd>
+  <dt>Limit order</dt><dd>An order that fills only at your price or better. Always use one for a ticket, so you never pay more than the stated price.</dd>
   <dt>Log loss</dt><dd>A score for bucket probabilities (lower is better), measured in nats.</dd>
   <dt>Market %</dt><dd>The market's probability for a bucket: the mid price, adjusted so buckets sum to 100%.</dd>
   <dt>METAR</dt><dd>Hourly airport and station weather observations; give the observed maximum so far.</dd>

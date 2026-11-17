@@ -2,8 +2,10 @@
 
 **Read-only.** Like the paper trader, this never places an order: it reads public market
 data, prices every open event with the frozen model, and shows the orders the strategy
-*would* send. It also keeps a simulated session blotter in memory (filled once per signal at
-the displayed ask, marked at the current bid). Nothing here is written to the append-only
+*would* send, each turned into a buy ticket sized to the user's own budget
+(:mod:`kwe.live.account`). The user places any order by hand on kalshi.com and records the
+fill in a local journal (``data/live/``), which tracks positions, P&L and sell/hold advice
+and settles them from Kalshi's public results. Nothing here is written to the append-only
 paper logs: those are produced only by ``kwe paper-trade`` at the configured decision times.
 
 Two refresh cycles run in one background thread:
@@ -28,6 +30,7 @@ from typing import Any
 
 from kwe.config import Config
 from kwe.ingest.kalshi import KalshiClient
+from kwe.live.account import Account, size_ticket
 from kwe.live.paper_trader import (
     EventForecast,
     Strategy,
@@ -120,52 +123,6 @@ def bet_economics(
     }
 
 
-def update_blotter(
-    positions: dict[str, dict[str, Any]], orders: list[dict[str, Any]], now: dt.datetime
-) -> list[dict[str, Any]]:
-    """Open a simulated position for each order not already held; return the new ones.
-
-    One position per (market, side, decision time): the same rule as the backtest, which
-    enters at most once per decision time. The fill is the order's quantity at its price.
-    """
-    opened = []
-    for o in orders:
-        key = f"{o['market_ticker']}|{o['side']}|{o['decision_id']}"
-        if key in positions:
-            continue
-        positions[key] = {
-            "opened": now.isoformat(),
-            "event_ticker": o["event_ticker"],
-            "market_ticker": o["market_ticker"],
-            "side": o["side"],
-            "decision_id": o["decision_id"],
-            "qty": o["qty"],
-            "price": o["price"],
-            "fee": o["fee"],
-            "edge": o["edge"],
-            "mark": None,
-            "pnl": None,
-        }
-        opened.append(positions[key])
-    return opened
-
-
-def mark_blotter(positions: dict[str, dict[str, Any]], books: list[dict[str, Any]]) -> None:
-    """Mark each position at the price it could be sold for now (before any exit fee).
-
-    A YES position is marked at the YES bid, a NO position at one minus the YES ask.
-    Positions whose market is not in ``books`` keep their last mark.
-    """
-    quotes = {b["market_ticker"]: b for b in books}
-    for p in positions.values():
-        q = quotes.get(p["market_ticker"])
-        if q is None:
-            continue
-        mark = q["yes_bid"] if p["side"] == "yes" else 1.0 - q["yes_ask"]
-        p["mark"] = round(float(mark), 4)
-        p["pnl"] = round(p["qty"] * (p["mark"] - p["price"]) - p["fee"], 2)
-
-
 class Watcher:
     def __init__(
         self,
@@ -174,16 +131,19 @@ class Watcher:
         refresh_s: float = 30.0,
         model_refresh_min: float = 15.0,
         client: KalshiClient | None = None,
+        account: Account | None = None,
     ) -> None:
         self.cfg = cfg
         self.refresh_s = refresh_s
         self.model_refresh_s = model_refresh_min * 60.0
         self.strat = Strategy.load(cfg)
         self.track = load_track_record()
+        self.account = account or Account()
+        self.quotes: dict[str, dict[str, Any]] = {}
+        self._last_settle = 0.0
         self.client = client or KalshiClient(cfg)
         self.forecasts: list[EventForecast] = []
         self.model_asof: dt.datetime | None = None
-        self.positions: dict[str, dict[str, Any]] = {}
         self.lines: deque[str] = deque(maxlen=LOG_LINES)
         self.lock = threading.Lock()
         self.stop = threading.Event()
@@ -212,8 +172,6 @@ class Watcher:
             "books_asof": None,
             "events": [],
             "orders": [],
-            "positions": [],
-            "pnl_total": 0.0,
             "log": list(self.lines),
             "track_record": self.track,
         }
@@ -303,12 +261,7 @@ class Watcher:
                     "buckets": buckets,
                 }
             )
-        for p in update_blotter(self.positions, all_orders, now):
-            self.say(
-                f"SIM FILL: BUY {p['side'].upper()} {p['qty']:.0f} x {p['market_ticker']} "
-                f"@ {p['price']:.2f} (edge {p['edge'] * 100:+.1f}c)"
-            )
-        mark_blotter(self.positions, all_books)
+        self.quotes = {b["market_ticker"]: b for b in all_books}
         self._publish(
             status="LIVE",
             events=events,
@@ -333,15 +286,31 @@ class Watcher:
                 st["status"] = status
             st.update(fields)
             st["model_asof"] = self.model_asof.isoformat() if self.model_asof else None
-            st["positions"] = list(self.positions.values())
-            st["pnl_total"] = round(sum(p["pnl"] or 0.0 for p in self.positions.values()), 2)
             st["log"] = list(self.lines)
 
     def snapshot(self) -> dict[str, Any]:
         with self.lock:
             out = dict(self.state)
+            quotes = dict(self.quotes)
         out["now"] = dt.datetime.now(dt.UTC).isoformat()
+        acct = self.account
+        spent = acct.spent_today()
+        out["tickets"] = [size_ticket(o, acct.settings, spent) for o in out.get("orders", [])]
+        out["account"] = acct.summary(quotes, self.strat.params.edge_threshold)
         return out
+
+    def settle_journal(self) -> None:
+        """Record Kalshi's result for every journal market that has settled (every 10 min)."""
+        if time.monotonic() - self._last_settle < 600:
+            return
+        self._last_settle = time.monotonic()
+        from kwe.live.paper_report import market_result
+
+        for ticker in self.account.unsettled_tickers():
+            res = market_result(self.client, ticker)
+            if res is not None:
+                self.account.record_result(ticker, res)
+                self.say(f"settled: {ticker} resolved {res.upper()}")
 
     def tick(self, now: dt.datetime | None = None) -> None:
         """One iteration: refresh the model if it is stale, then the books."""
@@ -359,6 +328,7 @@ class Watcher:
             t0 = time.monotonic()
             try:
                 self.tick()
+                self.settle_journal()
             except Exception as exc:  # keep the page alive; show the error on it
                 log.warning("watch.error", error=repr(exc))
                 self.say(f"ERROR: {exc!r}"[:300])
@@ -366,7 +336,9 @@ class Watcher:
             self.stop.wait(max(1.0, self.refresh_s - (time.monotonic() - t0)))
 
 
-def make_handler(watcher: Any | None, replay: Any | None = None) -> type[BaseHTTPRequestHandler]:
+def make_handler(
+    watcher: Any | None, replay: Any | None = None, account: Any | None = None
+) -> type[BaseHTTPRequestHandler]:
     """HTTP handler for the simulator: the page, the live state and the replay API.
 
     ``watcher`` serves live mode (None when started with ``kwe replay``); ``replay`` serves
@@ -402,6 +374,13 @@ def make_handler(watcher: Any | None, replay: Any | None = None) -> type[BaseHTT
                         self._json({"error": "live mode is off"}, 404)
                     else:
                         self._json(watcher.snapshot())
+                elif path == "/api/account":
+                    if account is None:
+                        self._json({"error": "trading journal unavailable"}, 404)
+                    else:
+                        quotes = dict(getattr(watcher, "quotes", {}) or {})
+                        thr = watcher.strat.params.edge_threshold if watcher is not None else 0.03
+                        self._json(account.summary(quotes, thr))
                 elif path.startswith("/api/replay/"):
                     if replay is None:
                         self._json({"error": "no replay bundle; run `kwe sim-bundle`"}, 404)
@@ -410,6 +389,51 @@ def make_handler(watcher: Any | None, replay: Any | None = None) -> type[BaseHTT
                 else:
                     self._send(404, "text/plain", b"not found")
             except (ValueError, KeyError) as exc:
+                self._json({"error": str(exc)}, 400)
+
+        def _local_request(self) -> bool:
+            """Only this machine's page may change settings or the journal.
+
+            The server binds to 127.0.0.1; on top of that, a write must come from a page served
+            by this server (Origin/Host on localhost) and carry JSON, so another website open
+            in the same browser cannot post to it.
+            """
+            from urllib.parse import urlparse as _u
+
+            host = (self.headers.get("Host") or "").split(":")[0]
+            origin = self.headers.get("Origin")
+            local = {"127.0.0.1", "localhost", "::1", "[::1]"}
+            if host not in local:
+                return False
+            if origin and _u(origin).hostname not in local:
+                return False
+            return (self.headers.get("Content-Type") or "").startswith("application/json")
+
+        def do_POST(self) -> None:
+            path = urlparse(self.path).path
+            if account is None:
+                self._json({"error": "trading journal unavailable"}, 404)
+                return
+            if not self._local_request():
+                self._json({"error": "forbidden"}, 403)
+                return
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > 20_000:
+                    raise ValueError("request too large")
+                body = json.loads(self.rfile.read(n) or b"{}")
+                if not isinstance(body, dict):
+                    raise ValueError("expected a JSON object")
+                if path == "/api/account/settings":
+                    self._json({"settings": account.update_settings(body).__dict__})
+                elif path == "/api/account/fill":
+                    self._json({"fill": account.add_fill(body).__dict__})
+                elif path == "/api/account/delete":
+                    account.delete_fill(str(body.get("id", "")))
+                    self._json({"ok": True})
+                else:
+                    self._json({"error": "not found"}, 404)
+            except (ValueError, KeyError, TypeError) as exc:
                 self._json({"error": str(exc)}, 400)
 
         def _replay(self, what: str, q: dict[str, str]) -> None:
@@ -466,15 +490,19 @@ def serve(
             rp = Replay()
         except FileNotFoundError as exc:
             print(f"replay mode off: {exc}")
+    account = Account()
     watcher = None
     if live:
         watcher = Watcher(
-            live_config(cfg), refresh_s=refresh_s, model_refresh_min=model_refresh_min
+            live_config(cfg),
+            refresh_s=refresh_s,
+            model_refresh_min=model_refresh_min,
+            account=account,
         )
         threading.Thread(target=watcher.loop, name="kwe-watch", daemon=True).start()
     if watcher is None and rp is None:
         raise SystemExit("nothing to serve: live mode is off and there is no replay bundle")
-    server = ThreadingHTTPServer((host, port), make_handler(watcher, rp))
+    server = ThreadingHTTPServer((host, port), make_handler(watcher, rp, account))
     modes = " + ".join(m for m, on in (("live", watcher), ("replay", rp)) if on)
     print(
         f"Kalshi Weather Edge simulator ({modes}): open http://{host}:{port}"
