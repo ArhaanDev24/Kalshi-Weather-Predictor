@@ -164,6 +164,7 @@ class Watcher:
         self.account = account or Account()
         self.quotes: dict[str, dict[str, Any]] = {}
         self._last_settle = 0.0
+        self._pm_asof: dt.datetime | None = None
         self.client = client or KalshiClient(cfg)
         self.forecasts: list[EventForecast] = []
         self.model_asof: dt.datetime | None = None
@@ -222,7 +223,11 @@ class Watcher:
             self.say(f"model: {city.name}: priced {len(forecasts)} open event(s)")
             if len(self.cfg.cities) > 1 or self.poly is not None:
                 self.refresh_books(dt.datetime.now(dt.UTC))
-        if self.poly is not None:
+        pm_stale = self._pm_asof is None or (now - self._pm_asof).total_seconds() >= (
+            self.cfg.polymarket.model_refresh_min * 60.0
+        )
+        if self.poly is not None and pm_stale:
+            self._pm_asof = now
             shared = {
                 (self.cfg.cities[f.city_id].station_icao, f.date): f.pmf
                 for f in self.forecasts

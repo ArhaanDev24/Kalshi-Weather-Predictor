@@ -230,6 +230,9 @@ class PolymarketCfg(_Model):
     clob_url: str = "https://clob.polymarket.com"
     requests_per_second: float = 8.0
     workers: int = 6
+    # Live page: station models are refitted this often (books still refresh every cycle);
+    # Open-Meteo's free API rate-limits frequent refits of many stations.
+    model_refresh_min: float = 60.0
     # Weather taker fee: rate x shares x p x (1 - p), in force from fees_from (docs, Gamma
     # feeSchedule); zero before. Fees are charged in USDC to six decimals.
     fee_rate: float = 0.05

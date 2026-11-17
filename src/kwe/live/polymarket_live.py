@@ -117,6 +117,7 @@ class PolymarketLive:
                 if (pc.station_icao, rs[0]["date"]) not in shared
             ]
             fitted: dict[str, tuple[Pmf, dict[str, Any]]] = {}
+            failed = False
             if need:
                 say(f"model: Polymarket {pc.name} ({pc.station_icao}): fitting station model ...")
                 try:
@@ -124,6 +125,7 @@ class PolymarketLive:
                     for n in notes:
                         say(f"note: {n}")
                 except Exception as exc:
+                    failed = True
                     say(f"ERROR: Polymarket {pc.name}: model failed: {exc!r}"[:300])
             for ev, rs, did in todo:
                 pmf = shared.get((pc.station_icao, rs[0]["date"]))
@@ -165,6 +167,13 @@ class PolymarketLive:
                         pmf=pmf,
                     )
                 )
+            if failed:
+                # Keep the last good forecasts for events still open; retry next cycle.
+                keep = {ev for ev, _, _ in todo}
+                old = [f for f in self.forecasts if f.city_id == city_id and f.event_ticker in keep]
+                have = {f.event_ticker for f in out}
+                out += [f for f in old if f.event_ticker not in have]
+                say(f"model: Polymarket {pc.name}: kept {len(old)} earlier forecast(s)")
             self.forecasts = [f for f in self.forecasts if f.city_id != city_id] + out
             say(f"model: Polymarket {pc.name}: priced {len(out)} open event(s)")
             if self.registry_path is not None:
