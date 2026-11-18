@@ -1,6 +1,6 @@
 # Paper trading vs backtest
 
-Orders logged: 11; settled: 4; still open: 7.
+Orders logged: 12; settled: 4; still open: 8.
 
 - Live paper P&L: $-96.84 on $142.84 deployed
 - Hit rate: 25.0%
