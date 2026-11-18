@@ -596,7 +596,7 @@ def serve(
     server = ThreadingHTTPServer((host, port), make_handler(watcher, rp, account))
     modes = " + ".join(m for m, on in (("live", watcher), ("replay", rp)) if on)
     print(
-        f"Kalshi Weather Edge simulator ({modes}): open http://{host}:{port}"
+        f"Weather Market Edge simulator ({modes}): open http://{host}:{port}"
         "  (Ctrl+C to stop; read-only, no orders are ever placed)"
     )
     try:

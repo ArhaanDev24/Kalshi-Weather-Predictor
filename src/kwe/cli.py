@@ -10,7 +10,7 @@ from rich.console import Console
 
 from kwe.config import load_config
 
-app = typer.Typer(add_completion=False, help="Kalshi Weather Edge research pipeline (read-only).")
+app = typer.Typer(add_completion=False, help="Weather Market Edge research pipeline (read-only).")
 console = Console()
 
 

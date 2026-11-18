@@ -1,4 +1,4 @@
-# Kalshi Weather Edge
+# Weather Market Edge
 
 A reproducible, point-in-time study of whether Kalshi's daily high-temperature markets are
 efficiently priced: it forecasts the full distribution of the settlement temperature, turns

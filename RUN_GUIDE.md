@@ -1,4 +1,4 @@
-# How to run and test Kalshi Weather Edge
+# How to run and test Weather Market Edge
 
 The program reads Kalshi's public market data and public weather data. It never logs in to
 Kalshi and never places an order: on the Live tab it tells you what to buy, how many contracts

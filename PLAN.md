@@ -1,4 +1,4 @@
-# PLAN — Kalshi Weather Edge
+# PLAN — Weather Market Edge
 
 Status: **executed.** This is the original plan, kept as written. What actually happened, including
 every place reality differed from it, is in `DECISIONS.md`; results are in `RESULTS.md` and
