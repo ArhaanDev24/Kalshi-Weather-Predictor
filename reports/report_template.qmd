@@ -7,7 +7,7 @@ author:
     affiliations:
       - name: Independent Researcher
 date: "November 2026"
-footer: "Preprint v1 · November 2026 · © 2026 Arhaan Khan · CC BY 4.0"
+footer: "Preprint v2 · November 2026 · © 2026 Arhaan Khan · CC BY 4.0"
 keywords: "{{keywords}}"
 jel: "G14, C53, G13, C52"
 lang: en
@@ -310,6 +310,8 @@ with a {{threshold}}-cent threshold.
 
 {{cities_text}}
 
+{{paper_trading_text}}
+
 ## A second venue: Polymarket
 
 {{polymarket_text}}
@@ -324,13 +326,18 @@ with a {{threshold}}-cent threshold.
 
 ## Data and code availability {.unnumbered}
 
-All inputs are public: Kalshi's unauthenticated market-data API, NWS climate reports and
-METAR observations and MOS/NBM guidance via the Iowa Environmental Mesonet, and Open-Meteo's
-previous-runs archive. The code that downloads the data, enforces the point-in-time layer,
+All inputs are public: Kalshi's unauthenticated market-data API, Polymarket's public Gamma
+and CLOB endpoints, NWS climate reports and METAR observations and MOS/NBM guidance via the
+Iowa Environmental Mesonet, and Open-Meteo's previous-runs archive. The code that downloads the data, enforces the point-in-time layer,
 fits the models, runs every test and builds this document from its result tables is
 available at https://github.com/ArhaanDev24/Kalshi-Weather-Predictor, together with the decision log, the
 holdout-evaluation log (with the hash of the frozen configuration and the commit of every
-look) and the committed result tables. `make setup && make all` reproduces the tables.
+look) and the committed result tables. `make setup && make all` reproduces the tables;
+`kwe polymarket-ingest && kwe polymarket` reproduces Section 8. The live paper-trading records
+are committed hourly to the repository's `paper-logs` branch.
+
+Version history: v1 (14 November 2026); v2 (18 November 2026) adds the Polymarket comparison
+(Section 8) and the first week of live paper trading (Section 7).
 
 ## Competing interests and funding {.unnumbered}
 

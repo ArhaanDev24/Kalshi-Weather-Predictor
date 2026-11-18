@@ -5,6 +5,7 @@ Writes ``report_values.json``, which ``build_report.py`` substitutes into the te
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from pathlib import Path
 from typing import Any
@@ -610,6 +611,36 @@ def main() -> None:
     else:
         midnight_bullet = ""
 
+
+    # ------------------------------------------------------------- live paper trading
+    ptj = js("paper_trading.json")
+    v["paper_trading_text"] = ""
+    pt_concl = ""
+    if ptj:
+        v["paper_trading_text"] = (
+            "**Live paper trading.** Since "
+            f"{dt.date.fromisoformat(ptj['first_date']):%-d %B} a scheduled job has recorded the "
+            "orders the frozen strategy would send at each decision time, at the live asks and "
+            "displayed depth, without sending them. By "
+            f"{dt.date.fromisoformat(ptj['as_of']):%-d %B %Y} it had logged {ptj['orders']} "
+            f"orders on NYC events of {dt.date.fromisoformat(ptj['first_date']):%-d} to "
+            f"{dt.date.fromisoformat(ptj['last_date']):%-d %B}; "
+            f"{ptj['settled']} had settled, {ptj['won']} of them winning, for "
+            f"{money(ptj['pnl'])} on {money(ptj['cost'])} staked "
+            f"({c(ptj['unit_pnl_per_contract'])} per contract against "
+            f"{c(ptj['mean_predicted_edge'])} predicted). {ptj['settled']} settled bets carry no "
+            "information about a three-to-six-cent edge; the record is reported so that it can "
+            "be followed, not as evidence. Two practical findings already matter. GitHub's "
+            f"scheduler started {ptj['late_orders']} of the {ptj['orders']} runs late "
+            f"(median {ptj['minutes_late_median'] / 60:.1f} hours, at most "
+            f"{ptj['minutes_late_max'] / 60:.1f}), so most orders were priced off the decision "
+            "times the strategy was tested on; and Kalshi had not settled the 13 November "
+            "event five days after it closed, so capital can be held well beyond the climate "
+            "day.\n"
+        )
+        pt_concl = (
+            f"Its first week ({ptj['settled']} settled bets) is far too short to say either way. "
+        )
     # ------------------------------------------------------------- Polymarket (D-035)
     pmj = js("polymarket.json")
     pm_abs = pm_concl = pm_limit = pm_intro = ""
@@ -789,7 +820,8 @@ def main() -> None:
         + city_concl
         + pm_concl
         + "The scheduled paper trader, which records live asks and displayed depth, "
-        "is the way to find out which period is the better guide."
+        "is the way to find out which period is the better guide. "
+        + pt_concl
     )
     llm, llg = f(mk_h, "mkt", "all")["log_loss"], f(mk_h, "gbm", "all")["log_loss"]
     eh = e_h["all"]["model"]
