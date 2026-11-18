@@ -117,7 +117,7 @@ box-shadow: 0 0 6px rgba(0,0,0,.25); }
 table:not(:has(tr > :nth-child(3))) td:last-child,
 table:not(:has(tr > :nth-child(3))) th:last-child { text-align: left; }
 </style>
-<style type="text/css">@page :first { @bottom-center { content: "Preprint v1 · November 2026 · © 2026 Arhaan Khan · CC BY 4.0"; } }
+<style type="text/css">@page :first { @bottom-center { content: "Preprint v2 · November 2026 · © 2026 Arhaan Khan · CC BY 4.0"; } }
 </style>
 </head>
 <body>
@@ -1985,6 +1985,19 @@ model again carries a positive weight next to the price (0.17 [0.12,
 replication across stations much more than across time: the evidence
 that the edge persists is about nineteen months (January 2025 to
 mid-August 2026), not several independent years.</p>
+<p><strong>Live paper trading.</strong> Since 12 November a scheduled
+job has recorded the orders the frozen strategy would send at each
+decision time, at the live asks and displayed depth, without sending
+them. By 18 November 2026 it had logged 12 orders on NYC events of 12 to
+18 November; 4 had settled, 1 of them winning, for −⁠$97 on $143 staked
+(−39.2¢ per contract against +3.8¢ predicted). So few settled bets carry
+no information about a three-to-six-cent edge; the record is reported so
+that it can be followed, not as evidence. Two practical findings already
+matter. GitHub’s scheduler ran late for 11 of the 12 orders (median 3.2
+hours, at most 4.9), so most orders were priced off the decision times
+the strategy was tested on; and Kalshi had not settled the 13 November
+event five days after it closed, so capital can be held well beyond the
+climate day.</p>
 <h1 data-number="8" id="a-second-venue-polymarket"><span class="header-section-number">8</span> A second venue: Polymarket</h1>
 <p>Polymarket, a second exchange, lists daily highest-temperature
 markets for many cities. I apply the paper’s protocol to six US cities:
@@ -1995,7 +2008,7 @@ same airport station. The plan (DECISIONS D-035) was fixed before any
 result was seen and nothing is fitted on Polymarket outcomes.</p>
 <p><strong>Data.</strong> Public, unauthenticated endpoints give every
 event with its buckets, final resolution and fee flags, and each
-bucket’s one-minute order-book midpoint: 1,982 events from January 2025
+bucket’s one-minute order-book midpoint: 1,986 events from January 2025
 (New York) or December 2025 to March 2026 (other cities) to November
 2026. No history of bids and asks is public, so execution is modelled as
 the midpoint plus a half-spread of 2 cents (half the median live spread
@@ -2185,19 +2198,26 @@ Polymarket, which settles on a different number, the same strategy earns
 about 2 cents per contract under an assumed spread, with an interval
 that includes zero. The scheduled paper trader, which records live asks
 and displayed depth, is the way to find out which period is the better
-guide.</p>
+guide. Its first week (4 settled bets) is far too short to say either
+way.</p>
 <h1 class="unnumbered" id="data-and-code-availability">Data and code
 availability</h1>
-<p>All inputs are public: Kalshi’s unauthenticated market-data API, NWS
-climate reports and METAR observations and MOS/NBM guidance via the Iowa
-Environmental Mesonet, and Open-Meteo’s previous-runs archive. The code
-that downloads the data, enforces the point-in-time layer, fits the
-models, runs every test and builds this document from its result tables
-is available at https://github.com/ArhaanDev24/Kalshi-Weather-Predictor,
-together with the decision log, the holdout-evaluation log (with the
-hash of the frozen configuration and the commit of every look) and the
-committed result tables. <code>make setup &amp;&amp; make all</code>
-reproduces the tables.</p>
+<p>All inputs are public: Kalshi’s unauthenticated market-data API,
+Polymarket’s public Gamma and CLOB endpoints, NWS climate reports and
+METAR observations and MOS/NBM guidance via the Iowa Environmental
+Mesonet, and Open-Meteo’s previous-runs archive. The code that downloads
+the data, enforces the point-in-time layer, fits the models, runs every
+test and builds this document from its result tables is available at
+https://github.com/ArhaanDev24/Kalshi-Weather-Predictor, together with
+the decision log, the holdout-evaluation log (with the hash of the
+frozen configuration and the commit of every look) and the committed
+result tables. <code>make setup &amp;&amp; make all</code> reproduces
+the tables; <code>kwe polymarket-ingest &amp;&amp; kwe polymarket</code>
+reproduces Section 8. The live paper-trading records are committed
+hourly to the repository’s <code>paper-logs</code> branch.</p>
+<p>Version history: v1 (14 November 2026); v2 (18 November 2026) adds
+the Polymarket comparison (Section 8) and the first week of live paper
+trading (Section 7).</p>
 <h1 class="unnumbered" id="competing-interests-and-funding">Competing
 interests and funding</h1>
 <p>This research received no external funding. All analysis used public,

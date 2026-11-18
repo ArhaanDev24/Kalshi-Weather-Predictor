@@ -7,7 +7,7 @@ author:
     affiliations:
       - name: Independent Researcher
 date: "November 2026"
-footer: "Preprint v1 · November 2026 · © 2026 Arhaan Khan · CC BY 4.0"
+footer: "Preprint v2 · November 2026 · © 2026 Arhaan Khan · CC BY 4.0"
 keywords: "prediction markets; forecast encompassing; probabilistic forecasting; temperature; market efficiency; favourite-longshot bias; Kalshi; Polymarket"
 jel: "G14, C53, G13, C52"
 lang: en
@@ -504,11 +504,14 @@ The pooled Sharpe ratio of the unit-size strategy since November 2025 is 4.5 [2.
 
 As a forecaster the market again beats the model: pooled holdout log loss 0.96 against 1.21 for the GBM, whose CRPS skill is 0.78; and the model again carries a positive weight next to the price (0.17 [0.12, 0.22]). Finally, all seven cities share the same calendar, so this is replication across stations much more than across time: the evidence that the edge persists is about nineteen months (January 2025 to mid-August 2026), not several independent years.
 
+**Live paper trading.** Since 12 November a scheduled job has recorded the orders the frozen strategy would send at each decision time, at the live asks and displayed depth, without sending them. By 18 November 2026 it had logged 12 orders on NYC events of 12 to 18 November; 4 had settled, 1 of them winning, for −⁠$97 on $143 staked (−39.2¢ per contract against +3.8¢ predicted). So few settled bets carry no information about a three-to-six-cent edge; the record is reported so that it can be followed, not as evidence. Two practical findings already matter. GitHub's scheduler ran late for 11 of the 12 orders (median 3.2 hours, at most 4.9), so most orders were priced off the decision times the strategy was tested on; and Kalshi had not settled the 13 November event five days after it closed, so capital can be held well beyond the climate day.
+
+
 ## A second venue: Polymarket
 
 Polymarket, a second exchange, lists daily highest-temperature markets for many cities. I apply the paper's protocol to six US cities: New York and Chicago, whose Polymarket markets settle on LaGuardia (KLGA) and O'Hare (KORD) rather than Kalshi's Central Park and Midway, and Miami, Austin, Los Angeles and Denver, where both venues name the same airport station. The plan (DECISIONS D-035) was fixed before any result was seen and nothing is fitted on Polymarket outcomes.
 
-**Data.** Public, unauthenticated endpoints give every event with its buckets, final resolution and fee flags, and each bucket's one-minute order-book midpoint: 1,982 events from January 2025 (New York) or December 2025 to March 2026 (other cities) to November 2026. No history of bids and asks is public, so execution is modelled as the midpoint plus a half-spread of 2 cents (half the median live spread of 10-90-cent buckets, 3.9 cents, measured on 17 November 2026), with 0, 1 and 3 cents as sensitivities. Polymarket's weather taker fee, 0.05 x shares x p(1 - p) since 30 March 2026, is charged. Snapshots are taken at the same five decision times, with the latest midpoint no more than six hours old; 84% of event snapshots have a complete, coherent set of midpoints.
+**Data.** Public, unauthenticated endpoints give every event with its buckets, final resolution and fee flags, and each bucket's one-minute order-book midpoint: 1,986 events from January 2025 (New York) or December 2025 to March 2026 (other cities) to November 2026. No history of bids and asks is public, so execution is modelled as the midpoint plus a half-spread of 2 cents (half the median live spread of 10-90-cent buckets, 3.9 cents, measured on 17 November 2026), with 0, 1 and 3 cents as sensitivities. Polymarket's weather taker fee, 0.05 x shares x p(1 - p) since 30 March 2026, is charged. Snapshots are taken at the same five decision times, with the latest midpoint no more than six hours old; 84% of event snapshots have a complete, coherent set of midpoints.
 
 **Different numbers settle the contracts.** Polymarket settled on the Wunderground history page until 22 August 2026, on the NWS time-series viewer until 22 October and on the hourly METAR maximum since. The NWS climate-report high of the named station falls in Polymarket's winning bucket on only 58% to 79% of days, depending on the city; when it does not, it lies above the winning bucket in 56% to 100% of cases. Polymarket's sources read the hourly observations, which can miss the peak between them, so the same station usually yields a lower number than the official daily maximum. In New York the station itself differs as well: over 2016-2026 LaGuardia's climate-report high averages 0.8°F above Central Park's (standard deviation 1.8°F), matches it on 21% of days and differs by 3°F or more on 19% (own calculation from the NWS reports). The two venues' contracts are therefore not the same asset, and price gaps between them are not arbitrage [48].
 
@@ -549,17 +552,22 @@ The point estimate is positive at every assumed spread but its interval includes
 
 ## Conclusion
 
-Kalshi's NYC high-temperature market is a good forecaster: better than a carefully post-processed blend of public numerical guidance at every lead time, well calibrated, and faster than a public observation feed. It is not fully efficient with respect to that guidance: the model carries a significant weight of about 0.3 next to the price, new model bulletins move prices little within four hours, and a model-market blend forecasts slightly better than the market alone. Whether that is worth money is not settled. In NYC over 2023-25 it was not; over the last year a lookahead-free test shows about 6 cents per contract after fees. Applied unchanged to six other cities, the same strategy earns four to five cents per contract from January 2025, nothing in 2023-24, and nothing distinguishable from zero in the three months after Kalshi switched settlement to The Weather Company's data, while NYC's edge persisted over the same months. The evidence for a tradable edge is therefore about nineteen months long and regime-dependent, and the amounts are small: no more than about ten contracts per trade. On Polymarket, which settles on a different number, the same strategy earns about 2 cents per contract under an assumed spread, with an interval that includes zero. The scheduled paper trader, which records live asks and displayed depth, is the way to find out which period is the better guide.
+Kalshi's NYC high-temperature market is a good forecaster: better than a carefully post-processed blend of public numerical guidance at every lead time, well calibrated, and faster than a public observation feed. It is not fully efficient with respect to that guidance: the model carries a significant weight of about 0.3 next to the price, new model bulletins move prices little within four hours, and a model-market blend forecasts slightly better than the market alone. Whether that is worth money is not settled. In NYC over 2023-25 it was not; over the last year a lookahead-free test shows about 6 cents per contract after fees. Applied unchanged to six other cities, the same strategy earns four to five cents per contract from January 2025, nothing in 2023-24, and nothing distinguishable from zero in the three months after Kalshi switched settlement to The Weather Company's data, while NYC's edge persisted over the same months. The evidence for a tradable edge is therefore about nineteen months long and regime-dependent, and the amounts are small: no more than about ten contracts per trade. On Polymarket, which settles on a different number, the same strategy earns about 2 cents per contract under an assumed spread, with an interval that includes zero. The scheduled paper trader, which records live asks and displayed depth, is the way to find out which period is the better guide. Its first week (4 settled bets) is far too short to say either way. 
 
 ## Data and code availability {.unnumbered}
 
-All inputs are public: Kalshi's unauthenticated market-data API, NWS climate reports and
-METAR observations and MOS/NBM guidance via the Iowa Environmental Mesonet, and Open-Meteo's
-previous-runs archive. The code that downloads the data, enforces the point-in-time layer,
+All inputs are public: Kalshi's unauthenticated market-data API, Polymarket's public Gamma
+and CLOB endpoints, NWS climate reports and METAR observations and MOS/NBM guidance via the
+Iowa Environmental Mesonet, and Open-Meteo's previous-runs archive. The code that downloads the data, enforces the point-in-time layer,
 fits the models, runs every test and builds this document from its result tables is
 available at https://github.com/ArhaanDev24/Kalshi-Weather-Predictor, together with the decision log, the
 holdout-evaluation log (with the hash of the frozen configuration and the commit of every
-look) and the committed result tables. `make setup && make all` reproduces the tables.
+look) and the committed result tables. `make setup && make all` reproduces the tables;
+`kwe polymarket-ingest && kwe polymarket` reproduces Section 8. The live paper-trading records
+are committed hourly to the repository's `paper-logs` branch.
+
+Version history: v1 (14 November 2026); v2 (18 November 2026) adds the Polymarket comparison
+(Section 8) and the first week of live paper trading (Section 7).
 
 ## Competing interests and funding {.unnumbered}
 
