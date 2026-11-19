@@ -151,21 +151,37 @@ button for dark or light.
    automatically and the position is settled; the "Your record" card then compares how often
    your bets won with the win chance stated when you placed them.
 
-**Polymarket.** The same page also shows Polymarket's daily-high markets for New York,
-Chicago, Miami, Austin, Los Angeles and Denver (marked POLYMARKET), priced the same way, with
-tickets and journal entries that use Polymarket's fee (0.05 × shares × p × (1 − p)). Two
-differences matter:
+**Polymarket: every daily temperature market.** The page also lists every open Polymarket
+daily **highest** and **lowest** temperature market, about 50 cities worldwide in °C or °F, and
+prices each one with a model built for Polymarket's own settlement rule:
 
-* Polymarket's New York market settles on **LaGuardia airport**, Chicago's on **O'Hare**; Kalshi
-  uses Central Park and Midway. These are different thermometers (LaGuardia's daily high is on
-  average 0.8°F above Central Park's and differs by 3°F or more on about one day in five), so
-  the two venues' prices are not comparable bucket for bucket.
+* **What settles the market.** The highest (or lowest) temperature in the routine weather
+  reports (METARs) of one airport over the local day, rounded to a whole degree. The program
+  rebuilds that number from the public report archive; on the 26 New York days since Polymarket
+  adopted this rule it matched Polymarket's result every time.
+* **What it forecasts with.** Four global weather models (GFS, ECMWF, ICON, GEM, via
+  Open-Meteo), corrected for each airport's recent bias and spread over the last 60 days, and
+  on the day itself the reports already in (the high cannot end below what has been seen).
+* **How it keeps up.** Reports are re-read every 30 minutes, forecasts every 3 hours,
+  the list of markets every 15 minutes and the order books every 30 seconds.
+* **Buy and sell.** Each recommended bet comes with a ticket (BUY YES or BUY NO, contracts,
+  price, risk); positions you record show SELL or HOLD advice.
+
+Use the filters above **Open markets** to search a city, pick a venue, highs or lows, or show
+only markets with a recommended bet. Other weather markets (Hong Kong, hurricanes, earthquakes,
+yearly climate) are listed at the bottom but not priced. To see a station's track record, run
+`uv run kwe polymarket-check` once (about an hour); each market then shows how the model did
+against Polymarket's prices there. Be careful:
+
+* The station model is new and has only a few weeks of history under the current rule. It is
+  not the model tested in the paper.
 * Polymarket's main site lets US residents (and those of several other countries) only close
   positions, not open new ones. Check you are allowed to trade it before using a ticket.
+* Open-Meteo's free service allows about 10,000 requests a day per internet connection; the
+  program needs roughly 3,000. If you restart it many times in one day and hit the limit, the
+  page says so and keeps the last prices until the limit resets (midnight UTC).
 
-For LaGuardia and O'Hare the program fits the same model recipe on that station's own
-history (one to two minutes per station at start-up); it has not been backtested there.
-`--polymarket none` turns Polymarket off, `--polymarket nyc,mia` picks cities.
+`--polymarket none` turns Polymarket off; `--polymarket london,nyc` shows only those cities.
 
 The journal is saved in `data/live/journal.json` and survives restarts. To start over, stop
 the program and delete the `data/live` folder.
