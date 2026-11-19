@@ -153,9 +153,7 @@ class Watcher:
     ) -> None:
         self.cfg = cfg
         self.poly = (
-            PolymarketLive(cfg, polymarket, registry_path=LIVE_DIR / "polymarket_markets.json")
-            if polymarket
-            else None
+            PolymarketLive(cfg, polymarket, data_dir=LIVE_DIR) if polymarket is not None else None
         )
         self.refresh_s = refresh_s
         self.model_refresh_s = model_refresh_min * 60.0
@@ -199,6 +197,8 @@ class Watcher:
             "log": list(self.lines),
             "track_record": self.track,
             "polymarket_record": load_polymarket_record(),
+            "polymarket_other": [],
+            "polymarket_note": None,
         }
 
     # ------------------------------------------------------------------ cycles
@@ -228,15 +228,9 @@ class Watcher:
         )
         if self.poly is not None and pm_stale:
             self._pm_asof = now
-            shared = {
-                (self.cfg.cities[f.city_id].station_icao, f.date): f.pmf
-                for f in self.forecasts
-                if f.pmf is not None and f.city_id in self.cfg.cities
-            }
             self.poly.refresh_model(
                 self.strat,
                 now,
-                shared,
                 self.say,
                 on_city=lambda: self.refresh_books(dt.datetime.now(dt.UTC)),
             )
@@ -273,7 +267,7 @@ class Watcher:
                     }
             buckets.append(
                 {
-                    "label": bucket_label(b["lower_f"], b["upper_f"]),
+                    "label": b.get("label") or bucket_label(b["lower_f"], b["upper_f"]),
                     "ticker": b["market_ticker"],
                     "bid": bid,
                     "ask": ask,
@@ -338,11 +332,20 @@ class Watcher:
                         venue="polymarket",
                         city=meta.get("city", ""),
                         station=meta.get("station"),
-                        model_source=meta.get("model_source"),
-                        settlement=meta.get("settlement"),
+                        station_name=meta.get("station_name"),
+                        kind=meta.get("kind"),
+                        unit=meta.get("unit"),
+                        model=meta.get("model"),
+                        track=meta.get("track"),
                         url=f"https://polymarket.com/event/{meta.get('slug', '')}",
                     )
                 )
+        if self.poly is not None:
+            self._publish(
+                polymarket_other=self.poly.other,
+                polymarket_note=self.poly.forecast_note,
+                polymarket_events=len(self.poly.events),
+            )
         self.quotes = {b["market_ticker"]: b for b in all_books}
         self._publish(
             status="LIVE",

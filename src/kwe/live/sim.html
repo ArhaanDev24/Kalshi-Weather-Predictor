@@ -247,7 +247,16 @@
     <h2 class="section-title">Recommended bets</h2>
     <div class="bets" id="live-bets"></div>
     <h2 class="section-title">Open markets</h2>
+    <div class="card" style="margin-bottom:12px"><div class="card-body form-row">
+      <label class="field"><span>Search city</span><input type="text" id="flt-q" placeholder="e.g. London, NYC, Tokyo"></label>
+      <label class="field"><span>Venue</span><select id="flt-venue"><option value="all">All</option><option value="kalshi">Kalshi</option><option value="polymarket">Polymarket</option></select></label>
+      <label class="field"><span>Market</span><select id="flt-kind"><option value="all">Highs and lows</option><option value="high">Daily highs</option><option value="low">Daily lows</option></select></label>
+      <label class="field" style="align-self:center"><span>&nbsp;</span><span><input type="checkbox" id="flt-bets"> only markets with a recommended bet</span></label>
+      <span class="muted" id="flt-count" style="align-self:center"></span>
+    </div></div>
     <div class="grid" id="live-events"></div>
+    <div class="card" style="margin-top:16px"><div class="card-head"><h3 class="card-title">Other Polymarket weather markets</h3><span class="card-sub">listed for reference; the model does not price them</span></div>
+      <div class="card-body table-wrap" id="pm-other"></div></div>
     <div id="live-lower" style="margin-top:16px">
       <div class="card"><div class="card-head"><h3 class="card-title">How reliable are the win chances?</h3><span class="card-sub" id="track-sub"></span></div>
         <div class="card-body table-wrap" id="track-table"></div></div>
@@ -347,7 +356,9 @@ const price = (v) => (v == null ? "–" : (v * 100).toFixed(0) + "¢");
 const cents = (v, d = 1) => (v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(d) + "¢");
 const usd = (v, signed = true) => (v == null ? "–" : (v < 0 ? "−$" : signed ? "+$" : "$") + Math.abs(v).toFixed(2));
 const signCls = (v) => (v == null ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "");
-const bucket = (s) => String(s).replace("<=", "≤ ").replace(">=", "≥ ") + (/[°]$/.test(s) ? "" : "°");
+const bucket = (s) => String(s).replace("<=", "≤ ").replace(">=", "≥ ") + (/[°º]/.test(s) ? "" : "°");
+const kindWord = (ev) => (ev.kind === "low" ? "lowest" : "highest");
+const deg = (ev) => (ev.unit === "C" ? "°C" : "°F");
 const ago = (iso) => {
   if (!iso) return "never";
   const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
@@ -361,6 +372,12 @@ function trackLine(t) {
   if (!t || !t.n) return "no past bets at this confidence yet";
   const lo = (t.band[0] * 100).toFixed(0), hi = (t.band[1] * 100).toFixed(0);
   return `past bets stated ${lo}–${hi}% won <b>${pct(t.won)}</b> (95% CI ${pct(t.won_lo, 0)}–${pct(t.won_hi, 0)}, ${t.n.toLocaleString()} bets)`;
+}
+function pmTrack(ev) {
+  const t = ev && ev.track;
+  if (!t || !t.snapshots) return "this station's model has not been checked against Polymarket history yet (kwe polymarket-check)";
+  const better = t.ll_blend < t.ll_market;
+  return `over the last weeks at ${esc(ev.station)} (${t.events} days): blend log loss <b>${t.ll_blend.toFixed(2)}</b> vs market ${t.ll_market.toFixed(2)} (${better ? "better" : "worse"} than the market)${t.n_trades ? `; ${t.n_trades} past bets, ${cents(t.pnl_per_contract)} per contract` : ""}`;
 }
 function pmLine(r) {
   if (!r || !r.polymarket) return "no Polymarket backtest (run kwe polymarket)";
@@ -429,6 +446,7 @@ function renderLive(st) {
     kpi("Forecast model", st.model_asof ? "Fitted" : "Fitting", `refit ${ago(st.model_asof)} · every ${Math.round(st.model_refresh_s / 60)} min`) +
     kpi("Strategy", `${(st.edge_threshold * 100).toFixed(1)}¢ edge`, esc(st.signal) + " · after fees") +
     kpi("Recommended bets", String(nOrders), nOrders ? "see below" : "none clear the threshold now") +
+    (st.polymarket_events == null ? "" : kpi("Polymarket", `${st.events.filter((e) => e.venue === "polymarket").length} of ${st.polymarket_events} priced`, st.polymarket_note ? `<span class="neg">${esc(st.polymarket_note).slice(0, 90)}</span>` : "daily highs and lows, all cities")) +
     kpi("Your P&L", `<span class="${signCls(A.realised_pnl + A.unrealised_pnl)}">${usd(A.realised_pnl + A.unrealised_pnl)}</span>`, `settled ${usd(A.realised_pnl)} · open, at the bid ${usd(A.unrealised_pnl)}`) +
     kpi("Your record", A.settled_bets ? `${A.won}/${A.settled_bets} won` : "No results yet", A.settled_bets ? `${pct(A.win_rate)} won vs ${pct(A.avg_stated)} stated` : "from your recorded fills");
 
@@ -450,7 +468,7 @@ function renderLive(st) {
       }
       return `<article class="card bet">
         <div class="bet-top">
-          <div><div class="bet-market"><span class="venue ${esc(o.venue || "kalshi")}">${o.venue === "polymarket" ? "Polymarket" : "Kalshi"}</span>${esc(meta.ev.city || "")} · high on ${esc(meta.ev.date || o.date)}</div>
+          <div><div class="bet-market"><span class="venue ${esc(o.venue || "kalshi")}">${o.venue === "polymarket" ? "Polymarket" : "Kalshi"}</span>${esc(meta.ev.city || "")} · ${meta.ev.venue === "polymarket" ? kindWord(meta.ev) + " temperature" : "high"} on ${esc(meta.ev.date || o.date)}</div>
             <div class="bet-ticker mono">${esc(o.market_ticker)}</div>
             <div class="bet-action" style="margin-top:6px">Buy ${o.side.toUpperCase()} on ${esc(bucket(meta.label))} at ${price(o.price)}</div></div>
           <div class="chance"><div class="big">${pct(o.win_prob, 0)}</div><div class="lbl">chance this bet wins</div></div>
@@ -458,7 +476,7 @@ function renderLive(st) {
         <div><div class="gauge" role="img" aria-label="Win chance ${pct(o.win_prob)} against break-even ${pct(be)}"><i style="width:${(o.win_prob * 100).toFixed(1)}%"></i><b style="left:calc(${(be * 100).toFixed(1)}% - 1px)"></b></div>
           <div class="gauge-legend"><span>0%</span><span>break-even ${pct(be)} (price + fee)</span><span>100%</span></div></div>
         <dl class="facts">
-          <dt>Track record</dt><dd>${o.venue === "polymarket" ? pmLine(st.polymarket_record) : trackLine(o.track)}</dd>
+          <dt>Track record</dt><dd>${o.venue === "polymarket" ? pmTrack(meta.ev) : trackLine(o.track)}</dd>
           <dt>Model alone</dt><dd>${pct(o.model_prob)} chance</dd>
           <dt>Expected value</dt><dd class="${signCls(o.ev_per_contract)}">${cents(o.ev_per_contract)} per contract</dd>
         </dl>${ticketHtml(tix[o.market_ticker + "|" + o.side], meta)}${caution}</article>`;
@@ -466,41 +484,78 @@ function renderLive(st) {
   }
 
   // Open markets
-  if (!st.events.length) {
-    $("live-events").innerHTML = `<div class="card empty">${ok ? "No open event could be priced. See the activity log." : "Fetching forecasts and observations and fitting the model…"}</div>`;
-  } else {
-    $("live-events").innerHTML = st.events.map((ev) => {
-      const rows = ev.buckets.map((b) => {
-        const rec = b.rec ? `<span class="pill buy">Buy ${b.rec.side.toUpperCase()} ${b.rec.qty} @ ${price(b.rec.price)} · ${pct(b.rec.win_prob, 0)} win</span>` : `<span class="muted">–</span>`;
-        return `<tr><td><b>${esc(bucket(b.label))}</b></td><td>${price(b.bid)}</td><td>${price(b.ask)}</td>
-          <td class="muted">${Math.round(b.bid_size).toLocaleString()} / ${Math.round(b.ask_size).toLocaleString()}</td>
-          <td>${pct(b.p_market)}</td><td>${pct(b.p_model)}</td><td>${meter(b.p_signal)}</td>
-          <td class="${b.edge_yes > st.edge_threshold ? "pos" : "muted"}">${cents(b.edge_yes)}</td>
-          <td class="${b.edge_no > st.edge_threshold ? "pos" : "muted"}">${cents(b.edge_no)}</td><td>${rec}</td></tr>`;
-      }).join("");
-      const notes = ev.notes.map((n) => `<div class="muted" style="margin-top:8px">${esc(n.replace(ev.event_ticker + ": ", ""))}</div>`).join("");
-      const pmNote = ev.venue === "polymarket" ? `<div class="muted" style="margin-top:8px;white-space:normal">Polymarket settles on <b>${esc(ev.station)}</b> (${esc(ev.settlement)} rule)${ev.station === "KLGA" ? ", not Central Park like Kalshi" : ""}. Model: ${ev.model_source === "shared" ? "the same forecast as the Kalshi market on this station" : "the frozen recipe refitted on this station"}. It forecasts the official climate-report high; Polymarket's hourly readings usually come out a little lower, so treat large edges with suspicion. <a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer">Open on polymarket.com</a></div>` : "";
-      return `<div class="card"><div class="card-head"><h3 class="card-title"><span class="venue ${esc(ev.venue)}">${ev.venue === "polymarket" ? "Polymarket" : "Kalshi"}</span>${esc(ev.city)} · daily high on ${esc(ev.date)}</h3><span class="card-sub mono">${esc(ev.event_ticker)}</span></div>
-        <div class="card-body">
-          <div class="event-head event-meta">
-            <span>Model forecast <b>${ev.pmf_mean.toFixed(1)}°F ± ${ev.pmf_std.toFixed(1)}</b></span>
-            <span>Guidance mean <b>${ev.guidance_mean == null ? "–" : ev.guidance_mean.toFixed(1) + "°F"}</b>${ev.guidance_n ? ` (${ev.guidance_n} models)` : ""}</span>
-            <span>Observed max so far <b>${ev.obs_max == null ? "–" : Math.round(ev.obs_max) + "°F"}</b></span>
-            <span class="muted">blend weights of decision time ${esc(ev.decision_id)}</span>
-          </div>
-          <div class="table-wrap" style="margin-top:10px"><table>
-            <thead><tr><th scope="col">Bucket</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Size bid / ask</th>
-              <th scope="col">Market</th><th scope="col">Model</th><th scope="col">Strategy chance (YES)</th><th scope="col">Edge YES</th><th scope="col">Edge NO</th><th scope="col">Recommendation</th></tr></thead>
-            <tbody>${rows}</tbody></table></div>${pmNote}${notes}
-        </div></div>`;
-    }).join("");
-  }
+  LIVE_EVENTS = st.events; LIVE_ST = st;
+  renderEvents();
+  const other = st.polymarket_other || [];
+  $("pm-other").innerHTML = other.length ? `<table><thead><tr><th scope="col" class="left">Market</th><th scope="col">Why not priced</th><th scope="col">Volume</th></tr></thead><tbody>${
+    other.map((m) => `<tr><td class="left" style="white-space:normal"><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.title)}</a></td><td class="muted" style="white-space:normal">${esc(m.reason)}</td><td>${m.volume ? "$" + Math.round(m.volume).toLocaleString() : "–"}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty">${st.polymarket_events == null ? "Polymarket is off (--polymarket none)." : "None listed yet."}</div>`;
 
   $("track-sub").textContent = st.track_record ? `${st.track_record.n_trades.toLocaleString()} past bets, ${st.track_record.first_date} to ${st.track_record.last_date}` : "";
   $("track-table").innerHTML = trackTable(st.track_record);
   renderAccount(A);
   $("log").textContent = st.log.slice(-40).join("\n");
 }
+
+let LIVE_EVENTS = [], LIVE_ST = null;
+const OPEN = new Set();
+function eventCard(ev, st) {
+  const pm = ev.venue === "polymarket";
+  const u = pm ? deg(ev) : "°F";
+  const rows = ev.buckets.map((b) => {
+    const rec = b.rec ? `<span class="pill buy">Buy ${b.rec.side.toUpperCase()} ${b.rec.qty} @ ${price(b.rec.price)} · ${pct(b.rec.win_prob, 0)} win</span>` : `<span class="muted">–</span>`;
+    return `<tr><td><b>${esc(bucket(b.label))}</b></td><td>${price(b.bid)}</td><td>${price(b.ask)}</td>
+      <td class="muted">${Math.round(b.bid_size).toLocaleString()} / ${Math.round(b.ask_size).toLocaleString()}</td>
+      <td>${pct(b.p_market)}</td><td>${pct(b.p_model)}</td><td>${meter(b.p_signal)}</td>
+      <td class="${b.edge_yes > st.edge_threshold ? "pos" : "muted"}">${cents(b.edge_yes)}</td>
+      <td class="${b.edge_no > st.edge_threshold ? "pos" : "muted"}">${cents(b.edge_no)}</td><td>${rec}</td></tr>`;
+  }).join("");
+  const notes = ev.notes.map((n) => `<div class="muted" style="margin-top:8px">${esc(n.replace(ev.event_ticker + ": ", ""))}</div>`).join("");
+  const m = ev.model || {};
+  const nBets = ev.buckets.filter((b) => b.rec).length;
+  const head = pm
+    ? `<span>Model forecast <b>${ev.pmf_mean.toFixed(1)}${u} ± ${ev.pmf_std.toFixed(1)}</b></span>
+       <span>Weather models <b>${m.forecast == null ? "–" : m.forecast.toFixed(1) + u}</b> (4 models, bias ${m.bias >= 0 ? "+" : ""}${m.bias}, spread ${m.sigma}, ${m.n_train} days)</span>
+       <span>${ev.kind === "low" ? "Lowest" : "Highest"} reported so far <b>${m.observed == null ? "–" : m.observed + u}</b></span>`
+    : `<span>Model forecast <b>${ev.pmf_mean.toFixed(1)}°F ± ${ev.pmf_std.toFixed(1)}</b></span>
+       <span>Guidance mean <b>${ev.guidance_mean == null ? "–" : ev.guidance_mean.toFixed(1) + "°F"}</b>${ev.guidance_n ? ` (${ev.guidance_n} models)` : ""}</span>
+       <span>Observed max so far <b>${ev.obs_max == null ? "–" : Math.round(ev.obs_max) + "°F"}</b></span>`;
+  const pmNote = pm ? `<div class="muted" style="margin-top:8px;white-space:normal">Settles on the routine weather reports of <b>${esc(ev.station_name || ev.station)} (${esc(ev.station)})</b>, ${kindWord(ev)} reading of the local day, rounded to whole ${u}. Track record: ${pmTrack(ev)}. <a href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer">Open on polymarket.com</a></div>` : "";
+  const open = OPEN.has(ev.event_ticker) || (!pm && !OPEN.has("x" + ev.event_ticker));
+  return `<details class="card evcard" data-ev="${esc(ev.event_ticker)}" ${open ? "open" : ""}><summary class="card-head" style="cursor:pointer"><h3 class="card-title"><span class="venue ${esc(ev.venue)}">${pm ? "Polymarket" : "Kalshi"}</span>${esc(ev.city)} · ${pm ? kindWord(ev) : "daily high"} on ${esc(ev.date)}</h3><span class="card-sub">${nBets ? `<span class="pill buy">${nBets} bet${nBets > 1 ? "s" : ""}</span> ` : ""}forecast ${ev.pmf_mean.toFixed(1)}${u}</span></summary>
+    <div class="card-body">
+      <div class="event-head event-meta">${head}<span class="muted">blend weights of decision time ${esc(ev.decision_id)}</span></div>
+      <div class="table-wrap" style="margin-top:10px"><table>
+        <thead><tr><th scope="col">Bucket</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Size bid / ask</th>
+          <th scope="col">Market</th><th scope="col">Model</th><th scope="col">Strategy chance (YES)</th><th scope="col">Edge YES</th><th scope="col">Edge NO</th><th scope="col">Recommendation</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>${pmNote}${notes}
+    </div></details>`;
+}
+function renderEvents() {
+  const st = LIVE_ST;
+  if (!st) return;
+  const ok = st.status === "LIVE";
+  if (!LIVE_EVENTS.length) {
+    $("live-events").innerHTML = `<div class="card empty">${ok ? "No open event could be priced. See the activity log." : "Fetching forecasts and observations and fitting the model…"}</div>`;
+    $("flt-count").textContent = "";
+    return;
+  }
+  const q = $("flt-q").value.trim().toLowerCase(), venue = $("flt-venue").value, kind = $("flt-kind").value, bets = $("flt-bets").checked;
+  const shown = LIVE_EVENTS.filter((ev) =>
+    (!q || String(ev.city).toLowerCase().includes(q) || String(ev.station || "").toLowerCase().includes(q)) &&
+    (venue === "all" || ev.venue === venue) &&
+    (kind === "all" || (ev.venue === "polymarket" ? ev.kind === kind : kind === "high")) &&
+    (!bets || ev.buckets.some((b) => b.rec)));
+  $("flt-count").textContent = `${shown.length} of ${LIVE_EVENTS.length} markets`;
+  $("live-events").innerHTML = shown.length ? shown.map((ev) => eventCard(ev, st)).join("") : `<div class="card empty">No market matches these filters.</div>`;
+}
+["flt-q", "flt-venue", "flt-kind", "flt-bets"].forEach((id) => $(id).addEventListener("input", renderEvents));
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (!(d instanceof HTMLDetailsElement) || !d.dataset.ev) return;
+  const k = d.dataset.ev;
+  if (d.open) { OPEN.add(k); OPEN.delete("x" + k); } else { OPEN.delete(k); OPEN.add("x" + k); }
+}, true);
 
 function ticketHtml(t, meta) {
   if (!t) return "";

@@ -487,3 +487,29 @@ not evidence and is labelled as such.
   days within city lose -2.4c [-3.5, -1.4], so the result is not a pure market effect.
 - Exploratory, by city (not planned; four tests): Miami +4.9c [+0.8, +9.0], Denver +3.4c,
   Austin -0.2c, Los Angeles -1.5c.
+
+## D-036 A station model for every Polymarket temperature market (2026-11-19, declared before running)
+Polymarket now lists daily highest and lowest temperature markets for about 50 cities, and
+since 23 October 2026 all but Hong Kong settle on one rule: the highest (lowest) hourly
+temperature remark of the station's routine METARs over the local day, rounded half up in the
+market's unit. The paper's GBM forecasts the NWS climate-report high of seven US stations and
+needs US-only inputs (MOS, CLI), so it cannot price these markets and, even where it can, it
+forecasts a different number (D-035). For the live page a separate, simpler model is used:
+
+* settlement value rebuilt from the IEM METAR archive exactly as the rules state (checked on
+  the 26 NYC days of the METAR era: 26 of 26 fall in Polymarket's winning bucket);
+* forecast: mean over GFS, ECMWF IFS, ICON and GEM of the day's hourly extreme (Open-Meteo),
+  issued two days earlier for decisions on the day before, one day earlier on the day;
+* calibration: mean and standard deviation of (observed - forecast) over the 60 resolved days
+  before the decision date, per station, kind and lead; sigma floored at 0.6 °C / 1.1 °F;
+* normal in the market's unit, discretised with half-up rounding, conditioned on the extreme
+  already reported (10-minute latency);
+* traded unchanged with the frozen strategy (frozen NYC blend weights, 3-cent edge, Polymarket
+  fee).
+
+Check (``kwe polymarket-check``), fixed now: every resolved METAR-rule event from 23 October
+2026 to the day before the run, five decision times; event log loss of market, model and blend
+pooled and per station and kind; the frozen strategy at one contract per signal, midpoint plus
+2 cents, with a block-bootstrap interval. No parameter above is changed after seeing it. The
+period is about four weeks, so the check can rule out a badly broken model but cannot
+establish an edge.

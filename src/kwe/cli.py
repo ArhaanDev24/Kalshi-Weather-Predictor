@@ -251,7 +251,8 @@ def sim(
     cities: str = typer.Option("nyc", help="Live cities: comma-separated ids, or 'all'."),
     host: str = typer.Option("127.0.0.1", help="Interface to bind (local only by default)."),
     polymarket: str = typer.Option(
-        "all", help="Polymarket cities to show: comma-separated ids, 'all' or 'none'."
+        "all",
+        help="Polymarket weather markets: 'all', 'none', or city names (e.g. 'london,nyc').",
     ),
 ) -> None:
     """Simulator: live mode (real-time books) plus replay of the recorded history."""
@@ -259,18 +260,9 @@ def sim(
 
     cfg = load_config()
     pm = polymarket.strip().lower()
-    pm_cities = (
-        []
-        if pm == "none"
-        else list(cfg.polymarket.cities)
-        if pm == "all"
-        else [c for c in pm.split(",") if c]
+    pm_cities: list[str] | None = (
+        None if pm == "none" else [] if pm == "all" else [c for c in pm.split(",") if c]
     )
-    unknown = [c for c in pm_cities if c not in cfg.polymarket.cities]
-    if unknown:
-        raise typer.BadParameter(
-            f"unknown Polymarket city {unknown}; have {list(cfg.polymarket.cities)}"
-        )
     serve(with_cities(cfg, cities), host=host, port=port, polymarket=pm_cities)
 
 
@@ -309,6 +301,16 @@ def polymarket_study() -> None:
     from kwe.polymarket_study import run
 
     _show("polymarket", run(load_config()))
+
+
+@app.command("polymarket-check")
+def polymarket_check(
+    prices_only: bool = typer.Option(False, help="Only download the price histories."),
+) -> None:
+    """Check the station model against Polymarket history, all cities (D-036)."""
+    from kwe.polymarket_check import run
+
+    _show("polymarket-check", run(load_config(), prices_only=prices_only))
 
 
 @app.command("sim-bundle")

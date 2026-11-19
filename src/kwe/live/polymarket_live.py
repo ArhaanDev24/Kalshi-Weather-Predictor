@@ -1,35 +1,37 @@
-"""Polymarket on the live page: open temperature events, live books, model prices, orders.
+"""Polymarket on the live page: every open daily temperature market, worldwide.
 
-Read-only: public Gamma listings and CLOB order books (``POST /books``); never an order, a
-wallet or a login. The frozen strategy is applied unchanged (frozen blend weights, 3c edge,
-quarter-Kelly), with Polymarket's weather taker fee. Each station's model is either the
-watcher's own forecast for the same station and date (Miami, Austin, Los Angeles, Denver when
-those Kalshi cities are running) or a fresh fit of the same frozen recipe on that station's
-history (LaGuardia, O'Hare, ...). Neither has been backtested on Polymarket: the comparison
-study (``kwe polymarket``) is the only historical evidence.
+Read-only: public Gamma listings, CLOB order books (``POST /books``), the IEM METAR archive and
+Open-Meteo forecasts; never an order, a wallet or a login.
+
+Each event is priced by ``station_model`` (the settlement value of its own airport, high or
+low, in its own unit) and then traded exactly like the paper's frozen strategy: the model is
+blended with the market using the frozen blend weights of the decision time, a bet is
+recommended when the blend beats the price plus Polymarket's fee by 3 cents, and sizes come
+from quarter-Kelly. The station model is new (D-036) and is checked against Polymarket's own
+history by ``kwe polymarket-check``; that check, not the Kalshi paper, is its track record.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import json
+import time
+from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
+import polars as pl
 
-from kwe.config import Config, PolymarketCity
-from kwe.ingest.polymarket import PolymarketClient, event_rows
-from kwe.live.paper_trader import (
-    EventForecast,
-    Strategy,
-    current_decision,
-    predict_pmfs,
-    price_event,
-)
+from kwe.config import City, Config
+from kwe.live import station_model as sm
+from kwe.live.paper_trader import EventForecast, Strategy, current_decision, price_event
+from kwe.live.polymarket_global import StationDirectory, WeatherEvent, discover
 from kwe.markets.fees import FeeRule, FeeSchedule
 from kwe.models.pmf import Pmf
 
 POLY_PREFIX = "PM"
+HISTORY_DAYS = sm.TRAIN_DAYS + 15
 
 
 def is_polymarket(ticker: str) -> bool:
@@ -56,131 +58,234 @@ def best_levels(book: dict[str, Any]) -> dict[str, float | None]:
     }
 
 
-class PolymarketLive:
-    """Model and book state for Polymarket events, refreshed by the watcher's two cycles."""
+def station_city(name: str, meta: dict[str, Any], icao: str) -> City:
+    tz = ZoneInfo(meta["tz"])
+    jan = dt.datetime(2026, 1, 15, tzinfo=tz).utcoffset() or dt.timedelta()
+    jul = dt.datetime(2026, 7, 15, tzinfo=tz).utcoffset() or dt.timedelta()
+    std = min(jan, jul)
+    return City(
+        name=name,
+        series=[],
+        timezone=meta["tz"],
+        lst_utc_offset_hours=int(std.total_seconds() // 3600),
+        station_icao=icao,
+        station_iem=icao,
+        cli_pil="",
+        latitude=meta["lat"],
+        longitude=meta["lon"],
+    )
 
-    def __init__(self, cfg: Config, cities: list[str], *, registry_path: Any = None) -> None:
+
+class _Station:
+    """Cached data of one station: METAR history, forecast history and the live forecast."""
+
+    def __init__(self) -> None:
+        self.obs: pl.DataFrame | None = None
+        self.obs_at = 0.0
+        self.history: pl.DataFrame | None = None
+        self.history_day: dt.date | None = None
+        self.live: pl.DataFrame | None = None
+        self.live_at = 0.0
+
+
+class PolymarketLive:
+    """Market list, station data and model state, refreshed by the watcher's two cycles."""
+
+    def __init__(
+        self, cfg: Config, cities: list[str] | None = None, *, data_dir: Path | None = None
+    ) -> None:
         self.cfg = cfg
-        self.cities = {k: cfg.polymarket.cities[k] for k in cities if k in cfg.polymarket.cities}
-        self.client = PolymarketClient(cfg)
+        self.only = {c.strip().lower() for c in cities or [] if c.strip()} or None
         self.http = httpx.Client(
             timeout=cfg.http.timeout_seconds, headers={"User-Agent": cfg.http.user_agent}
         )
+        d = data_dir or Path("data/live")
+        self.registry_path = d / "polymarket_markets.json"
+        self.registry: dict[str, dict[str, Any]] = (
+            json.loads(self.registry_path.read_text()) if self.registry_path.exists() else {}
+        )
+        self.stations = StationDirectory(cfg, d / "stations.json")
+        self.data: dict[str, _Station] = {}
+        self.events: list[WeatherEvent] = []
+        self.other: list[dict[str, Any]] = []
         self.forecasts: list[EventForecast] = []
-        self.meta: dict[str, dict[str, Any]] = {}  # event ticker -> slug, fees, station, ...
-        self.registry_path = registry_path
-        self.registry: dict[str, dict[str, Any]] = {}
-        if registry_path is not None and registry_path.exists():
-            self.registry = json.loads(registry_path.read_text())
+        self.meta: dict[str, dict[str, Any]] = {}
+        self.listed_at = 0.0
+        self.forecast_note: str | None = None
+        self.validation = _load_validation()
 
-    # ------------------------------------------------------------------ model cycle
-    def open_events(self, city_id: str, city: PolymarketCity) -> list[dict[str, Any]]:
-        evs = self.client.events(city.series_id)
-        rows, _ = event_rows(city_id, [e for e in evs if not e.get("closed")])
-        return rows
+    # ------------------------------------------------------------------ markets
+    def wanted(self, e: WeatherEvent) -> bool:
+        if self.only is None:
+            return True
+        name = e.city.lower()
+        return any(o in name or o == e.station.lower() for o in self.only)
+
+    def refresh_markets(self, now: dt.datetime, say: Any) -> None:
+        if time.monotonic() - self.listed_at < self.cfg.polymarket.list_refresh_min * 60:
+            return
+        evs, other = discover(self.cfg, self.http, now.date())
+        self.events = [e for e in evs if self.wanted(e)]
+        self.other = other
+        self.listed_at = time.monotonic()
+        for e in self.events:
+            for b in e.buckets:
+                self.registry[b.ticker] = {
+                    "condition_id": b.condition_id,
+                    "yes_token": b.yes_token,
+                    "slug": e.slug,
+                    "label": b.label,
+                }
+        self.registry_path.parent.mkdir(parents=True, exist_ok=True)
+        self.registry_path.write_text(json.dumps(self.registry))
+        say(
+            f"Polymarket: {len(self.events)} temperature events in "
+            f"{len({e.station for e in self.events})} cities; {len(other)} other weather markets"
+        )
+
+    # ------------------------------------------------------------------ station data
+    def _station_data(self, icao: str, meta: dict[str, Any], now: dt.datetime) -> _Station:
+        st = self.data.setdefault(icao, _Station())
+        pm = self.cfg.polymarket
+        today = now.date()
+        if st.obs is None or time.monotonic() - st.obs_at > pm.obs_refresh_min * 60:
+            st.obs = sm.fetch_metar(
+                self.cfg,
+                icao,
+                today - dt.timedelta(days=HISTORY_DAYS),
+                today + dt.timedelta(days=1),
+            )
+            st.obs_at = time.monotonic()
+        if st.history is None or st.history_day != today:
+            st.history = sm.fetch_forecast_history(
+                self.cfg,
+                meta["lat"],
+                meta["lon"],
+                meta["tz"],
+                today - dt.timedelta(days=HISTORY_DAYS),
+                today - dt.timedelta(days=1),
+            )
+            st.history_day = today
+        if st.live is None or time.monotonic() - st.live_at > pm.forecast_refresh_min * 60:
+            st.live = sm.fetch_forecast_now(self.cfg, meta["lat"], meta["lon"], meta["tz"])
+            st.live_at = time.monotonic()
+        return st
+
+    def forecast_event(
+        self, e: WeatherEvent, st: _Station, meta: dict[str, Any], now: dt.datetime
+    ) -> tuple[Pmf, dict[str, Any]] | None:
+        assert st.obs is not None and st.history is not None and st.live is not None
+        local = sm.local_now(meta["tz"], now)
+        lead = sm.lead_for(local, e.date)
+        extremes = sm.daily_extremes(st.obs, meta["tz"])
+        cal = sm.calibrate(
+            extremes, st.history, kind=e.kind, unit=e.unit, lead=lead, before=local.date()
+        )
+        mean = sm.ensemble_mean(st.live, e.date, e.kind)
+        if cal is None or mean is None:
+            return None
+        hi, lo = sm.observed_so_far(st.obs, meta["tz"], e.date, now)
+        seen = hi if e.kind == "high" else lo
+        pmf = sm.predict_pmf(mean, cal, kind=e.kind, unit=e.unit, observed_c=seen)
+        return pmf, {
+            "forecast": round(sm.to_unit(mean, e.unit), 1),
+            "bias": round(cal.bias, 2),
+            "sigma": round(cal.sigma, 2),
+            "n_train": cal.n,
+            "lead": lead,
+            "observed": None if seen is None else sm.settle_value(seen, e.unit),
+        }
 
     def refresh_model(
-        self,
-        strat: Strategy,
-        now: dt.datetime,
-        shared: dict[tuple[str, dt.date], Pmf],
-        say: Any,
-        on_city: Any = None,
+        self, strat: Strategy, now: dt.datetime, say: Any, on_city: Any = None
     ) -> None:
-        """Re-list open events and forecast each one. ``shared`` maps (station, date) -> pmf.
-
-        ``on_city`` is called after each city so the page can show it without waiting for the
-        others (a station fit downloads weeks of forecasts and takes a minute or more).
-        """
-        for city_id, pc in self.cities.items():
-            out: list[EventForecast] = []
-            try:
-                rows = self.open_events(city_id, pc)
-            except Exception as exc:
-                say(f"ERROR: Polymarket {pc.name}: listing failed: {exc!r}"[:300])
+        """Re-list markets, refresh each station's data and forecast every event."""
+        try:
+            self.refresh_markets(now, say)
+        except Exception as exc:
+            say(f"ERROR: Polymarket listing failed: {exc!r}"[:300])
+        by_station: dict[str, list[WeatherEvent]] = {}
+        for e in self.events:
+            by_station.setdefault(e.station, []).append(e)
+        # Stations with the soonest events first, so today's markets appear first.
+        order = sorted(by_station, key=lambda s: min(e.date for e in by_station[s]))
+        for icao in order:
+            evs = by_station[icao]
+            meta = self.stations.get(icao, self.http)
+            if meta is None:
+                say(f"note: Polymarket {evs[0].city}: no coordinates for {icao}, skipped")
                 continue
-            city = pc.as_city()
-            by_event: dict[str, list[dict[str, Any]]] = {}
-            for r in rows:
-                by_event.setdefault(r["event_ticker"], []).append(r)
-            todo: list[tuple[str, list[dict[str, Any]], str]] = []
-            for ev, rs in by_event.items():
-                did = current_decision(self.cfg, city, rs[0]["date"], now, force=True)
+            city = station_city(evs[0].city, meta, icao)
+            todo = []
+            for e in evs:
+                did = current_decision(self.cfg, city, e.date, now, force=True)
                 if did is not None:
-                    todo.append((ev, sorted(rs, key=_order), did))
-            if not todo:
-                self.forecasts = [f for f in self.forecasts if f.city_id != city_id]
-                continue
-            need = [
-                (ev, rs[0]["date"], did)
-                for ev, rs, did in todo
-                if (pc.station_icao, rs[0]["date"]) not in shared
-            ]
-            fitted: dict[str, tuple[Pmf, dict[str, Any]]] = {}
-            failed = False
-            if need:
-                say(f"model: Polymarket {pc.name} ({pc.station_icao}): fitting station model ...")
+                    todo.append((e, did))
+            out: list[EventForecast] = []
+            if todo:
                 try:
-                    fitted, notes = predict_pmfs(self.cfg, f"pm_{city_id}", city, strat, now, need)
-                    for n in notes:
-                        say(f"note: {n}")
-                except Exception as exc:
-                    failed = True
-                    say(f"ERROR: Polymarket {pc.name}: model failed: {exc!r}"[:300])
-            for ev, rs, did in todo:
-                pmf = shared.get((pc.station_icao, rs[0]["date"]))
-                source = "shared"
-                row: dict[str, Any] = {}
-                if pmf is None and ev in fitted:
-                    pmf, row = fitted[ev]
-                    source = "station fit"
-                if pmf is None:
+                    st = self._station_data(icao, meta, now)
+                    self.forecast_note = None
+                except sm.ForecastUnavailable as exc:
+                    self.forecast_note = str(exc)
+                    say(f"ERROR: {evs[0].city}: forecast unavailable ({exc}); keeping last prices")
                     continue
-                for r in rs:
-                    self.registry[r["market_ticker"]] = {
-                        "condition_id": r["condition_id"],
-                        "yes_token": r["yes_token"],
-                        "slug": r["slug"],
-                        "label": r["label"],
+                except Exception as exc:
+                    say(f"ERROR: Polymarket {evs[0].city}: {exc!r}"[:300])
+                    continue
+                for e, did in todo:
+                    got = self.forecast_event(e, st, meta, now)
+                    if got is None:
+                        say(f"note: {e.event_ticker}: not enough history to calibrate")
+                        continue
+                    pmf, info = got
+                    rows = [
+                        {
+                            "market_ticker": b.ticker,
+                            "lower_f": b.lower,
+                            "upper_f": b.upper,
+                            "strike_type": _strike(b.lower, b.upper),
+                            "yes_token": b.yes_token,
+                            "label": b.label,
+                            "date": e.date,
+                        }
+                        for b in e.buckets
+                    ]
+                    self.meta[e.event_ticker] = {
+                        "slug": e.slug,
+                        "fees_enabled": e.fees_enabled,
+                        "station": icao,
+                        "station_name": meta.get("name"),
+                        "city": e.city,
+                        "kind": e.kind,
+                        "unit": e.unit,
+                        "model": info,
+                        "track": self.validation.get(f"{icao}|{e.kind}"),
                     }
-                self.meta[ev] = {
-                    "slug": rs[0]["slug"],
-                    "fees_enabled": any(r["fees_enabled"] for r in rs),
-                    "station": pc.station_icao,
-                    "model_source": source,
-                    "settlement": rs[0]["settlement_source"],
-                    "city": pc.name,
-                }
-                out.append(
-                    EventForecast(
-                        city_id=city_id,
-                        event_ticker=ev,
-                        date=rs[0]["date"],
-                        decision_id=did,
-                        rows=[{**r, "strike_type": _strike(r)} for r in rs],
-                        p_model=[pmf.prob(r["lower_f"], r["upper_f"]) for r in rs],
-                        asof=now,
-                        pmf_mean=float(pmf.mean()),
-                        pmf_std=float(pmf.std()),
-                        obs_max=row.get("obs_max"),
-                        inputs={k: row.get(k) for k in ("ens_mean", "ens_n")},
-                        pmf=pmf,
+                    out.append(
+                        EventForecast(
+                            city_id=icao,
+                            event_ticker=e.event_ticker,
+                            date=e.date,
+                            decision_id=did,
+                            rows=rows,
+                            p_model=[pmf.prob(b.lower, b.upper) for b in e.buckets],
+                            asof=now,
+                            pmf_mean=float(pmf.mean()),
+                            pmf_std=float(pmf.std()),
+                            obs_max=info["observed"],
+                            inputs={"ens_mean": info["forecast"], "ens_n": len(sm.MODELS)},
+                            pmf=pmf,
+                        )
                     )
-                )
-            if failed:
-                # Keep the last good forecasts for events still open; retry next cycle.
-                keep = {ev for ev, _, _ in todo}
-                old = [f for f in self.forecasts if f.city_id == city_id and f.event_ticker in keep]
-                have = {f.event_ticker for f in out}
-                out += [f for f in old if f.event_ticker not in have]
-                say(f"model: Polymarket {pc.name}: kept {len(old)} earlier forecast(s)")
-            self.forecasts = [f for f in self.forecasts if f.city_id != city_id] + out
-            say(f"model: Polymarket {pc.name}: priced {len(out)} open event(s)")
-            if self.registry_path is not None:
-                self.registry_path.parent.mkdir(parents=True, exist_ok=True)
-                self.registry_path.write_text(json.dumps(self.registry))
-            if on_city is not None:
+            self.forecasts = [f for f in self.forecasts if f.city_id != icao] + out
+            if on_city is not None and out:
                 on_city()
+        live = {e.event_ticker for e in self.events}
+        self.forecasts = [f for f in self.forecasts if f.event_ticker in live]
+        if self.registry:
+            self.registry_path.write_text(json.dumps(self.registry))
+        say(f"model: Polymarket: priced {len(self.forecasts)} event(s)")
 
     # ------------------------------------------------------------------ book cycle
     def books(self, tokens: list[str]) -> dict[str, dict[str, Any]]:
@@ -221,6 +326,13 @@ class PolymarketLive:
             for row in o:
                 row["venue"] = "polymarket"
                 row["url"] = f"https://polymarket.com/event/{meta.get('slug', '')}"
+                row["unit"] = meta.get("unit")
+                row["kind"] = meta.get("kind")
+            for row in b:
+                row["label"] = next(
+                    (r["label"] for r in f.rows if r["market_ticker"] == row["market_ticker"]),
+                    None,
+                )
             priced.append((f, b))
             orders += o
             notes += n
@@ -244,16 +356,22 @@ class PolymarketLive:
 
     def close(self) -> None:
         self.http.close()
-        self.client.close()
 
 
-def _order(r: dict[str, Any]) -> float:
-    return -1e9 if r["lower_f"] is None else float(r["lower_f"])
-
-
-def _strike(r: dict[str, Any]) -> str:
-    if r["lower_f"] is None:
+def _strike(lo: int | None, hi: int | None) -> str:
+    if lo is None:
         return "less"
-    if r["upper_f"] is None:
+    if hi is None:
         return "greater"
     return "between"
+
+
+def _load_validation() -> dict[str, dict[str, Any]]:
+    """Per station and kind: the station model's check against Polymarket history (D-036)."""
+    from kwe.config import ROOT
+
+    p = ROOT / "reports" / "tables" / "polymarket_check.json"
+    if not p.exists():
+        return {}
+    d = json.loads(p.read_text())
+    return {k: v for k, v in (d.get("by_station") or {}).items()}

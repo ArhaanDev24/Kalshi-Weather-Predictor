@@ -232,7 +232,10 @@ class PolymarketCfg(_Model):
     workers: int = 6
     # Live page: station models are refitted this often (books still refresh every cycle);
     # Open-Meteo's free API rate-limits frequent refits of many stations.
-    model_refresh_min: float = 60.0
+    model_refresh_min: float = 30.0
+    list_refresh_min: float = 15.0  # re-list open markets
+    obs_refresh_min: float = 30.0  # METAR reports (IEM)
+    forecast_refresh_min: float = 180.0  # latest model run (Open-Meteo; models update 6-hourly)
     # Weather taker fee: rate x shares x p x (1 - p), in force from fees_from (docs, Gamma
     # feeSchedule); zero before. Fees are charged in USDC to six decimals.
     fee_rate: float = 0.05
