@@ -515,7 +515,7 @@ function eventCard(ev, st) {
   const nBets = ev.buckets.filter((b) => b.rec).length;
   const head = pm
     ? `<span>Model forecast <b>${ev.pmf_mean.toFixed(1)}${u} ± ${ev.pmf_std.toFixed(1)}</b></span>
-       <span>Weather models <b>${m.forecast == null ? "–" : m.forecast.toFixed(1) + u}</b> (4 models, bias ${m.bias >= 0 ? "+" : ""}${m.bias}, spread ${m.sigma}, ${m.n_train} days)</span>
+       ${m.day_over ? `<span><b>The day is over</b>: the reports settle it at ${m.observed}${u}; waiting for Polymarket to resolve</span>` : `<span>Weather models <b>${m.forecast == null ? "–" : m.forecast.toFixed(1) + u}</b> (4 models, bias ${m.bias >= 0 ? "+" : ""}${m.bias}, spread ${m.sigma}, ${m.n_train} days)</span>`}
        <span>${ev.kind === "low" ? "Lowest" : "Highest"} reported so far <b>${m.observed == null ? "–" : m.observed + u}</b></span>`
     : `<span>Model forecast <b>${ev.pmf_mean.toFixed(1)}°F ± ${ev.pmf_std.toFixed(1)}</b></span>
        <span>Guidance mean <b>${ev.guidance_mean == null ? "–" : ev.guidance_mean.toFixed(1) + "°F"}</b>${ev.guidance_n ? ` (${ev.guidance_n} models)` : ""}</span>

@@ -21,6 +21,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
+import numpy as np
 import polars as pl
 
 from kwe.config import City, Config
@@ -176,6 +177,22 @@ class PolymarketLive:
     ) -> tuple[Pmf, dict[str, Any]] | None:
         assert st.obs is not None and st.history is not None and st.live is not None
         local = sm.local_now(meta["tz"], now)
+        if local.date() > e.date:
+            # The local day is over: the settlement value is already in the reports.
+            day = sm.daily_extremes(st.obs, meta["tz"]).filter(pl.col("date") == e.date)
+            if day.is_empty() or day["n"][0] < 12:
+                return None
+            v = float(day["max_c" if e.kind == "high" else "min_c"][0])
+            k = sm.settle_value(v, e.unit)
+            return Pmf(k, np.ones(1)), {
+                "forecast": None,
+                "bias": None,
+                "sigma": None,
+                "n_train": 0,
+                "lead": 0,
+                "observed": k,
+                "day_over": True,
+            }
         lead = sm.lead_for(local, e.date)
         extremes = sm.daily_extremes(st.obs, meta["tz"])
         cal = sm.calibrate(
@@ -324,6 +341,11 @@ class PolymarketLive:
                 levels=levels,
                 fees=fee_schedule(self.cfg, bool(meta.get("fees_enabled", True))),
             )
+            if (meta.get("model") or {}).get("day_over"):
+                # Shown, never traded: a near-certain bet at 97c+ is all downside if our copy
+                # of the reports differs from the resolution source in any way.
+                o = []
+                n = [*n, f"{f.event_ticker}: the day is over; no bet is recommended"]
             for row in o:
                 row["venue"] = "polymarket"
                 row["url"] = f"https://polymarket.com/event/{meta.get('slug', '')}"
