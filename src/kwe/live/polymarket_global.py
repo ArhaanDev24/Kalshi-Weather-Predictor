@@ -66,6 +66,7 @@ class Bucket:
     upper: int | None
     yes_token: str
     condition_id: str
+    slug: str = ""  # Polymarket market slug: polymarket.com/event/<event>/<market> opens it
 
 
 @dataclass
@@ -150,6 +151,7 @@ def classify(
                 hi,
                 str(tokens[0]),
                 str(mk.get("conditionId")),
+                str(mk.get("slug") or ""),
             )
         )
     if len(out.buckets) != len(parsed):

@@ -584,3 +584,14 @@ buy tickets for daily **lows** by default and shows highs with the model's chanc
 tickets (`--polymarket-bets all` adds highs, `none` removes all). The banner and every ticket
 show the per-kind result. This choice uses the test window, so its only clean evidence will be
 the D-037 forward test from 21 November.
+
+## D-041 More weather models (2026-11-20, declared before development)
+Add six global models that Open-Meteo's Previous Runs API serves point in time: ECMWF AIFS,
+GraphCast, JMA, UK Met Office, Météo-France and KMA (any not available for a place or period is
+skipped). Same protocol as D-039: the chosen method (weights+resid+nowcast) with the original
+four models vs all ten, scored on weather outcomes only, 1 March to 22 October 2026, same
+forecasts for both. The extended set is adopted only if its pooled log loss is lower. It is
+then tested against Polymarket on the 23 October - 19 November window (a third look, logged)
+and, cleanly, forward from 21 November. Live, only models carrying at least 5% skill weight at
+a station are fetched, to stay within Open-Meteo's free daily limit. The run waits for that
+limit to reset (00:00 UTC).

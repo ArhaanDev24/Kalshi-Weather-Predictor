@@ -155,6 +155,9 @@
   .pill.sell { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent); }
   .venue { display: inline-block; font-size: 11px; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; border-radius: 5px; padding: 1px 7px; margin-right: 6px; vertical-align: 1px; border: 1px solid var(--border-strong); color: var(--text-2); }
   .venue.polymarket { border-color: color-mix(in srgb, var(--series-2) 60%, transparent); }
+  .btn.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); text-decoration: none; display: inline-block; white-space: nowrap; }
+  #pm-picks td { vertical-align: top; }
+  #pm-picks .when { white-space: normal; min-width: 210px; text-align: left; color: var(--text-2); font-size: 12.5px; }
   .btn.small { min-height: 26px; padding: 2px 10px; font-size: 12px; }
   .honest { font-size: 13px; color: var(--text-2); }
   .honest b { color: var(--text); }
@@ -244,6 +247,11 @@
         <p class="honest" style="margin:12px 0 0"><b>Is the edge real?</b> Not proven. Over the held-out year the tested strategy made +5.8¢ per contract in New York, but only +1.3¢ (not significant) over the three earlier years, the strategy search does not pass a data-snooping test (p = 0.18), and the edge across six other cities is about zero since the August 2026 settlement switch. Treat this as an experiment: risk only money you can afford to lose. The app never places orders; you place them yourself on kalshi.com or polymarket.com. Polymarket was never part of the tested strategy: see the paper's Polymarket section for how the same strategy did there.</p>
       </div>
     </div>
+    <section id="pm-picks-wrap" hidden>
+      <h2 class="section-title">Polymarket picks</h2>
+      <div class="card"><div class="card-head"><h3 class="card-title">What to buy on Polymarket right now</h3><span class="card-sub" id="pm-picks-sub"></span></div>
+        <div class="card-body table-wrap" id="pm-picks"></div></div>
+    </section>
     <h2 class="section-title">Recommended bets</h2>
     <div class="bets" id="live-bets"></div>
     <h2 class="section-title">Open markets</h2>
@@ -455,6 +463,8 @@ function renderLive(st) {
     kpi("Your P&L", `<span class="${signCls(A.realised_pnl + A.unrealised_pnl)}">${usd(A.realised_pnl + A.unrealised_pnl)}</span>`, `settled ${usd(A.realised_pnl)} · open, at the bid ${usd(A.unrealised_pnl)}`) +
     kpi("Your record", A.settled_bets ? `${A.won}/${A.settled_bets} won` : "No results yet", A.settled_bets ? `${pct(A.win_rate)} won vs ${pct(A.avg_stated)} stated` : "from your recorded fills");
 
+  renderPicks(st, tix);
+
   // Recommended bets
   const labels = {};
   for (const ev of st.events) for (const b of ev.buckets) labels[b.ticker] = { label: b.label, ev };
@@ -573,6 +583,45 @@ document.addEventListener("toggle", (e) => {
   const k = d.dataset.ev;
   if (d.open) { OPEN.add(k); OPEN.delete("x" + k); } else { OPEN.delete(k); OPEN.add("x" + k); }
 }, true);
+
+function untilText(iso) {
+  const ms = Date.parse(iso) - Date.now();
+  if (!(ms > 0)) return "now";
+  const h = Math.floor(ms / 3600000), m = Math.round((ms % 3600000) / 60000);
+  return h ? `${h} h ${m} min` : `${m} min`;
+}
+function renderPicks(st, tix) {
+  const picks = (st.orders || []).filter((o) => o.venue === "polymarket").map((o) => ({ o, t: tix[o.market_ticker + "|" + o.side] }))
+    .filter((x) => x.t && x.t.qty > 0).sort((a, b) => b.t.expected_profit - a.t.expected_profit);
+  $("pm-picks-wrap").hidden = st.polymarket_events == null;
+  const kinds = st.polymarket_bets || [];
+  $("pm-picks-sub").textContent = `${picks.length} pick${picks.length === 1 ? "" : "s"} · ${kinds.length === 2 ? "daily highs and lows" : kinds.length ? "daily lows" : "tickets off"} · sorted by expected profit · prices refresh every 30 s`;
+  if (!picks.length) {
+    $("pm-picks").innerHTML = `<div class="empty">No Polymarket bet clears the 3¢ edge at current prices${kinds.length === 1 ? " (tickets are for daily lows; start with --polymarket-bets all to include highs)" : ""}. Picks appear here the moment one does.</div>`;
+    return;
+  }
+  $("pm-picks").innerHTML = `<table><thead><tr>
+      <th scope="col" class="left">Market</th><th scope="col" class="left">What to buy</th><th scope="col">Pay at most</th>
+      <th scope="col">Shares</th><th scope="col">You risk</th><th scope="col">If it wins</th><th scope="col">Win chance</th>
+      <th scope="col" class="left">When</th><th scope="col"></th></tr></thead><tbody>${
+    picks.map(({ o, t }) => {
+      const tzName = o.tz || "UTC";
+      const endsRaw = new Date(o.day_ends).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tzName });
+      const ends = endsRaw === "00:00" || endsRaw === "24:00" ? "midnight" : endsRaw;
+      const fill = esc(JSON.stringify({ t: o.market_ticker, s: o.side, q: t.qty, p: Math.round(o.price * 100), w: o.win_prob }));
+      return `<tr>
+        <td class="left" style="white-space:normal"><b>${esc(o.city)}</b> · ${o.kind === "low" ? "lowest" : "highest"} temp · ${esc(o.date)}<div class="muted mono" style="font-size:11.5px">${esc(o.station)} · ${esc(o.market_ticker)}</div></td>
+        <td class="left"><b>Buy ${o.side === "yes" ? "Yes" : "No"}</b> on <b>${esc(o.label)}</b><div class="muted" style="font-size:12px">ask now ${price(o.price)}</div></td>
+        <td><b>${(o.max_price * 100).toFixed(1)}¢</b></td>
+        <td>${t.qty.toLocaleString()}</td>
+        <td class="neg">${usd(t.max_loss, false)}</td>
+        <td class="pos">${usd(t.profit_if_right)}</td>
+        <td>${pct(o.win_prob, 0)}<div class="muted" style="font-size:12px">break-even ${pct(o.breakeven_prob, 0)}</div></td>
+        <td class="when"><b>Now.</b> Place a limit order at ${price(o.price)}; it stays a good bet up to ${(o.max_price * 100).toFixed(1)}¢. The ${o.kind === "low" ? "low" : "high"} is settled by ${esc(o.station)}'s reports until ${ends} local time (${untilText(o.day_ends)} from now).</td>
+        <td><a class="btn small go" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Open this bucket ↗</a><div style="margin-top:6px"><button class="btn small" type="button" data-fill='${fill}'>Record fill</button></div></td></tr>`;
+    }).join("")}</tbody></table>
+    <p class="muted" style="white-space:normal;margin:10px 0 0">Each button opens that exact temperature bucket on polymarket.com. Choose <b>Buy ${"Yes"}/${"No"}</b> as shown, a <b>limit</b> order, the share count shown, and a price no higher than "Pay at most". ${esc(PM_KIND_TEXT.low ? "Past result: " + PM_KIND_TEXT.low + "." : "")} Polymarket's main site lets US residents only close positions.</p>`;
+}
 
 function ticketHtml(t, meta) {
   if (!t) return "";

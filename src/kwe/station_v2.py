@@ -49,32 +49,64 @@ CHOSEN = "weights+resid+nowcast"  # set from the development scores (D-039)
 
 
 # --------------------------------------------------------------------------- data
+# D-041: models added to the original four (Open-Meteo Previous Runs, global coverage).
+EXTRA_MODELS = (
+    "ecmwf_aifs025",
+    "gfs_graphcast025",
+    "jma_seamless",
+    "ukmo_seamless",
+    "meteofrance_seamless",
+    "kma_seamless",
+)
+MODEL_SETS = {"base4": tuple(sm.MODELS), "extended": tuple(sm.MODELS) + EXTRA_MODELS}
+CHOSEN_MODELS = "base4"  # set from the D-041 development scores
+LIVE_MIN_WEIGHT = 0.05  # live: only fetch models carrying at least this skill weight
+
+
 def fetch_hourly_history(
-    cfg: Config, lat: float, lon: float, tz: str, start: dt.date, end: dt.date
+    cfg: Config,
+    lat: float,
+    lon: float,
+    tz: str,
+    start: dt.date,
+    end: dt.date,
+    models: tuple[str, ...] | None = None,
 ) -> pl.DataFrame:
-    """Hourly 2 m temperature forecasts issued one and two days ahead, per model (local time)."""
+    """Hourly 2 m temperature forecasts issued one and two days ahead, per model (local time).
+
+    A model the service cannot provide for this place or period is skipped (logged); a daily
+    request limit stops the whole fetch, since every later model would fail the same way.
+    """
     client = CachedClient(cfg, "om_station_hourly", cfg.openmeteo.requests_per_second)
     frames = []
     try:
-        for model in sm.MODELS:
-            d = sm._get(
-                client,
-                cfg.openmeteo.previous_runs_url,
-                {
-                    "latitude": round(lat, 4),
-                    "longitude": round(lon, 4),
-                    "hourly": "temperature_2m_previous_day1,temperature_2m_previous_day2",
-                    "models": model,
-                    "start_date": start.isoformat(),
-                    "end_date": end.isoformat(),
-                    "timezone": tz,
-                },
-                partition=f"{lat:.2f}_{lon:.2f}/{start}_{end}",
-            )
-            h = d["hourly"]
-            times = [dt.datetime.fromisoformat(t) for t in h["time"]]
+        for model in models or MODEL_SETS[CHOSEN_MODELS]:
+            try:
+                d = sm._get(
+                    client,
+                    cfg.openmeteo.previous_runs_url,
+                    {
+                        "latitude": round(lat, 4),
+                        "longitude": round(lon, 4),
+                        "hourly": "temperature_2m_previous_day1,temperature_2m_previous_day2",
+                        "models": model,
+                        "start_date": start.isoformat(),
+                        "end_date": end.isoformat(),
+                        "timezone": tz,
+                    },
+                    partition=f"{lat:.2f}_{lon:.2f}/{start}_{end}",
+                )
+            except sm.ForecastUnavailable as exc:
+                if "limit" in str(exc).lower():
+                    raise
+                log.info("station_v2.model_skipped", model=model, error=str(exc)[:120])
+                continue
+            h = d.get("hourly") or {}
+            times = [dt.datetime.fromisoformat(t) for t in h.get("time", [])]
             for lead in (1, 2):
                 vals = h.get(f"temperature_2m_previous_day{lead}") or []
+                if not any(v is not None for v in vals):
+                    continue
                 frames.append(
                     pl.DataFrame(
                         {"local": times, "temp_c": vals},
@@ -84,6 +116,8 @@ def fetch_hourly_history(
                 )
     finally:
         client.close()
+    if not frames:
+        raise sm.ForecastUnavailable("no model returned a forecast history")
     return (
         pl.concat(frames)
         .drop_nulls("temp_c")
@@ -477,12 +511,14 @@ def _station_units() -> dict[str, str]:
     return {c: ("F" if c.startswith("K") else "C") for c in d["city"].to_list()}
 
 
-def fetch_forecast_now_hourly(cfg: Config, lat: float, lon: float, tz: str) -> pl.DataFrame:
+def fetch_forecast_now_hourly(
+    cfg: Config, lat: float, lon: float, tz: str, models: tuple[str, ...] | None = None
+) -> pl.DataFrame:
     """Latest run's hourly forecast for today and the next two days, per model (never cached)."""
     client = CachedClient(cfg, "om_station_live", cfg.openmeteo.requests_per_second)
     frames = []
     try:
-        for model in sm.MODELS:
+        for model in models or MODEL_SETS[CHOSEN_MODELS]:
             d = sm._get(
                 client,
                 sm.FORECAST_URL,
@@ -517,6 +553,23 @@ def fetch_forecast_now_hourly(cfg: Config, lat: float, lon: float, tz: str) -> p
     )
 
 
+def live_models(history: pl.DataFrame, extremes: pl.DataFrame, today: dt.date) -> tuple[str, ...]:
+    """Models worth fetching live: skill weight at least ``LIVE_MIN_WEIGHT`` for highs or lows."""
+    sd = build(
+        "",
+        "UTC",
+        pl.DataFrame(schema={"ts": pl.Datetime("us", "UTC"), "temp_c": pl.Float64}),
+        history,
+    )
+    sd.extremes = extremes
+    keep: set[str] = set()
+    for kind in ("high", "low"):
+        w = model_weights(sd, kind, 1, today, skill=True)
+        keep |= {m for m, v in w.items() if v >= LIVE_MIN_WEIGHT}
+    ordered = [m for m in MODEL_SETS[CHOSEN_MODELS] if m in keep]
+    return tuple(ordered) if len(ordered) >= 2 else tuple(MODEL_SETS[CHOSEN_MODELS])
+
+
 def live_station(
     icao: str, tz: str, obs: pl.DataFrame, history: pl.DataFrame, live: pl.DataFrame, today: dt.date
 ) -> StationData:
@@ -526,3 +579,92 @@ def live_station(
     ).select(history.columns)
     hist = history.filter(pl.col("date") < today)
     return build(icao, tz, obs, pl.concat([hist, lv]))
+
+
+def evaluate_model_sets(
+    cfg: Config,
+    first: dt.date,
+    last: dt.date,
+    sets: tuple[str, ...] = ("base4", "extended"),
+    stations: list[str] | None = None,
+) -> dict[str, Any]:
+    """D-041: the chosen method with each model set, on the same forecasts (outcomes only)."""
+    meta_all: dict[str, dict[str, Any]] = json.loads(
+        (ROOT / "data" / "live" / "stations.json").read_text()
+    )
+    units = _station_units()
+    union = tuple(dict.fromkeys(m for s_ in sets for m in MODEL_SETS[s_]))
+    rows: list[dict[str, Any]] = []
+    available: dict[str, list[str]] = {}
+    for icao in sorted(stations or meta_all):
+        meta = meta_all[icao]
+        unit = units.get(icao, "C")
+        start = first - dt.timedelta(days=TRAIN_DAYS + 5)
+        try:
+            obs = sm.fetch_metar(cfg, icao, start, last + dt.timedelta(days=1))
+            hourly = fetch_hourly_history(
+                cfg, meta["lat"], meta["lon"], meta["tz"], start, last, union
+            )
+        except Exception as exc:
+            log.info("station_v2.skip", station=icao, error=str(exc)[:120])
+            continue
+        available[icao] = sorted(hourly["model"].unique().to_list())
+        tz = ZoneInfo(meta["tz"])
+        days = [first + dt.timedelta(days=i) for i in range((last - first).days + 1)]
+        all_days = [start + dt.timedelta(days=i) for i in range((last - start).days + 1)]
+        preds = {
+            s_: Predictor(
+                build(
+                    icao,
+                    meta["tz"],
+                    obs,
+                    hourly.filter(pl.col("model").is_in(list(MODEL_SETS[s_]))),
+                ),
+                CHOSEN,
+            )
+            for s_ in sets
+        }
+        ext = {
+            r["date"]: r
+            for r in sm.daily_extremes(obs, meta["tz"])
+            .filter(pl.col("n") >= 12)
+            .iter_rows(named=True)
+        }
+        for t in cfg.decision_times:
+            slot_times = {d: t.timestamp(d, tz) for d in all_days}
+            for d in days:
+                if d not in ext:
+                    continue
+                for kind in ("high", "low"):
+                    actual = sm.settle_value(ext[d]["max_c" if kind == "high" else "min_c"], unit)
+                    for s_, p in preds.items():
+                        pr = p.predict(kind, unit, d, slot_times[d], t.id, slot_times)
+                        if pr is None:
+                            continue
+                        rows.append(
+                            {
+                                "station": icao,
+                                "kind": kind,
+                                "decision_id": t.id,
+                                "date": d,
+                                "variant": s_,
+                                "ll": -math.log(max(pr.pmf.prob(actual, actual), 1e-4)),
+                            }
+                        )
+        log.info("station_v2.sets_done", station=icao, rows=len(rows))
+    df = pl.DataFrame(rows)
+    keys = ["station", "kind", "decision_id", "date"]
+    common = df.group_by(keys).agg(n=pl.len()).filter(pl.col("n") == len(sets)).select(keys)
+    df = df.join(common, on=keys)
+    return {
+        "period": [str(first), str(last)],
+        "sets": {s_: list(MODEL_SETS[s_]) for s_ in sets},
+        "stations": df["station"].n_unique(),
+        "rows": df.height // len(sets),
+        "pooled": {v: round(sm._f(g["ll"].mean()), 4) for (v,), g in df.group_by(["variant"])},
+        "by_kind": {
+            k: {v: round(sm._f(gg["ll"].mean()), 4) for (v,), gg in g.group_by(["variant"])}
+            for (k,), g in df.group_by(["kind"])
+        },
+        "available_models": available,
+    }

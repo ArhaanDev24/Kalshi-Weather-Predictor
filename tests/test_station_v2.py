@@ -86,3 +86,22 @@ def test_settle_pmf_uses_half_up_rounding_in_fahrenheit():
     vals = np.array([18.3, 18.3, 17.8])  # 64.94 -> 65, 64.04 -> 64
     pmf = v2.settle_pmf(vals, np.full(3, 1 / 3), "F", 18.2, 0.0)
     assert pmf.prob(65, 65) == pytest.approx(0.99 * 2 / 3, abs=0.02)
+
+
+def test_max_price_keeps_the_edge_after_fees():
+    from kwe.live.polymarket_live import day_end_utc, max_price
+
+    x = max_price(0.70, 0.03, 0.05)
+    assert 0.65 < x < 0.67
+    assert 0.70 - x - 0.05 * x * (1 - x) > 0.03  # still clears the threshold
+    y = x + 0.002
+    assert 0.70 - y - 0.05 * y * (1 - y) <= 0.03  # a little higher does not
+    assert max_price(0.70, 0.03, 0.0) == pytest.approx(0.669, abs=0.001)
+    assert day_end_utc("2026-11-21", "Europe/London") == "2026-11-22T00:00:00+00:00"
+    assert day_end_utc(dt.date(2026, 11, 21), "America/New_York") == "2026-11-22T05:00:00+00:00"
+
+
+def test_live_fetch_keeps_only_models_that_carry_weight():
+    sd = _data({"gfs_seamless": 0.0, "ecmwf_ifs025": 0.2, "gem_seamless": 6.0})
+    keep = v2.live_models(sd.hourly, sd.extremes, DAYS[-1])
+    assert "gfs_seamless" in keep and "gem_seamless" not in keep

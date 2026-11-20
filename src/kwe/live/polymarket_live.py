@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any
@@ -170,7 +171,11 @@ class PolymarketLive:
             )
             st.history_day = today
         if st.live is None or time.monotonic() - st.live_at > pm.forecast_refresh_min * 60:
-            st.live = v2.fetch_forecast_now_hourly(self.cfg, meta["lat"], meta["lon"], meta["tz"])
+            assert st.history is not None and st.obs is not None
+            models = v2.live_models(st.history, sm.daily_extremes(st.obs, meta["tz"]), today)
+            st.live = v2.fetch_forecast_now_hourly(
+                self.cfg, meta["lat"], meta["lon"], meta["tz"], models
+            )
             st.live_at = time.monotonic()
         local_today = sm.local_now(meta["tz"], now).date()
         sd = v2.live_station(icao, meta["tz"], st.obs, st.history, st.live, local_today)
@@ -271,6 +276,9 @@ class PolymarketLive:
                             "yes_token": b.yes_token,
                             "label": b.label,
                             "date": e.date,
+                            "url": f"https://polymarket.com/event/{e.slug}/{b.slug}"
+                            if b.slug
+                            else f"https://polymarket.com/event/{e.slug}",
                         }
                         for b in e.buckets
                     ]
@@ -279,6 +287,7 @@ class PolymarketLive:
                         "fees_enabled": e.fees_enabled,
                         "station": icao,
                         "station_name": meta.get("name"),
+                        "tz": meta.get("tz"),
                         "city": e.city,
                         "kind": e.kind,
                         "unit": e.unit,
@@ -355,7 +364,21 @@ class PolymarketLive:
                 n = [*n, f"{f.event_ticker}: the day is over; no bet is recommended"]
             for row in o:
                 row["venue"] = "polymarket"
-                row["url"] = f"https://polymarket.com/event/{meta.get('slug', '')}"
+                r = next(x for x in f.rows if x["market_ticker"] == row["market_ticker"])
+                row["url"] = r["url"]
+                row["event_url"] = f"https://polymarket.com/event/{meta.get('slug', '')}"
+                row["label"] = r["label"]
+                row["city"] = meta.get("city")
+                row["station"] = meta.get("station")
+                row["tz"] = meta.get("tz")
+                row["fees_enabled"] = bool(meta.get("fees_enabled", True))
+                row["max_price"] = max_price(
+                    float(row["p_signal"]),
+                    strat.params.edge_threshold,
+                    self.cfg.polymarket.fee_rate if row["fees_enabled"] else 0.0,
+                )
+                row["day_ends"] = day_end_utc(row["date"], meta.get("tz") or "UTC")
+                row["next_update"] = (now + dt.timedelta(seconds=30)).isoformat()
                 row["unit"] = meta.get("unit")
                 row["kind"] = meta.get("kind")
             for row in b:
@@ -386,6 +409,25 @@ class PolymarketLive:
 
     def close(self) -> None:
         self.http.close()
+
+
+def max_price(p_side: float, threshold: float, fee_rate: float) -> float:
+    """Highest price at which the bet still clears the edge threshold after the taker fee."""
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        x = (lo + hi) / 2
+        if p_side - x - fee_rate * x * (1 - x) > threshold:
+            lo = x
+        else:
+            hi = x
+    return math.floor(lo * 1000) / 1000  # Polymarket's finest tick is 0.1 cent
+
+
+def day_end_utc(date: dt.date | str, tz: str) -> str:
+    """When the market's local day ends (its value is then fixed by the reports), in UTC."""
+    d = dt.date.fromisoformat(date) if isinstance(date, str) else date
+    end = dt.datetime.combine(d + dt.timedelta(days=1), dt.time(), ZoneInfo(tz))
+    return end.astimezone(dt.UTC).isoformat()
 
 
 def _strike(lo: int | None, hi: int | None) -> str:
