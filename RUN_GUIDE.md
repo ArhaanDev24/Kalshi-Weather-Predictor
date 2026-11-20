@@ -167,6 +167,23 @@ prices each one with a model built for Polymarket's own settlement rule:
 * **Buy and sell.** Each recommended bet comes with a ticket (BUY YES or BUY NO, contracts,
   price, risk); positions you record show SELL or HOLD advice.
 
+**Polymarket is shown for information only, by default.** Checked against Polymarket's own
+history (2,446 markets at 48 airports, 23 October to 19 November 2026), this model forecast
+worse than the market and the strategy would have **lost 3.4¢ per contract** (95% range
+−5.2¢ to −1.3¢, 2,864 bets). So the page lists every market with live prices, the model's
+chances and the edges, but gives no Polymarket buy tickets. To see them anyway:
+
+```bash
+uv run kwe sim --polymarket-bets
+```
+
+Daily *lows* did better in that check (+6.5¢ per contract), but that was found after looking,
+so it is being tested again only on markets from 21 November 2026 onward. After a few weeks:
+
+```bash
+uv run kwe polymarket-check --kind low --since 2026-11-21
+```
+
 Use the filters above **Open markets** to search a city, pick a venue, highs or lows, or show
 only markets with a recommended bet. Other weather markets (Hong Kong, hurricanes, earthquakes,
 yearly climate) are listed at the bottom but not priced. To see a station's track record, run
