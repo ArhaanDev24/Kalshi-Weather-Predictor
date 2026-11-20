@@ -1,0 +1,76 @@
+{
+ "period": [
+  "2026-03-01",
+  "2026-10-22"
+ ],
+ "stations": 48,
+ "rows": 113086,
+ "pooled": {
+  "weights+resid": 1.4275,
+  "weights": 1.4887,
+  "v1": 1.5076,
+  "weights+resid+nowcast": 1.2762
+ },
+ "by_kind_decision": {
+  "high|D-1 20:00": {
+   "weights+resid": 1.858,
+   "weights+resid+nowcast": 1.8581,
+   "v1": 1.8569,
+   "weights": 1.8425
+  },
+  "low|D 15:00": {
+   "weights+resid": 0.8223,
+   "weights": 1.0479,
+   "weights+resid+nowcast": 0.3735,
+   "v1": 1.0667
+  },
+  "high|D 12:00": {
+   "v1": 1.6121,
+   "weights+resid+nowcast": 1.5007,
+   "weights+resid": 1.6083,
+   "weights": 1.591
+  },
+  "low|D 07:00": {
+   "weights+resid": 0.9663,
+   "weights+resid+nowcast": 0.7388,
+   "v1": 1.1422,
+   "weights": 1.1233
+  },
+  "low|D-1 20:00": {
+   "weights": 1.7184,
+   "v1": 1.738,
+   "weights+resid": 1.7319,
+   "weights+resid+nowcast": 1.7321
+  },
+  "high|D-1 12:00": {
+   "weights+resid+nowcast": 1.8594,
+   "v1": 1.8569,
+   "weights": 1.8425,
+   "weights+resid": 1.8597
+  },
+  "low|D 12:00": {
+   "weights+resid": 0.8351,
+   "v1": 1.0756,
+   "weights+resid+nowcast": 0.3909,
+   "weights": 1.0567
+  },
+  "high|D 15:00": {
+   "weights+resid": 1.1737,
+   "weights": 1.2623,
+   "weights+resid+nowcast": 0.8699,
+   "v1": 1.2812
+  },
+  "high|D 07:00": {
+   "weights": 1.6843,
+   "weights+resid+nowcast": 1.7082,
+   "weights+resid": 1.6887,
+   "v1": 1.7085
+  },
+  "low|D-1 12:00": {
+   "v1": 1.738,
+   "weights": 1.7184,
+   "weights+resid+nowcast": 1.7311,
+   "weights+resid": 1.7308
+  }
+ }
+}

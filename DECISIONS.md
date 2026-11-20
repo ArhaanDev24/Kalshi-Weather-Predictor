@@ -562,3 +562,10 @@ value. Candidate changes, all fixed now:
 The variant with the lowest development log loss is kept. It is then tested **once** against
 Polymarket prices on the D-036 window (23 October to 19 November, a second look at that window,
 logged as such) and, cleanly, forward from 21 November (as D-037). Nothing is tuned on prices.
+
+**D-039 development outcome.** 48 stations, 1 March to 22 October 2026, 113,086 forecasts
+scored on every variant: log loss of the settlement value v1 1.508, weights 1.489,
+weights+resid 1.428, weights+resid+nowcast **1.276**, which is kept (``CHOSEN``). One
+implementation bug was fixed during development (the nowcast residual first used the whole
+day's extreme instead of the reports after the decision). Gains are on the day itself (e.g.
+highs at 15:00 1.28 to 0.87, lows at 12:00 1.08 to 0.39); the day before is unchanged.
