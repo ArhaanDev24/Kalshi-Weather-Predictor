@@ -193,6 +193,8 @@ def run(cfg: Config, *, prices_only: bool = False) -> dict[str, Any]:
                             "decision_ts": ts,
                             "event_ticker": f"{e.event_ticker}",
                             "market_ticker": b.ticker,
+                            "lower_f": b.lower,
+                            "upper_f": b.upper,
                             "p_model": pmf.prob(b.lower, b.upper),
                             "y": 1.0 if b.ticker == e.winner else 0.0,
                             "result": "yes" if b.ticker == e.winner else "no",
