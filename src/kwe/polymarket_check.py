@@ -127,6 +127,8 @@ def run(
     prices_only: bool = False,
     since: dt.date | None = None,
     kind: str | None = None,
+    model: str = "v1",
+    reuse_prices: bool = False,
 ) -> dict[str, Any]:
     """``since``/``kind`` restrict the events (D-037 forward test: kind='low', since=2026-11-21);
     restricted runs write ``polymarket_check_<kind>_<since>.json`` and leave the D-036 table."""
@@ -150,8 +152,12 @@ def run(
             decisions[e.event_ticker] = [
                 (d.id, d.timestamp(e.date, ZoneInfo(meta["tz"]))) for d in cfg.decision_times
             ]
-    prices = price_snapshots(cfg, events, decisions)
-    prices.write_parquet(out_dir / "price_snapshots.parquet")
+    snap_path = out_dir / "price_snapshots.parquet"
+    if reuse_prices and snap_path.exists():
+        prices = pl.read_parquet(snap_path)
+    else:
+        prices = price_snapshots(cfg, events, decisions)
+        prices.write_parquet(snap_path)
     if prices_only:
         return {"events": len(events), "price_snapshots": prices.height}
 
@@ -174,7 +180,16 @@ def run(
         start = first - dt.timedelta(days=sm.TRAIN_DAYS + 5)
         try:
             obs = sm.fetch_metar(cfg, icao, start, last + dt.timedelta(days=1))
-            hist = sm.fetch_forecast_history(cfg, meta["lat"], meta["lon"], meta["tz"], start, last)
+            if model == "v2":
+                from kwe import station_v2 as v2
+
+                sd = v2.load_station(cfg, icao, meta, start, last)
+                pred = v2.Predictor(sd, v2.CHOSEN)
+                hist = pl.DataFrame()
+            else:
+                hist = sm.fetch_forecast_history(
+                    cfg, meta["lat"], meta["lon"], meta["tz"], start, last
+                )
         except Exception as exc:
             skipped[icao] = f"data unavailable: {exc}"[:200]
             continue
@@ -184,17 +199,29 @@ def run(
             tz = meta["tz"]
             for d in cfg.decision_times:
                 ts = d.timestamp(e.date, ZoneInfo(tz))
-                local = ts.astimezone(ZoneInfo(tz))
-                lead = sm.lead_for(local, e.date)
-                cal = sm.calibrate(
-                    ext, hist, kind=e.kind, unit=e.unit, lead=lead, before=local.date()
-                )
-                mean = sm.ensemble_mean(hist, e.date, e.kind, lead=lead)
-                if cal is None or mean is None:
-                    continue
-                hi, lo = sm.observed_so_far(obs, tz, e.date, ts)
-                seen = hi if e.kind == "high" else lo
-                pmf = sm.predict_pmf(mean, cal, kind=e.kind, unit=e.unit, observed_c=seen)
+                if model == "v2":
+                    slot_times = {
+                        e.date - dt.timedelta(days=i): d.timestamp(
+                            e.date - dt.timedelta(days=i), ZoneInfo(tz)
+                        )
+                        for i in range(0, 70)
+                    }
+                    pr = pred.predict(e.kind, e.unit, e.date, ts, d.id, slot_times)
+                    if pr is None:
+                        continue
+                    pmf = pr.pmf
+                else:
+                    local = ts.astimezone(ZoneInfo(tz))
+                    lead = sm.lead_for(local, e.date)
+                    cal = sm.calibrate(
+                        ext, hist, kind=e.kind, unit=e.unit, lead=lead, before=local.date()
+                    )
+                    mean = sm.ensemble_mean(hist, e.date, e.kind, lead=lead)
+                    if cal is None or mean is None:
+                        continue
+                    hi, lo = sm.observed_so_far(obs, tz, e.date, ts)
+                    seen = hi if e.kind == "high" else lo
+                    pmf = sm.predict_pmf(mean, cal, kind=e.kind, unit=e.unit, observed_c=seen)
                 for b in e.buckets:
                     rows.append(
                         {
@@ -345,6 +372,9 @@ def run(
         if since is None and kind is None
         else f"polymarket_check_{kind or 'all'}_{since or 'start'}.json"
     )
+    if model != "v1":
+        name = name.replace(".json", f"_{model}.json")
+    out["model"] = model
     out["filter"] = {"since": str(since) if since else None, "kind": kind}
     (tables / name).write_text(json.dumps(out, indent=2, default=str))
     return out

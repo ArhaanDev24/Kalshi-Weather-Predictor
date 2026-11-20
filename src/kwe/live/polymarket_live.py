@@ -24,6 +24,7 @@ import httpx
 import numpy as np
 import polars as pl
 
+from kwe import station_v2 as v2
 from kwe.config import City, Config
 from kwe.live import station_model as sm
 from kwe.live.paper_trader import EventForecast, Strategy, current_decision, price_event
@@ -87,6 +88,7 @@ class _Station:
         self.history_day: dt.date | None = None
         self.live: pl.DataFrame | None = None
         self.live_at = float("-inf")
+        self.predictor: Any = None  # station_v2.Predictor over the current data
 
 
 class PolymarketLive:
@@ -158,7 +160,7 @@ class PolymarketLive:
             )
             st.obs_at = time.monotonic()
         if st.history is None or st.history_day != today:
-            st.history = sm.fetch_forecast_history(
+            st.history = v2.fetch_hourly_history(
                 self.cfg,
                 meta["lat"],
                 meta["lon"],
@@ -168,8 +170,11 @@ class PolymarketLive:
             )
             st.history_day = today
         if st.live is None or time.monotonic() - st.live_at > pm.forecast_refresh_min * 60:
-            st.live = sm.fetch_forecast_now(self.cfg, meta["lat"], meta["lon"], meta["tz"])
+            st.live = v2.fetch_forecast_now_hourly(self.cfg, meta["lat"], meta["lon"], meta["tz"])
             st.live_at = time.monotonic()
+        local_today = sm.local_now(meta["tz"], now).date()
+        sd = v2.live_station(icao, meta["tz"], st.obs, st.history, st.live, local_today)
+        st.predictor = v2.Predictor(sd, v2.CHOSEN)
         return st
 
     def forecast_event(
@@ -193,23 +198,23 @@ class PolymarketLive:
                 "observed": k,
                 "day_over": True,
             }
-        lead = sm.lead_for(local, e.date)
-        extremes = sm.daily_extremes(st.obs, meta["tz"])
-        cal = sm.calibrate(
-            extremes, st.history, kind=e.kind, unit=e.unit, lead=lead, before=local.date()
+        tz = ZoneInfo(meta["tz"])
+        slot = next(
+            (d for d in reversed(self.cfg.decision_times) if d.timestamp(e.date, tz) <= now),
+            self.cfg.decision_times[0],
         )
-        mean = sm.ensemble_mean(st.live, e.date, e.kind)
-        if cal is None or mean is None:
+        slot_times = {
+            e.date - dt.timedelta(days=i): slot.timestamp(e.date - dt.timedelta(days=i), tz)
+            for i in range(0, 70)
+        }
+        pr = st.predictor.predict(e.kind, e.unit, e.date, now, slot.id, slot_times)
+        if pr is None:
             return None
-        hi, lo = sm.observed_so_far(st.obs, meta["tz"], e.date, now)
-        seen = hi if e.kind == "high" else lo
-        pmf = sm.predict_pmf(mean, cal, kind=e.kind, unit=e.unit, observed_c=seen)
-        return pmf, {
-            "forecast": round(sm.to_unit(mean, e.unit), 1),
-            "bias": round(cal.bias, 2),
-            "sigma": round(cal.sigma, 2),
-            "n_train": cal.n,
-            "lead": lead,
+        seen = pr.observed_c
+        return pr.pmf, {
+            "forecast": round(sm.to_unit(pr.center_c, e.unit), 1),
+            "method": pr.method,
+            "lead": 2 if local.date() < e.date else 1,
             "observed": None if seen is None else sm.settle_value(seen, e.unit),
         }
 

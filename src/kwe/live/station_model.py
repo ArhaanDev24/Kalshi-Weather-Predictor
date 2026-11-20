@@ -141,6 +141,7 @@ def observed_so_far(
     obs: pl.DataFrame, tz: str, date: dt.date, at: dt.datetime
 ) -> tuple[float | None, float | None]:
     """Highest and lowest reading of local ``date`` public by ``at`` (°C)."""
+    at = at.astimezone(dt.UTC)
     seen = obs.filter(pl.col("ts") <= at - OBS_LATENCY).with_columns(
         d=pl.col("ts").dt.convert_time_zone(tz).dt.date()
     )
@@ -347,3 +348,7 @@ def lead_for(decision_local: dt.datetime, date: dt.date) -> int:
 
 def local_now(tz: str, at: dt.datetime | None = None) -> dt.datetime:
     return (at or dt.datetime.now(dt.UTC)).astimezone(ZoneInfo(tz))
+
+
+def _f(x: Any) -> float:
+    return float(x)

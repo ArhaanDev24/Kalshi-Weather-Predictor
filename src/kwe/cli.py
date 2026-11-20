@@ -317,6 +317,8 @@ def polymarket_check(
     prices_only: bool = typer.Option(False, help="Only download the price histories."),
     since: str = typer.Option("", help="Only events on or after this date (YYYY-MM-DD)."),
     kind: str = typer.Option("", help="Only 'high' or 'low' events."),
+    model: str = typer.Option("v2", help="Station model: v2 (current) or v1 (D-036)."),
+    reuse_prices: bool = typer.Option(False, help="Reuse the saved price snapshots."),
 ) -> None:
     """Check the station model against Polymarket history, all cities (D-036, D-037)."""
     import datetime as dt
@@ -330,6 +332,8 @@ def polymarket_check(
             prices_only=prices_only,
             since=dt.date.fromisoformat(since) if since else None,
             kind=kind or None,
+            model=model,
+            reuse_prices=reuse_prices,
         ),
     )
 

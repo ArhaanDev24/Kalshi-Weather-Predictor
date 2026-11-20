@@ -45,6 +45,7 @@ TAIL_WEIGHT = 0.01
 TAIL_SD = {"C": 4.0, "F": 7.0}
 N_KERNEL = 8
 VARIANTS = ("v1", "weights", "weights+resid", "weights+resid+nowcast")
+CHOSEN = "weights+resid+nowcast"  # set from the development scores (D-039)
 
 
 # --------------------------------------------------------------------------- data
@@ -114,7 +115,7 @@ def build(icao: str, tz: str, obs: pl.DataFrame, hourly: pl.DataFrame) -> Statio
     for (date, lead, model), g in hourly.group_by(["date", "lead", "model"]):
         arr = np.full(24, np.nan)
         arr[g["hour"].to_numpy()] = g["temp_c"].to_numpy()
-        paths.setdefault((date, lead), {})[model] = arr  # type: ignore[index]
+        paths.setdefault((date, lead), {})[model] = arr
     o = obs.with_columns(local=pl.col("ts").dt.convert_time_zone(tz)).with_columns(
         d=pl.col("local").dt.date(), h=pl.col("local").dt.hour(), s=pl.col("ts").dt.epoch("s")
     )
@@ -122,7 +123,7 @@ def build(icao: str, tz: str, obs: pl.DataFrame, hourly: pl.DataFrame) -> Statio
         d: (g["s"].to_numpy(), g["temp_c"].to_numpy(), g["h"].to_numpy())
         for (d,), g in o.sort("ts").group_by(["d"])
     }
-    return StationData(icao, tz, obs, hourly, sm.daily_extremes(obs, tz), daily, paths, obs_by_day)  # type: ignore[arg-type]
+    return StationData(icao, tz, obs, hourly, sm.daily_extremes(obs, tz), daily, paths, obs_by_day)
 
 
 # --------------------------------------------------------------------------- components
@@ -454,10 +455,10 @@ def evaluate(
         "period": [str(first), str(last)],
         "stations": df["station"].n_unique(),
         "rows": df.height // len(variants),
-        "pooled": {v: round(float(g["ll"].mean()), 4) for (v,), g in df.group_by(["variant"])},
+        "pooled": {v: round(sm._f(g["ll"].mean()), 4) for (v,), g in df.group_by(["variant"])},
         "by_kind_decision": {
             f"{k}|{d}": {
-                v: round(float(gg["ll"].mean()), 4) for (v,), gg in g.group_by(["variant"])
+                v: round(sm._f(gg["ll"].mean()), 4) for (v,), gg in g.group_by(["variant"])
             }
             for (k, d), g in df.group_by(["kind", "decision_id"])
         },
@@ -474,3 +475,54 @@ def _station_units() -> dict[str, str]:
     d = pl.read_parquet(p).select("city", "event_ticker").unique("city")
     # Event tickers do not carry the unit; US stations (K...) use °F.
     return {c: ("F" if c.startswith("K") else "C") for c in d["city"].to_list()}
+
+
+def fetch_forecast_now_hourly(cfg: Config, lat: float, lon: float, tz: str) -> pl.DataFrame:
+    """Latest run's hourly forecast for today and the next two days, per model (never cached)."""
+    client = CachedClient(cfg, "om_station_live", cfg.openmeteo.requests_per_second)
+    frames = []
+    try:
+        for model in sm.MODELS:
+            d = sm._get(
+                client,
+                sm.FORECAST_URL,
+                {
+                    "latitude": round(lat, 4),
+                    "longitude": round(lon, 4),
+                    "hourly": "temperature_2m",
+                    "models": model,
+                    "forecast_days": 3,
+                    "timezone": tz,
+                },
+                partition="live",
+                cache=False,
+            )
+            h = d["hourly"]
+            frames.append(
+                pl.DataFrame(
+                    {
+                        "local": [dt.datetime.fromisoformat(t) for t in h["time"]],
+                        "temp_c": h.get("temperature_2m") or [],
+                    },
+                    schema={"local": pl.Datetime("us"), "temp_c": pl.Float64},
+                    strict=False,
+                ).with_columns(model=pl.lit(model))
+            )
+    finally:
+        client.close()
+    return (
+        pl.concat(frames)
+        .drop_nulls("temp_c")
+        .with_columns(date=pl.col("local").dt.date(), hour=pl.col("local").dt.hour())
+    )
+
+
+def live_station(
+    icao: str, tz: str, obs: pl.DataFrame, history: pl.DataFrame, live: pl.DataFrame, today: dt.date
+) -> StationData:
+    """History plus the latest run: today's path as lead 1, later days as lead 2."""
+    lv = live.with_columns(
+        lead=pl.when(pl.col("date") <= today).then(pl.lit(1)).otherwise(pl.lit(2)).cast(pl.Int32)
+    ).select(history.columns)
+    hist = history.filter(pl.col("date") < today)
+    return build(icao, tz, obs, pl.concat([hist, lv]))
