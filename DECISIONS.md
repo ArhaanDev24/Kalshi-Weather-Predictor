@@ -541,3 +541,24 @@ After seeing the D-036 result, the user asked for Polymarket buy tickets to be s
 now on by default (`--no-polymarket-bets` hides them). Nothing about the model or strategy
 changes; the page shows the D-036 result in a banner above the markets and on every
 Polymarket ticket. D-037 (forward test of the lows) is unaffected.
+
+## D-039 A more accurate station model (2026-11-20, declared before development)
+Diagnosis of D-036 (event log loss, model vs market): the model trails by about 0.4 nats the day
+before and by 0.5-0.7 nats on the day itself, where the market already uses the morning's
+reports and the model only conditions on the extreme seen so far.
+
+Development uses **weather outcomes only** (no market prices) and only dates **before 23
+October 2026**: 1 March to 22 October 2026, all 48 stations, highs and lows, the five decision
+times, settlement value rebuilt from METARs, forecasts point in time from Open-Meteo Previous
+Runs (lead 2 the day before, lead 1 on the day). Score: log loss of the whole-degree settlement
+value. Candidate changes, all fixed now:
+1. Model weights from inverse mean squared error over the trailing 60 days (instead of equal).
+2. Empirical residual distribution of the trailing 60 days, kernel-smoothed (bandwidth 0.5 of
+   the unit), with a 1% wide-normal tail mixture (instead of a normal).
+3. Same-day nowcast: latest report's anomaly to the weighted hourly forecast, decaying with a
+   6-hour e-folding time over the remaining hours; final value = max (min) of the extreme seen
+   so far and the adjusted remaining path plus a residual drawn from the trailing 60 days of the
+   same decision time.
+The variant with the lowest development log loss is kept. It is then tested **once** against
+Polymarket prices on the D-036 window (23 October to 19 November, a second look at that window,
+logged as such) and, cleanly, forward from 21 November (as D-037). Nothing is tuned on prices.
