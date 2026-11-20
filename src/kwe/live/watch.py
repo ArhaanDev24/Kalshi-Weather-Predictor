@@ -161,7 +161,7 @@ class Watcher:
         self.track = load_track_record()
         self.account = account or Account()
         self.quotes: dict[str, dict[str, Any]] = {}
-        self._last_settle = 0.0
+        self._last_settle = float("-inf")
         self._pm_asof: dt.datetime | None = None
         self.client = client or KalshiClient(cfg)
         self.forecasts: list[EventForecast] = []

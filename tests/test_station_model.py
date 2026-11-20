@@ -130,3 +130,21 @@ def test_classify_prices_metar_events_and_lists_others():
     assert (
         classify({"title": "Measles cases in U.S. in 2026?"})[1] == "not a daily temperature market"
     )
+
+
+def test_first_cycle_lists_markets_even_right_after_boot(monkeypatch, tmp_path):
+    """Timers start at -inf: a machine booted minutes ago must still list on the first cycle."""
+    import time
+
+    from kwe.config import load_config
+    from kwe.live import polymarket_live as pl_mod
+
+    calls = []
+    monkeypatch.setattr(time, "monotonic", lambda: 120.0)  # two minutes since boot
+    monkeypatch.setattr(pl_mod, "discover", lambda cfg, http, today: (calls.append(1), ([], []))[1])
+    live = pl_mod.PolymarketLive(load_config(), [], data_dir=tmp_path)
+    live.refresh_markets(dt.datetime.now(dt.UTC), lambda m: None)
+    assert calls == [1]
+    live.refresh_markets(dt.datetime.now(dt.UTC), lambda m: None)  # within 15 min: no re-list
+    assert calls == [1]
+    live.close()

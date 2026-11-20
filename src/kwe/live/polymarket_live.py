@@ -81,11 +81,11 @@ class _Station:
 
     def __init__(self) -> None:
         self.obs: pl.DataFrame | None = None
-        self.obs_at = 0.0
+        self.obs_at = float("-inf")
         self.history: pl.DataFrame | None = None
         self.history_day: dt.date | None = None
         self.live: pl.DataFrame | None = None
-        self.live_at = 0.0
+        self.live_at = float("-inf")
 
 
 class PolymarketLive:
@@ -110,7 +110,7 @@ class PolymarketLive:
         self.other: list[dict[str, Any]] = []
         self.forecasts: list[EventForecast] = []
         self.meta: dict[str, dict[str, Any]] = {}
-        self.listed_at = 0.0
+        self.listed_at = float("-inf")  # never listed: list on the first cycle
         self.forecast_note: str | None = None
         self.validation = _load_validation()
 
