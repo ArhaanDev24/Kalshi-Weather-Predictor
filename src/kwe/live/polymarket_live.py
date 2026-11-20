@@ -13,6 +13,7 @@ history by ``kwe polymarket-check``; that check, not the Kalshi paper, is its tr
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import json
 import math
@@ -117,6 +118,9 @@ class PolymarketLive:
         self.listed_at = float("-inf")  # never listed: list on the first cycle
         self.forecast_note: str | None = None
         self.validation = _load_validation()
+        from kwe.polymarket_fit import load_blend
+
+        self.fitted = load_blend()
 
     # ------------------------------------------------------------------ markets
     def wanted(self, e: WeatherEvent) -> bool:
@@ -346,17 +350,20 @@ class PolymarketLive:
         for f in self.forecasts:
             levels = [best_levels(books.get(r["yes_token"], {})) for r in f.rows]
             meta = self.meta.get(f.event_ticker, {})
+            kind = str(meta.get("kind"))
             b, o, n = price_event(
                 self.cfg,
                 None,
-                strat,
+                self._strategy_for(strat, kind),
                 f,
                 now,
                 levels=levels,
                 fees=fee_schedule(self.cfg, bool(meta.get("fees_enabled", True))),
             )
-            if meta.get("kind") not in self.cfg.polymarket.bet_kinds:
+            if kind not in self.cfg.polymarket.bet_kinds:
                 o = []
+            elif self.fitted is not None and self.fitted["thresholds"].get(kind) is None:
+                o = []  # D-042: no profitable threshold for this kind in training
             elif (meta.get("model") or {}).get("day_over"):
                 # Shown, never traded: a near-certain bet at 97c+ is all downside if our copy
                 # of the reports differs from the resolution source in any way.
@@ -374,7 +381,7 @@ class PolymarketLive:
                 row["fees_enabled"] = bool(meta.get("fees_enabled", True))
                 row["max_price"] = max_price(
                     float(row["p_signal"]),
-                    strat.params.edge_threshold,
+                    self._strategy_for(strat, kind).params.edge_threshold,
                     self.cfg.polymarket.fee_rate if row["fees_enabled"] else 0.0,
                 )
                 row["day_ends"] = day_end_utc(row["date"], meta.get("tz") or "UTC")
@@ -390,6 +397,25 @@ class PolymarketLive:
             orders += o
             notes += n
         return priced, orders, notes
+
+    def _strategy_for(self, strat: Strategy, kind: str) -> Strategy:
+        """The frozen strategy, with the Polymarket-fitted blend and threshold if available
+        (D-042); otherwise unchanged."""
+        if self.fitted is None:
+            return strat
+        params = {
+            k.split("|", 1)[1]: v
+            for k, v in self.fitted["blend_params"].items()
+            if k.startswith(kind + "|")
+        }
+        thr = self.fitted["thresholds"].get(kind)
+        return dataclasses.replace(
+            strat,
+            blend_params=params or strat.blend_params,
+            params=dataclasses.replace(
+                strat.params, edge_threshold=thr if thr is not None else strat.params.edge_threshold
+            ),
+        )
 
     def result(self, ticker: str) -> str | None:
         """'yes'/'no' once the bucket has resolved, else None (CLOB market endpoint)."""
