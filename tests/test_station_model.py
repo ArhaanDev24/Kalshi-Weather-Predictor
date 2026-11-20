@@ -148,3 +148,54 @@ def test_first_cycle_lists_markets_even_right_after_boot(monkeypatch, tmp_path):
     live.refresh_markets(dt.datetime.now(dt.UTC), lambda m: None)  # within 15 min: no re-list
     assert calls == [1]
     live.close()
+
+
+def test_polymarket_rows_price_through_the_shared_engine():
+    """Rows built by PolymarketLive must carry every field price_event and the backtest need."""
+    from kwe.config import load_config
+    from kwe.live.paper_trader import EventForecast, Strategy, price_event
+    from kwe.live.polymarket_live import fee_schedule
+
+    cfg = load_config()
+    strat = Strategy.load(cfg)
+    date = dt.date(2026, 11, 20)
+    bounds = [(None, 5), (6, 6), (7, 7), (8, None)]
+    ev = "PMHEGLC-20261120"
+    rows = [
+        {
+            "market_ticker": ticker_for("high", "EGLC", date, lo, hi),
+            "event_ticker": ev,
+            "lower_f": lo,
+            "upper_f": hi,
+            "strike_type": "between",
+            "yes_token": str(i),
+            "label": f"{lo}°C",
+            "date": date,
+        }
+        for i, (lo, hi) in enumerate(bounds)
+    ]
+    f = EventForecast(
+        city_id="EGLC",
+        event_ticker=ev,
+        date=date,
+        decision_id="D 07:00",
+        rows=rows,
+        p_model=[0.05, 0.15, 0.6, 0.2],
+        asof=dt.datetime(2026, 11, 20, 8, tzinfo=dt.UTC),
+        pmf_mean=7.0,
+        pmf_std=1.0,
+    )
+    levels = [
+        {"yes_bid": 0.04, "yes_bid_size": 100.0, "yes_ask": 0.06, "yes_ask_size": 100.0},
+        {"yes_bid": 0.30, "yes_bid_size": 100.0, "yes_ask": 0.32, "yes_ask_size": 100.0},
+        {"yes_bid": 0.40, "yes_bid_size": 100.0, "yes_ask": 0.42, "yes_ask_size": 100.0},
+        {"yes_bid": 0.20, "yes_bid_size": 100.0, "yes_ask": 0.22, "yes_ask_size": 100.0},
+    ]
+    books, orders, _ = price_event(
+        cfg, None, strat, f, f.asof, levels=levels, fees=fee_schedule(cfg, True)
+    )
+    assert len(books) == 4
+    for o in orders:  # whatever is recommended carries the Polymarket fee and the event
+        assert o["event_ticker"] == ev and o["fee"] == pytest.approx(
+            0.05 * o["qty"] * o["price"] * (1 - o["price"]), abs=1e-6
+        )

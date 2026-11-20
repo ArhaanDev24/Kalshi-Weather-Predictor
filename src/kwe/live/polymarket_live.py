@@ -242,6 +242,7 @@ class PolymarketLive:
                     rows = [
                         {
                             "market_ticker": b.ticker,
+                            "event_ticker": e.event_ticker,
                             "lower_f": b.lower,
                             "upper_f": b.upper,
                             "strike_type": _strike(b.lower, b.upper),
