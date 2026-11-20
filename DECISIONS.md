@@ -610,3 +610,14 @@ model more weight than it earns against Polymarket's prices on daily highs. Plan
   30 March 2026); if none is positive, that kind gets no tickets.
 * Test once on 23 October - 19 November (a further look at that window, logged) and forward
   from 21 November (D-037). Nothing is changed after the test.
+
+**D-042 outcome (2026-11-20).** Training: 8,296 events, 35,387 usable snapshots. Fitted weights
+give the model little say on highs (model coefficient 0.11-0.17, market 0.99-1.09) and much more
+on lows (0.11-0.39 model, 0.85-0.89 market). Thresholds chosen on training: highs 5c (356 trades,
++2.5c), lows 8c (246 trades, +15.8c). Test (23 Oct - 19 Nov, one look):
+* Lows: log loss 0.449 vs market 0.520; 183 trades, +27.0c per contract [+21.5, +32.7], 91% won.
+* Highs: log loss 0.945 vs market 0.946; 23 trades, +13.8c per contract [-4.8, +24.4], 78% won.
+  Positive but the interval crosses zero on few trades: not yet shown to be an edge.
+Decision, per the plan (nothing changed after the test): the fitted blend and thresholds are
+used live. Lows stay the default ticket kind; highs tickets are available with
+``--polymarket-bets all`` and are judged on the forward test from 21 November (D-037).
