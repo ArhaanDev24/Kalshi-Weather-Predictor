@@ -19,6 +19,7 @@ period checked.
 
 from __future__ import annotations
 
+import bisect
 import datetime as dt
 import json
 from concurrent.futures import ThreadPoolExecutor
@@ -71,36 +72,53 @@ def resolved_events(cfg: Config, client: httpx.Client, until: dt.date) -> list[W
     return sorted(out.values(), key=lambda e: (e.date, e.station, e.kind))
 
 
-def price_histories(cfg: Config, events: list[WeatherEvent]) -> pl.DataFrame:
-    """One-minute midpoints of every bucket (cached; resolved markets never change)."""
-    pmc = PolymarketClient(cfg)
-    jobs = [(e, b) for e in events for b in e.buckets]
+def price_snapshots(
+    cfg: Config,
+    events: list[WeatherEvent],
+    decisions: dict[str, list[tuple[str, dt.datetime]]],
+) -> pl.DataFrame:
+    """Latest one-minute midpoint at or before each decision time, per bucket.
 
-    def one(job: tuple[WeatherEvent, Any]) -> pl.DataFrame:
+    Each history (about 7,000 points) is reduced to one row per decision time as it is read,
+    so memory stays small; the raw responses stay cached on disk.
+    """
+    pmc = PolymarketClient(cfg)
+    jobs = [(e, b) for e in events if e.event_ticker in decisions for b in e.buckets]
+
+    def one(job: tuple[WeatherEvent, Any]) -> list[tuple[str, str, dt.datetime, float]]:
         e, b = job
         start = dt.datetime.combine(e.date - dt.timedelta(days=3), dt.time(), dt.UTC)
         end = dt.datetime.combine(e.date + dt.timedelta(days=2), dt.time(), dt.UTC)
         try:
             h = pmc.price_history(b.yes_token, start, end)
         except Exception:
-            h = []
-        return pl.DataFrame(
-            {
-                "market_ticker": [b.ticker] * len(h),
-                "ts": [dt.datetime.fromtimestamp(int(x["t"]), dt.UTC) for x in h],
-                "mid": [float(x["p"]) for x in h],
-            },
-            schema={"market_ticker": pl.String, "ts": pl.Datetime("us", "UTC"), "mid": pl.Float64},
-        )
+            return []
+        pts = sorted((int(x["t"]), float(x["p"])) for x in h)
+        times = [t for t, _ in pts]
+        out = []
+        for did, ts in decisions[e.event_ticker]:
+            i = bisect.bisect_right(times, int(ts.timestamp())) - 1
+            if i >= 0:
+                out.append((b.ticker, did, dt.datetime.fromtimestamp(times[i], dt.UTC), pts[i][1]))
+        return out
 
-    frames = []
+    rows: list[tuple[str, str, dt.datetime, float]] = []
     with ThreadPoolExecutor(cfg.polymarket.workers) as pool:
-        for i, f in enumerate(pool.map(one, jobs)):
-            frames.append(f)
-            if i % 1000 == 0:
+        for i, r in enumerate(pool.map(one, jobs)):
+            rows += r
+            if i % 2000 == 0:
                 log.info("polymarket_check.prices", done=i, total=len(jobs))
     pmc.close()
-    return pl.concat(frames).sort("ts") if frames else pl.DataFrame()
+    return pl.DataFrame(
+        rows,
+        schema={
+            "market_ticker": pl.String,
+            "decision_id": pl.String,
+            "quote_ts": pl.Datetime("us", "UTC"),
+            "mid": pl.Float64,
+        },
+        orient="row",
+    )
 
 
 def run(cfg: Config, *, prices_only: bool = False) -> dict[str, Any]:
@@ -112,12 +130,19 @@ def run(cfg: Config, *, prices_only: bool = False) -> dict[str, Any]:
     until = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=1)
     events = resolved_events(cfg, client, until)
     log.info("polymarket_check.events", events=len(events))
-    prices = price_histories(cfg, events)
-    prices.write_parquet(out_dir / "prices.parquet")
-    if prices_only:
-        return {"events": len(events), "price_points": prices.height}
-
     stations = StationDirectory(cfg, ROOT / "data" / "live" / "stations.json")
+    decisions: dict[str, list[tuple[str, dt.datetime]]] = {}
+    for e in events:
+        meta = stations.get(e.station, client)
+        if meta is not None:
+            decisions[e.event_ticker] = [
+                (d.id, d.timestamp(e.date, ZoneInfo(meta["tz"]))) for d in cfg.decision_times
+            ]
+    prices = price_snapshots(cfg, events, decisions)
+    prices.write_parquet(out_dir / "price_snapshots.parquet")
+    if prices_only:
+        return {"events": len(events), "price_snapshots": prices.height}
+
     frozen = json.loads(frozen_path(cfg).read_text())
     params = frozen["blend_params"]
     floor = cfg.models.prob_floor
@@ -177,17 +202,15 @@ def run(cfg: Config, *, prices_only: bool = False) -> dict[str, Any]:
     client.close()
     if not rows:
         return {"events": len(events), "skipped": skipped, "snapshots": 0}
-    panel = pl.DataFrame(rows).sort("decision_ts")
-    panel = panel.join_asof(
-        prices.rename({"ts": "quote_ts"}),
-        left_on="decision_ts",
-        right_on="quote_ts",
-        by="market_ticker",
-        strategy="backward",
-    ).with_columns(
-        mid=pl.when(pl.col("decision_ts") - pl.col("quote_ts") <= max_age)
-        .then(pl.col("mid"))
-        .otherwise(None)
+    panel = (
+        pl.DataFrame(rows)
+        .sort("decision_ts")
+        .join(prices, on=["market_ticker", "decision_id"], how="left")
+        .with_columns(
+            mid=pl.when(pl.col("decision_ts") - pl.col("quote_ts") <= max_age)
+            .then(pl.col("mid"))
+            .otherwise(None)
+        )
     )
     grp = ["event_ticker", "decision_id"]
     panel = (
