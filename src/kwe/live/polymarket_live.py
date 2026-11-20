@@ -341,7 +341,9 @@ class PolymarketLive:
                 levels=levels,
                 fees=fee_schedule(self.cfg, bool(meta.get("fees_enabled", True))),
             )
-            if (meta.get("model") or {}).get("day_over"):
+            if not self.cfg.polymarket.recommend:
+                o = []
+            elif (meta.get("model") or {}).get("day_over"):
                 # Shown, never traded: a near-certain bet at 97c+ is all downside if our copy
                 # of the reports differs from the resolution source in any way.
                 o = []

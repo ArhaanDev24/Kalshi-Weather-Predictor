@@ -247,6 +247,7 @@
     <h2 class="section-title">Recommended bets</h2>
     <div class="bets" id="live-bets"></div>
     <h2 class="section-title">Open markets</h2>
+    <div class="caution" id="pm-banner" role="note" style="margin-bottom:12px" hidden></div>
     <div class="card" style="margin-bottom:12px"><div class="card-body form-row">
       <label class="field"><span>Search city</span><input type="text" id="flt-q" placeholder="e.g. London, NYC, Tokyo"></label>
       <label class="field"><span>Venue</span><select id="flt-venue"><option value="all">All</option><option value="kalshi">Kalshi</option><option value="polymarket">Polymarket</option></select></label>
@@ -446,7 +447,7 @@ function renderLive(st) {
     kpi("Forecast model", st.model_asof ? "Fitted" : "Fitting", `refit ${ago(st.model_asof)} · every ${Math.round(st.model_refresh_s / 60)} min`) +
     kpi("Strategy", `${(st.edge_threshold * 100).toFixed(1)}¢ edge`, esc(st.signal) + " · after fees") +
     kpi("Recommended bets", String(nOrders), nOrders ? "see below" : "none clear the threshold now") +
-    (st.polymarket_events == null ? "" : kpi("Polymarket", `${st.events.filter((e) => e.venue === "polymarket").length} of ${st.polymarket_events} priced`, st.polymarket_note ? `<span class="neg">${esc(st.polymarket_note).slice(0, 90)}</span>` : "daily highs and lows, all cities")) +
+    (st.polymarket_events == null ? "" : kpi("Polymarket", `${st.events.filter((e) => e.venue === "polymarket").length} of ${st.polymarket_events} priced`, st.polymarket_note ? `<span class="neg">${esc(st.polymarket_note).slice(0, 90)}</span>` : (st.polymarket_bets ? "buy tickets ON (untested)" : "information only, no buy tickets"))) +
     kpi("Your P&L", `<span class="${signCls(A.realised_pnl + A.unrealised_pnl)}">${usd(A.realised_pnl + A.unrealised_pnl)}</span>`, `settled ${usd(A.realised_pnl)} · open, at the bid ${usd(A.unrealised_pnl)}`) +
     kpi("Your record", A.settled_bets ? `${A.won}/${A.settled_bets} won` : "No results yet", A.settled_bets ? `${pct(A.win_rate)} won vs ${pct(A.avg_stated)} stated` : "from your recorded fills");
 
@@ -485,6 +486,11 @@ function renderLive(st) {
 
   // Open markets
   LIVE_EVENTS = st.events; LIVE_ST = st;
+  const pc = st.polymarket_check;
+  $("pm-banner").hidden = st.polymarket_events == null;
+  $("pm-banner").innerHTML = st.polymarket_bets
+    ? `<b>Polymarket buy tickets are ON.</b> In the check against Polymarket's history (${pc ? pc.events.toLocaleString() + " markets, " + pc.period.join(" to ") : "not run yet"}) this strategy ${pc ? `made <b>${cents(pc.pnl_per_contract)}</b> per contract (95% CI ${cents(pc.pnl_lo)} to ${cents(pc.pnl_hi)})` : "is untested"}. Expect to lose money on average.`
+    : `<b>Polymarket is shown for information only.</b> The model's chances and edges are listed, but no buy tickets are given: in the check against Polymarket's own history (${pc ? pc.events.toLocaleString() + " markets, " + pc.period.join(" to ") : "not run yet"}) this strategy ${pc ? `<b>lost ${cents(-pc.pnl_per_contract).replace("+", "")}</b> per contract (95% CI ${cents(pc.pnl_lo)} to ${cents(pc.pnl_hi)}) and the market forecast better than the model` : "has not been tested"}. Start with <span class="mono">--polymarket-bets</span> to see tickets anyway.`;
   renderEvents();
   const other = st.polymarket_other || [];
   $("pm-other").innerHTML = other.length ? `<table><thead><tr><th scope="col" class="left">Market</th><th scope="col">Why not priced</th><th scope="col">Volume</th></tr></thead><tbody>${

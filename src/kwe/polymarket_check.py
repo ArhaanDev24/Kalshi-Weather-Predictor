@@ -121,14 +121,26 @@ def price_snapshots(
     )
 
 
-def run(cfg: Config, *, prices_only: bool = False) -> dict[str, Any]:
+def run(
+    cfg: Config,
+    *,
+    prices_only: bool = False,
+    since: dt.date | None = None,
+    kind: str | None = None,
+) -> dict[str, Any]:
+    """``since``/``kind`` restrict the events (D-037 forward test: kind='low', since=2026-11-21);
+    restricted runs write ``polymarket_check_<kind>_<since>.json`` and leave the D-036 table."""
     out_dir = cfg.path("raw").parent / "polymarket_check"
     out_dir.mkdir(parents=True, exist_ok=True)
     client = httpx.Client(
         timeout=cfg.http.timeout_seconds, headers={"User-Agent": cfg.http.user_agent}
     )
     until = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=1)
-    events = resolved_events(cfg, client, until)
+    events = [
+        e
+        for e in resolved_events(cfg, client, until)
+        if (since is None or e.date >= since) and (kind is None or e.kind == kind)
+    ]
     log.info("polymarket_check.events", events=len(events))
     stations = StationDirectory(cfg, ROOT / "data" / "live" / "stations.json")
     decisions: dict[str, list[tuple[str, dt.datetime]]] = {}
@@ -328,7 +340,13 @@ def run(cfg: Config, *, prices_only: bool = False) -> dict[str, Any]:
         "by_station": by,
     }
     tables = cfg.path("tables")
-    (tables / "polymarket_check.json").write_text(json.dumps(out, indent=2, default=str))
+    name = (
+        "polymarket_check.json"
+        if since is None and kind is None
+        else f"polymarket_check_{kind or 'all'}_{since or 'start'}.json"
+    )
+    out["filter"] = {"since": str(since) if since else None, "kind": kind}
+    (tables / name).write_text(json.dumps(out, indent=2, default=str))
     return out
 
 

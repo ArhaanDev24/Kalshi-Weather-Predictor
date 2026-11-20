@@ -254,11 +254,20 @@ def sim(
         "all",
         help="Polymarket weather markets: 'all', 'none', or city names (e.g. 'london,nyc').",
     ),
+    polymarket_bets: bool = typer.Option(
+        False,
+        help="Also show Polymarket buy tickets. Off by default: the check against Polymarket "
+        "history (kwe polymarket-check) found the strategy lost money there.",
+    ),
 ) -> None:
     """Simulator: live mode (real-time books) plus replay of the recorded history."""
     from kwe.live.watch import serve, with_cities
 
     cfg = load_config()
+    if polymarket_bets:
+        cfg = cfg.model_copy(
+            update={"polymarket": cfg.polymarket.model_copy(update={"recommend": True})}
+        )
     pm = polymarket.strip().lower()
     pm_cities: list[str] | None = (
         None if pm == "none" else [] if pm == "all" else [c for c in pm.split(",") if c]
@@ -306,11 +315,23 @@ def polymarket_study() -> None:
 @app.command("polymarket-check")
 def polymarket_check(
     prices_only: bool = typer.Option(False, help="Only download the price histories."),
+    since: str = typer.Option("", help="Only events on or after this date (YYYY-MM-DD)."),
+    kind: str = typer.Option("", help="Only 'high' or 'low' events."),
 ) -> None:
-    """Check the station model against Polymarket history, all cities (D-036)."""
+    """Check the station model against Polymarket history, all cities (D-036, D-037)."""
+    import datetime as dt
+
     from kwe.polymarket_check import run
 
-    _show("polymarket-check", run(load_config(), prices_only=prices_only))
+    _show(
+        "polymarket-check",
+        run(
+            load_config(),
+            prices_only=prices_only,
+            since=dt.date.fromisoformat(since) if since else None,
+            kind=kind or None,
+        ),
+    )
 
 
 @app.command("sim-bundle")

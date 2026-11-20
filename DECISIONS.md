@@ -513,3 +513,25 @@ pooled and per station and kind; the frozen strategy at one contract per signal,
 2 cents, with a block-bootstrap interval. No parameter above is changed after seeing it. The
 period is about four weeks, so the check can rule out a badly broken model but cannot
 establish an edge.
+
+**Outcome (2026-11-20).** 2,446 resolved METAR-rule events at 48 stations,
+23 October to 19 November 2026; 61% of event snapshots had a usable
+market. Pooled event log loss: market 0.893, station model 1.367,
+blend 0.915 (7,500 snapshots, 1,705 events). By kind: highs market
+0.946, blend 0.976; lows market 0.520,
+blend 0.486. Frozen strategy, midpoint + 2c, one contract per signal:
+2,864 trades, -3.4c [-5.2, -1.3] per contract.
+**The check fails: the station model is far worse than the market and the strategy loses
+money.** Nothing above is changed. Consequence for the live page: Polymarket markets are shown
+with the model's probabilities and edges, but buy tickets are off by default
+(`--polymarket-bets` turns them on, with a warning).
+Exploratory (P&L by kind was not part of the plan): highs -5.1c [-8.0, -2.9] on 2,434 trades;
+lows +6.5c [+3.9, +12.2] on 430 trades.
+
+## D-037 Forward test of the lows (2026-11-20, declared before any of its data exists)
+The lows result above was found after looking, on four weeks, so it is a hypothesis, not a
+finding. Test: the D-036 model and strategy, unchanged, on Polymarket daily **lowest**
+temperature events dated 21 November 2026 or later only, same five decision times, midpoint +
+2 cents, one contract per signal. Evaluate once at least 300 trades have settled. Success:
+P&L per contract above zero with the 95% block-bootstrap interval excluding zero. Until then the
+live page treats lows like highs (no tickets by default).

@@ -113,6 +113,26 @@ def load_polymarket_record(path: Path | None = None) -> dict[str, Any] | None:
     return {"polymarket": fz, "kalshi_same_days": ks}
 
 
+def load_polymarket_check() -> dict[str, Any] | None:
+    """Headline of the station model's check against Polymarket history (D-036)."""
+    from kwe.polymarket_check import load_check
+
+    d = load_check()
+    if not d or not d.get("strategy", {}).get("n_trades"):
+        return None
+    s = d["strategy"]
+    return {
+        "events": d["events"],
+        "period": d["period"],
+        "pnl_per_contract": s["pnl_per_contract"],
+        "pnl_lo": s["pnl_per_contract_lo"],
+        "pnl_hi": s["pnl_per_contract_hi"],
+        "n_trades": s["n_trades"],
+        "ll_market": d["pooled"]["ll_market"],
+        "ll_blend": d["pooled"]["ll_blend"],
+    }
+
+
 def band_for(track: dict[str, Any] | None, p: float | None) -> dict[str, Any] | None:
     """The track-record band containing a stated win probability ``p``."""
     if not track or p is None:
@@ -198,6 +218,8 @@ class Watcher:
             "track_record": self.track,
             "polymarket_record": load_polymarket_record(),
             "polymarket_other": [],
+            "polymarket_bets": self.cfg.polymarket.recommend,
+            "polymarket_check": load_polymarket_check(),
             "polymarket_note": None,
         }
 
