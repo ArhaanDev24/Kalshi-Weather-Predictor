@@ -535,3 +535,9 @@ temperature events dated 21 November 2026 or later only, same five decision time
 2 cents, one contract per signal. Evaluate once at least 300 trades have settled. Success:
 P&L per contract above zero with the 95% block-bootstrap interval excluding zero. Until then the
 live page treats lows like highs (no tickets by default).
+
+## D-038 Polymarket tickets on by request (2026-11-20)
+After seeing the D-036 result, the user asked for Polymarket buy tickets to be shown. They are
+now on by default (`--no-polymarket-bets` hides them). Nothing about the model or strategy
+changes; the page shows the D-036 result in a banner above the markets and on every
+Polymarket ticket. D-037 (forward test of the lows) is unaffected.

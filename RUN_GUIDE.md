@@ -167,14 +167,14 @@ prices each one with a model built for Polymarket's own settlement rule:
 * **Buy and sell.** Each recommended bet comes with a ticket (BUY YES or BUY NO, contracts,
   price, risk); positions you record show SELL or HOLD advice.
 
-**Polymarket is shown for information only, by default.** Checked against Polymarket's own
-history (2,446 markets at 48 airports, 23 October to 19 November 2026), this model forecast
+**Polymarket buy tickets are on**, with a warning you should read. Checked against Polymarket's
+own history (2,446 markets at 48 airports, 23 October to 19 November 2026), this model forecast
 worse than the market and the strategy would have **lost 3.4¢ per contract** (95% range
-−5.2¢ to −1.3¢, 2,864 bets). So the page lists every market with live prices, the model's
-chances and the edges, but gives no Polymarket buy tickets. To see them anyway:
+−5.2¢ to −1.3¢, 2,864 bets). The page shows that result above the markets and on every
+Polymarket ticket. Bet small and watch "Your record". To hide Polymarket tickets:
 
 ```bash
-uv run kwe sim --polymarket-bets
+uv run kwe sim --no-polymarket-bets
 ```
 
 Daily *lows* did better in that check (+6.5¢ per contract), but that was found after looking,

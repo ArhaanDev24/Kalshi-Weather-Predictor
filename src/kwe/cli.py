@@ -255,19 +255,19 @@ def sim(
         help="Polymarket weather markets: 'all', 'none', or city names (e.g. 'london,nyc').",
     ),
     polymarket_bets: bool = typer.Option(
-        False,
-        help="Also show Polymarket buy tickets. Off by default: the check against Polymarket "
-        "history (kwe polymarket-check) found the strategy lost money there.",
+        True,
+        "--polymarket-bets/--no-polymarket-bets",
+        help="Show Polymarket buy tickets (default on). The check against Polymarket history "
+        "(kwe polymarket-check) found the strategy lost money there; see the page's warning.",
     ),
 ) -> None:
     """Simulator: live mode (real-time books) plus replay of the recorded history."""
     from kwe.live.watch import serve, with_cities
 
     cfg = load_config()
-    if polymarket_bets:
-        cfg = cfg.model_copy(
-            update={"polymarket": cfg.polymarket.model_copy(update={"recommend": True})}
-        )
+    cfg = cfg.model_copy(
+        update={"polymarket": cfg.polymarket.model_copy(update={"recommend": polymarket_bets})}
+    )
     pm = polymarket.strip().lower()
     pm_cities: list[str] | None = (
         None if pm == "none" else [] if pm == "all" else [c for c in pm.split(",") if c]
