@@ -130,6 +130,18 @@ def load_polymarket_check() -> dict[str, Any] | None:
         "n_trades": s["n_trades"],
         "ll_market": d["pooled"]["ll_market"],
         "ll_blend": d["pooled"]["ll_blend"],
+        "model": d.get("model", "v1"),
+        "by_kind": {
+            k: {
+                "n_trades": v["n_trades"],
+                "pnl": v["pnl_per_contract"],
+                "lo": v["pnl_per_contract_lo"],
+                "hi": v["pnl_per_contract_hi"],
+                "hit": v["hit_rate"],
+            }
+            for k, v in (d.get("strategy_by_kind") or {}).items()
+            if v.get("n_trades")
+        },
     }
 
 
@@ -218,7 +230,7 @@ class Watcher:
             "track_record": self.track,
             "polymarket_record": load_polymarket_record(),
             "polymarket_other": [],
-            "polymarket_bets": self.cfg.polymarket.recommend,
+            "polymarket_bets": list(self.cfg.polymarket.bet_kinds),
             "polymarket_check": load_polymarket_check(),
             "polymarket_note": None,
         }

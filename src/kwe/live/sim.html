@@ -438,6 +438,10 @@ function renderLive(st) {
   const ok = st.status === "LIVE", err = String(st.status).startsWith("ERROR");
   if (!$("view-live").hidden) setStatus(ok ? `Live · books ${ago(st.books_asof)}` : err ? "Error, retrying" : "Fitting model", ok ? "ok" : err ? "err" : "busy");
   const nOrders = st.orders.length;
+  for (const k of ["low", "high"]) {
+    const r = st.polymarket_check && st.polymarket_check.by_kind && st.polymarket_check.by_kind[k];
+    PM_KIND_TEXT[k] = r ? `daily ${k}s made ${(r.pnl * 100).toFixed(1)}¢ per contract over ${r.n_trades} past bets (95% CI ${(r.lo * 100).toFixed(1)}¢ to ${(r.hi * 100).toFixed(1)}¢), ${Math.round(r.hit * 100)}% won` : "";
+  }
   const A = st.account || { realised_pnl: 0, unrealised_pnl: 0, settled_bets: 0, positions: [], fills: [], settings: {}, spent_today: 0 };
   fillBudget(A);
   const tix = {};
@@ -488,10 +492,15 @@ function renderLive(st) {
   LIVE_EVENTS = st.events; LIVE_ST = st;
   const pc = st.polymarket_check;
   $("pm-banner").hidden = st.polymarket_events == null;
-  const pcText = pc ? `in the check against Polymarket's own history (${pc.events.toLocaleString()} markets, ${pc.period.join(" to ")}) this strategy made <b>${cents(pc.pnl_per_contract)}</b> per contract (95% CI ${cents(pc.pnl_lo)} to ${cents(pc.pnl_hi)}), and the market forecast better than the model` : "this model has not yet been checked against Polymarket's history (kwe polymarket-check)";
-  $("pm-banner").innerHTML = st.polymarket_bets
-    ? `<b>Polymarket buy tickets are on, but read this first:</b> ${pcText}. Daily lows did better than highs in that check, but that was found after looking and is being re-tested on new markets. Bet small, record your fills, and watch "Your record". Start with <span class="mono">--no-polymarket-bets</span> to hide Polymarket tickets.`
-    : `<b>Polymarket is shown for information only</b> (started with <span class="mono">--no-polymarket-bets</span>): ${pcText}.`;
+  const kindRes = (k) => {
+    const r = pc && pc.by_kind && pc.by_kind[k];
+    return r ? `${cents(r.pnl)} per contract (95% CI ${cents(r.lo)} to ${cents(r.hi)}, ${r.n_trades.toLocaleString()} bets, ${pct(r.hit, 0)} won)` : "not tested";
+  };
+  const bets = st.polymarket_bets || [];
+  const period = pc ? `${pc.events.toLocaleString()} markets, ${pc.period.join(" to ")}` : "";
+  $("pm-banner").innerHTML = !pc
+    ? `<b>Polymarket:</b> the model has not been checked against Polymarket's history yet (<span class="mono">kwe polymarket-check</span>).`
+    : `<b>Polymarket buy tickets: ${bets.length === 2 ? "daily highs and lows" : bets.length ? "daily lows only" : "off"}.</b> In the check against Polymarket's own prices (${period}), the strategy made <b>${kindRes("low")}</b> on daily <b>lows</b> and <b>${kindRes("high")}</b> on daily <b>highs</b>. The lows result was found after looking and is being re-tested on markets from 21 November, so treat it as promising, not proven. ${bets.length === 2 ? "Highs tickets are on at your request although they lost money." : `Highs are shown with the model's chances but no tickets; start with <span class="mono">--polymarket-bets all</span> to include them.`}`;
   renderEvents();
   const other = st.polymarket_other || [];
   $("pm-other").innerHTML = other.length ? `<table><thead><tr><th scope="col" class="left">Market</th><th scope="col">Why not priced</th><th scope="col">Volume</th></tr></thead><tbody>${
@@ -505,6 +514,7 @@ function renderLive(st) {
 }
 
 let LIVE_EVENTS = [], LIVE_ST = null;
+let PM_KIND_TEXT = {};
 const OPEN = new Set();
 function eventCard(ev, st) {
   const pm = ev.venue === "polymarket";
@@ -582,7 +592,7 @@ function ticketHtml(t, meta) {
       <li>Open <a href="${esc(t.series_url)}" target="_blank" rel="noopener noreferrer">the event on polymarket.com</a> and pick the ${esc(bucket(meta.label))} outcome.</li>
       <li>Choose <b>Buy ${t.side === "yes" ? "Yes" : "No"}</b>, a <b>limit</b> order at <b>${price(lim)}</b>, <b>${t.qty}</b> shares. If the price has moved above ${price(lim)}, skip it.</li>
       <li class="muted">Polymarket's main site lets US residents (and several other countries) only close positions, not open them. Check you are allowed to trade it where you live.</li>
-      <li class="muted">Untested edge: in the check against Polymarket's history this strategy lost money on average (see the warning above Open markets).</li>` : `
+      <li class="muted">Past result for this kind of market: ${esc(PM_KIND_TEXT[meta.ev.kind] || "not tested")}.</li>` : `
       <li>Open <a href="${esc(t.series_url)}" target="_blank" rel="noopener noreferrer">the market on kalshi.com</a> and pick the ${esc(bucket(meta.label))} bracket for ${esc(meta.ev.date || "")} (ticker <span class="mono">${esc(t.market_ticker)}</span>).</li>
       <li>Choose <b>Buy ${t.side.toUpperCase()}</b>, a <b>limit</b> order at <b>${price(lim)}</b>, <b>${t.qty}</b> contracts. If the price has moved above ${price(lim)}, skip it.</li>`}
       <li>When it fills, record what you actually got: <button class="btn small" type="button" data-fill='${esc(JSON.stringify({ t: t.market_ticker, s: t.side, q: t.qty, p: Math.round(t.price * 100), w: t.win_prob }))}'>Record this fill</button></li>

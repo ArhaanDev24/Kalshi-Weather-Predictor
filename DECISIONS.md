@@ -569,3 +569,18 @@ weights+resid 1.428, weights+resid+nowcast **1.276**, which is kept (``CHOSEN``)
 implementation bug was fixed during development (the nowcast residual first used the whole
 day's extreme instead of the reports after the decision). Gains are on the day itself (e.g.
 highs at 15:00 1.28 to 0.87, lows at 12:00 1.08 to 0.39); the day before is unchanged.
+
+**D-039 test against Polymarket (2026-11-20; second look at the 23 Oct - 19 Nov window).**
+2,466 events. Event log loss: market 0.893, model 1.266 (v1 1.367), blend 0.904 (v1 0.915).
+Frozen strategy, midpoint + 2c: 2,883 trades, -0.7c [-2.1, +0.7] per contract (v1 -3.4c),
+54.6% won. By kind: lows +15.1c [+12.7, +19.0] on 498 trades (84% won; blend 0.448 vs market
+0.520); highs -4.0c [-6.6, -2.3] on 2,385. Quotes behind the trades were under a minute old,
+so the lows result is not stale prices. The by-kind split was first seen in D-036 and is
+being forward-tested (D-037).
+
+## D-040 Polymarket tickets for lows by default (2026-11-20)
+The user bets mainly on Polymarket and asked for its tickets. Given D-039, the live page gives
+buy tickets for daily **lows** by default and shows highs with the model's chances but no
+tickets (`--polymarket-bets all` adds highs, `none` removes all). The banner and every ticket
+show the per-kind result. This choice uses the test window, so its only clean evidence will be
+the D-037 forward test from 21 November.

@@ -337,12 +337,12 @@ def run(
         }
 
     by: dict[str, Any] = {}
-    for (icao, kind), g in win.group_by(["city", "kind"]):
+    for (icao, k_), g in win.group_by(["city", "kind"]):
         t = trades.filter(
             (pl.col("city") == icao)
-            & (pl.col("event_ticker").str.starts_with("PMH" if kind == "high" else "PML"))
+            & (pl.col("event_ticker").str.starts_with("PMH" if k_ == "high" else "PML"))
         )
-        by[f"{icao}|{kind}"] = ll(g) | {
+        by[f"{icao}|{k_}"] = ll(g) | {
             "n_trades": t.height,
             "pnl_per_contract": round(_f(t["pnl"].mean()), 4) if t.height else None,
         }
@@ -362,8 +362,16 @@ def run(
             3,
         ),
         "pooled": ll(win),
-        "pooled_by_kind": {k: ll(g) for (k,), g in win.group_by(["kind"])},
+        "pooled_by_kind": {kk: ll(g) for (kk,), g in win.group_by(["kind"])},
         "strategy": per_contract(cfg, trades),
+        "strategy_by_kind": {
+            kk: per_contract(cfg, g)
+            for (kk,), g in trades.with_columns(
+                kind=pl.when(pl.col("event_ticker").str.starts_with("PMH"))
+                .then(pl.lit("high"))
+                .otherwise(pl.lit("low"))
+            ).group_by(["kind"])
+        },
         "by_station": by,
     }
     tables = cfg.path("tables")
@@ -381,5 +389,7 @@ def run(
 
 
 def load_check(path: Path | None = None) -> dict[str, Any] | None:
-    p = path or ROOT / "reports" / "tables" / "polymarket_check.json"
+    p = path or ROOT / "reports" / "tables" / "polymarket_check_v2.json"
+    if path is None and not p.exists():
+        p = ROOT / "reports" / "tables" / "polymarket_check.json"
     return json.loads(p.read_text()) if p.exists() else None

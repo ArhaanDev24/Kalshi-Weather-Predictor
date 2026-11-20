@@ -236,9 +236,9 @@ class PolymarketCfg(_Model):
     list_refresh_min: float = 15.0  # re-list open markets
     obs_refresh_min: float = 30.0  # METAR reports (IEM)
     forecast_refresh_min: float = 180.0  # latest model run (Open-Meteo; models update 6-hourly)
-    # Buy tickets for Polymarket. On at the user's request (2026-11-20, D-038), although the
-    # D-036 check found the strategy lost money there; the page shows that result with them.
-    recommend: bool = True
+    # Which Polymarket markets get buy tickets (D-040): daily lows by default, the kind on which
+    # the D-039 model made money in the check against Polymarket's history; "high" too on request.
+    bet_kinds: list[str] = ["low"]
     # Weather taker fee: rate x shares x p x (1 - p), in force from fees_from (docs, Gamma
     # feeSchedule); zero before. Fees are charged in USDC to six decimals.
     fee_rate: float = 0.05

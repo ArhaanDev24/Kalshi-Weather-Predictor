@@ -346,7 +346,7 @@ class PolymarketLive:
                 levels=levels,
                 fees=fee_schedule(self.cfg, bool(meta.get("fees_enabled", True))),
             )
-            if not self.cfg.polymarket.recommend:
+            if meta.get("kind") not in self.cfg.polymarket.bet_kinds:
                 o = []
             elif (meta.get("model") or {}).get("day_over"):
                 # Shown, never traded: a near-certain bet at 97c+ is all downside if our copy
@@ -400,7 +400,9 @@ def _load_validation() -> dict[str, dict[str, Any]]:
     """Per station and kind: the station model's check against Polymarket history (D-036)."""
     from kwe.config import ROOT
 
-    p = ROOT / "reports" / "tables" / "polymarket_check.json"
+    p = ROOT / "reports" / "tables" / "polymarket_check_v2.json"
+    if not p.exists():
+        p = ROOT / "reports" / "tables" / "polymarket_check.json"
     if not p.exists():
         return {}
     d = json.loads(p.read_text())
