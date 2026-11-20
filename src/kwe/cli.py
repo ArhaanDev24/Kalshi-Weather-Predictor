@@ -341,6 +341,21 @@ def polymarket_check(
     )
 
 
+@app.command("polymarket-fit")
+def polymarket_fit_cmd(
+    prices_only: bool = typer.Option(False, help="Only download the training price snapshots."),
+    skip_panel: bool = typer.Option(False, help="Reuse the saved training panel."),
+) -> None:
+    """Fit the blend and thresholds on Polymarket history, then test once (D-042)."""
+    from kwe.polymarket_fit import build_panel, fit
+
+    cfg = load_config()
+    if not skip_panel:
+        build_panel(cfg, prices_only=prices_only)
+    if not prices_only:
+        _show("polymarket-fit", fit(cfg))
+
+
 @app.command("sim-bundle")
 def sim_bundle() -> None:
     """Collect the recorded data the replay needs into data/sim/ (from the pipeline outputs)."""

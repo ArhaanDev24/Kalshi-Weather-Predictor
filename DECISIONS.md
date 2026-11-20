@@ -595,3 +595,18 @@ then tested against Polymarket on the 23 October - 19 November window (a third l
 and, cleanly, forward from 21 November. Live, only models carrying at least 5% skill weight at
 a station are fetched, to stay within Open-Meteo's free daily limit. The run waits for that
 limit to reset (00:00 UTC).
+
+## D-042 Fit the model-market blend and thresholds on Polymarket (2026-11-20, declared before running)
+D-039 traded Polymarket with the blend weights estimated on Kalshi NYC (D-021), which give the
+model more weight than it earns against Polymarket's prices on daily highs. Plan, fixed now:
+* Training data: every resolved Polymarket daily highest/lowest temperature event with a METAR
+  station, dated 25 February to 22 October 2026 (all settlement eras), five decision times,
+  price snapshots as in D-036, the D-039 model (``CHOSEN``, base four models).
+* Blend: the encompassing regression (logit of outcome on logit model and logit market),
+  fitted separately for highs and lows and each decision time on the training data only;
+  renormalised within each event snapshot.
+* Threshold: per kind, the edge threshold in {3, 5, 8, 12} cents with the highest training
+  P&L per contract among those with at least 100 trades (midpoint + 2c, Polymarket fee from
+  30 March 2026); if none is positive, that kind gets no tickets.
+* Test once on 23 October - 19 November (a further look at that window, logged) and forward
+  from 21 November (D-037). Nothing is changed after the test.
