@@ -37,6 +37,15 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 Close and reopen the terminal afterwards so `uv` is found.
 
+**macOS only: install libomp.** The forecast model uses LightGBM, which needs the OpenMP
+library that macOS does not include. Without it, `kwe sim` stops with
+`Library not loaded: @rpath/libomp.dylib`. Install Homebrew (https://brew.sh) if you do not
+have it, then:
+
+```bash
+brew install libomp
+```
+
 ## 2. Get the code
 
 ```bash
@@ -335,6 +344,8 @@ uv run kwe sim-bundle
 
 ## Troubleshooting
 
+* **`Library not loaded: @rpath/libomp.dylib`** (macOS): run `brew install libomp` (step 1),
+  then start again. If it persists: `uv sync --reinstall-package lightgbm`.
 * **`uv: command not found`**: reopen the terminal after installing uv.
 * **The page stays on "fitting model"**: the first fit downloads recent forecasts and
   observations; give it two minutes. The log at the bottom shows progress and any error.
