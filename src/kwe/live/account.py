@@ -39,9 +39,13 @@ class Settings:
     max_per_bet: float = 25.0  # most you can lose on one ticket
     max_per_day: float = 100.0  # most you can put into new bets per day (New York date)
     kelly_fraction: float = 0.25  # sizing aggressiveness; the paper uses 0.25
+    # Cash in your Polymarket account (0 = not given). Polymarket tickets are sized on it and
+    # never ask for more than what is left after the fills you record from then on.
+    polymarket_balance: float = 0.0
+    polymarket_balance_at: str = ""  # when that balance was entered (UTC, ISO)
 
     def validate(self) -> Settings:
-        for name in ("bankroll", "max_per_bet", "max_per_day"):
+        for name in ("bankroll", "max_per_bet", "max_per_day", "polymarket_balance"):
             v = float(getattr(self, name))
             if not math.isfinite(v) or v < 0 or v > 1e7:
                 raise ValueError(f"{name} must be between 0 and 10,000,000")
@@ -50,6 +54,7 @@ class Settings:
         if not 0.0 < k <= 1.0:
             raise ValueError("kelly_fraction must be in (0, 1]")
         self.kelly_fraction = k
+        self.polymarket_balance_at = str(self.polymarket_balance_at or "")[:40]
         return self
 
 
@@ -82,21 +87,32 @@ def fee_for(price: float, qty: int, venue: str = "kalshi") -> float:
     )
 
 
+def _utc(t: str) -> dt.datetime:
+    d = dt.datetime.fromisoformat(t)
+    return d if d.tzinfo else d.replace(tzinfo=dt.UTC)
+
+
 # ---------------------------------------------------------------------------- sizing
-def size_ticket(order: dict[str, Any], s: Settings, spent_today: float) -> dict[str, Any]:
+def size_ticket(
+    order: dict[str, Any], s: Settings, spent_today: float, pm_cash: float | None = None
+) -> dict[str, Any]:
     """How many contracts to buy for one recommendation, within your budget.
 
     The strategy sizes bets by fractional Kelly on a $10,000 bankroll; that size is scaled to
     your bankroll and aggressiveness, then capped by your per-bet and per-day limits and by
-    the contracts the order book shows at this price.
+    the contracts the order book shows at this price. For Polymarket, when you have entered
+    your account balance, the size is scaled to that balance instead and capped by the cash
+    left in it (``pm_cash``).
     """
     price = float(order["price"])
     p_win = float(order["win_prob"])
     venue = str(order.get("venue") or venue_of(str(order["market_ticker"])))
     per_contract = price + fee_for(price, 100, venue) / 100  # cost per contract including fee
+    pm_funded = venue == "polymarket" and s.polymarket_balance > 0
+    bank = s.polymarket_balance if pm_funded else s.bankroll
     kelly = math.floor(
         float(order["qty_desired"])
-        * (s.bankroll / STRATEGY_BANKROLL)
+        * (bank / STRATEGY_BANKROLL)
         * (s.kelly_fraction / STRATEGY_KELLY)
         + 1e-9
     )
@@ -106,6 +122,11 @@ def size_ticket(order: dict[str, Any], s: Settings, spent_today: float) -> dict[
         "your daily limit": math.floor(max(0.0, s.max_per_day - spent_today) / per_contract + 1e-9),
         "contracts offered at this price": math.floor(float(order.get("displayed_depth") or 0)),
     }
+    if pm_funded:
+        cash = s.polymarket_balance if pm_cash is None else pm_cash
+        caps["cash left in your Polymarket account"] = math.floor(
+            max(0.0, cash) / per_contract + 1e-9
+        )
     binding = min(caps, key=lambda k: caps[k])
     qty = max(0, caps[binding])
     fee = fee_for(price, qty, venue)
@@ -124,7 +145,7 @@ def size_ticket(order: dict[str, Any], s: Settings, spent_today: float) -> dict[
         "profit_if_right": round(qty * (1.0 - price) - fee, 2),
         "expected_profit": round(qty * (p_win - price) - fee, 2),
         "win_prob": p_win,
-        "risk_pct_of_bankroll": cost / s.bankroll if s.bankroll else None,
+        "risk_pct_of_bankroll": cost / bank if bank else None,
         "venue": venue,
         "series_url": order.get("url")
         if venue == "polymarket"
@@ -134,6 +155,8 @@ def size_ticket(order: dict[str, Any], s: Settings, spent_today: float) -> dict[
         ticket["too_small"] = (
             "The strategy's size for your bankroll rounds to zero contracts."
             if binding == "strategy size for your bankroll"
+            else "Not enough cash left in your Polymarket account."
+            if binding == "cash left in your Polymarket account"
             else f"Limited to zero by {binding}."
         )
     return ticket
@@ -148,7 +171,7 @@ class Fill:
     qty: int
     price: float  # per contract, in dollars
     fee: float | None = None  # filled in from Kalshi's fee formula when omitted
-    time: str = field(default_factory=lambda: dt.datetime.now(dt.UTC).isoformat(timespec="seconds"))
+    time: str = field(default_factory=lambda: dt.datetime.now(dt.UTC).isoformat())
     note: str = ""
     win_prob: float | None = None  # the strategy's stated chance, if logged from a ticket
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
@@ -223,10 +246,18 @@ class Account:
     # ---- mutations
     def update_settings(self, data: dict[str, Any]) -> Settings:
         with self.lock:
-            merged = asdict(self.settings) | {
-                k: v for k, v in data.items() if k in asdict(self.settings)
+            old = asdict(self.settings)
+            merged = old | {
+                k: v
+                for k, v in data.items()
+                if k in old and k != "polymarket_balance_at" and v not in (None, "")
             }
-            self.settings = Settings(**{k: float(v) for k, v in merged.items()}).validate()
+            nums = {k: float(v) for k, v in merged.items() if k != "polymarket_balance_at"}
+            stamp = old["polymarket_balance_at"]
+            if round(nums["polymarket_balance"], 2) != round(old["polymarket_balance"], 2):
+                # A new balance replaces what the journal said before: count fills from now.
+                stamp = dt.datetime.now(dt.UTC).isoformat()
+            self.settings = Settings(**nums, polymarket_balance_at=stamp).validate()
             self._save()
             return self.settings
 
@@ -286,6 +317,32 @@ class Account:
             ):
                 total += f.qty * f.price + (f.fee or 0.0)
         return round(total, 2)
+
+    def polymarket_cash(self) -> float | None:
+        """Cash left in your Polymarket account: the balance you entered, minus Polymarket buys
+        you recorded since, plus sells and winning payouts of those (None: no balance given)."""
+        s = self.settings
+        if s.polymarket_balance <= 0:
+            return None
+        since = s.polymarket_balance_at or None
+        cash = s.polymarket_balance
+        held: dict[tuple[str, str], int] = {}
+        for f in self.fills:
+            if venue_of(f.market_ticker) != "polymarket":
+                continue
+            if since is not None and _utc(f.time) < _utc(since):
+                continue
+            fee = f.fee or 0.0
+            if f.action == "buy":
+                cash -= f.qty * f.price + fee
+                held[(f.market_ticker, f.side)] = held.get((f.market_ticker, f.side), 0) + f.qty
+            else:
+                cash += f.qty * f.price - fee
+                held[(f.market_ticker, f.side)] = held.get((f.market_ticker, f.side), 0) - f.qty
+        for (ticker, side), q in held.items():
+            if q > 0 and self.results.get(ticker) == side:
+                cash += q  # each winning share pays $1
+        return round(cash, 2)
 
     def unsettled_tickers(self) -> list[str]:
         return sorted(
@@ -410,6 +467,7 @@ class Account:
         return {
             "settings": asdict(self.settings),
             "spent_today": self.spent_today(),
+            "polymarket_cash": self.polymarket_cash(),
             "fills": [asdict(f) for f in reversed(self.fills)],
             **self.positions(quotes, threshold),
         }

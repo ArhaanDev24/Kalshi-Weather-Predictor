@@ -442,7 +442,10 @@ class Watcher:
         out["now"] = dt.datetime.now(dt.UTC).isoformat()
         acct = self.account
         spent = acct.spent_today()
-        out["tickets"] = [size_ticket(o, acct.settings, spent) for o in out.get("orders", [])]
+        pm_cash = acct.polymarket_cash()
+        out["tickets"] = [
+            size_ticket(o, acct.settings, spent, pm_cash) for o in out.get("orders", [])
+        ]
         out["account"] = acct.summary(quotes, self.strat.params.edge_threshold)
         return out
 

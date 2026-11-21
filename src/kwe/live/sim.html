@@ -255,11 +255,13 @@
           <label class="field"><span>Money you are willing to risk in total ($)</span><input type="number" id="b-bankroll" min="1" step="1" required></label>
           <label class="field"><span>Most on one bet ($)</span><input type="number" id="b-perbet" min="0" step="1" required></label>
           <label class="field"><span>Most per day ($)</span><input type="number" id="b-perday" min="0" step="1" required></label>
+          <label class="field"><span>Cash in your Polymarket account ($)</span><input type="number" id="b-pmbal" min="0" step="0.01" placeholder="optional"></label>
           <label class="field"><span>Aggressiveness</span><select id="b-kelly">
             <option value="0.1">Cautious (0.1 Kelly)</option><option value="0.25">Tested (0.25 Kelly)</option><option value="0.5">Aggressive (0.5 Kelly)</option></select></label>
           <button class="btn primary" type="submit">Save</button>
           <span class="form-msg" id="budget-msg" role="status"></span>
         </form>
+        <p class="muted" id="pm-cash-line" style="margin:8px 0 0;white-space:normal"></p>
         <p class="honest" style="margin:12px 0 0"><b>Is the edge real?</b> Not proven. Over the held-out year the tested strategy made +5.8¢ per contract in New York, but only +1.3¢ (not significant) over the three earlier years, the strategy search does not pass a data-snooping test (p = 0.18), and the edge across six other cities is about zero since the August 2026 settlement switch. Treat this as an experiment: risk only money you can afford to lose. The app never places orders; you place them yourself on kalshi.com or polymarket.com. Polymarket was never part of the tested strategy: see the paper's Polymarket section for how the same strategy did there.</p>
       </div>
     </div>
@@ -627,11 +629,18 @@ function untilText(iso) {
   return h ? `${h} h ${m} min` : `${m} min`;
 }
 function renderPicks(st, tix) {
+  const acc = st.account || {};
+  const cash = acc.polymarket_cash;
   const picks = (st.orders || []).filter((o) => o.venue === "polymarket").map((o) => ({ o, t: tix[o.market_ticker + "|" + o.side] }))
     .filter((x) => x.t && x.t.qty > 0).sort((a, b) => b.t.expected_profit - a.t.expected_profit);
+  $("pm-cash-line").innerHTML = cash == null
+    ? "Polymarket cash: not given. Enter what your Polymarket account holds and Polymarket picks are sized on it and never ask for more than you have."
+    : `Polymarket cash: <b>${usd(cash, false)}</b> left of the ${usd(acc.settings.polymarket_balance, false)} you entered${acc.settings.polymarket_balance_at ? " on " + new Date(acc.settings.polymarket_balance_at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : ""}. Polymarket fills you record afterwards are taken off, and winnings added when they settle. Re-enter the balance any time to resync with polymarket.com.`;
   $("pm-picks-wrap").hidden = st.polymarket_events == null;
+  $("pm-cash-line").hidden = st.polymarket_events == null;
   const kinds = st.polymarket_bets || [];
-  $("pm-picks-sub").textContent = `${picks.length} pick${picks.length === 1 ? "" : "s"} · ${kinds.length === 2 ? "daily highs and lows" : kinds.length ? "daily lows" : "tickets off"} · sorted by expected profit · prices refresh every 30 s`;
+  const cashTxt = cash == null ? "add your Polymarket cash in Your budget to size picks on it" : `Polymarket cash left ${usd(cash, false)}`;
+  $("pm-picks-sub").textContent = `${picks.length} pick${picks.length === 1 ? "" : "s"} · ${kinds.length === 2 ? "daily highs and lows" : kinds.length ? "daily lows" : "tickets off"} · ${cashTxt} · prices refresh every 30 s`;
   const pmPriced = (st.events || []).filter((e) => e.venue === "polymarket").length;
   if (!pmPriced && st.polymarket_note) {
     const n = st.polymarket_note;
@@ -648,7 +657,13 @@ function renderPicks(st, tix) {
   }
   const blocked = (st.orders || []).filter((o) => o.venue === "polymarket").length - picks.length;
   if (!picks.length && blocked > 0) {
-    $("pm-picks").innerHTML = `<div class="empty">${blocked} Polymarket bet${blocked === 1 ? "" : "s"} found, but your budget leaves no room (max per bet / per day in Settings).</div>`;
+    $("pm-picks").innerHTML = `<div class="empty">${blocked} Polymarket bet${blocked === 1 ? "" : "s"} found, but ${(() => {
+      const why = (st.orders || []).filter((o) => o.venue === "polymarket").map((o) => (tix[o.market_ticker + "|" + o.side] || {}).limited_by).filter(Boolean)[0];
+      if (why === "cash left in your Polymarket account") return `your Polymarket account has too little cash left (${usd(cash, false)}). Add funds or update the balance in Your budget.`;
+      if (why === "strategy size for your bankroll") return cash != null ? `the strategy's size for a ${usd(acc.settings.polymarket_balance, false)} Polymarket balance rounds to zero shares. A larger balance, or a more aggressive setting, gives tickets.` : "the strategy's size for your bankroll rounds to zero shares. A larger total, or a more aggressive setting, gives tickets.";
+      if (why === "contracts offered at this price") return "no shares are offered at this price right now.";
+      return "your budget leaves no room (most on one bet / most per day in Your budget).";
+    })()}</div>`;
     return;
   }
   if (!picks.length) {
@@ -710,6 +725,7 @@ function fillBudget(A) {
   $("b-perbet").value = A.settings.max_per_bet;
   $("b-perday").value = A.settings.max_per_day;
   $("b-kelly").value = String(A.settings.kelly_fraction);
+  $("b-pmbal").value = A.settings.polymarket_balance ? A.settings.polymarket_balance : "";
 }
 
 function renderAccount(A) {
@@ -740,11 +756,11 @@ async function post(path, body) {
 }
 function flash(id, text, bad) { const el = $(id); el.textContent = text; el.className = "form-msg " + (bad ? "neg" : "pos"); }
 
-["b-bankroll", "b-perbet", "b-perday", "b-kelly"].forEach((id) => $(id).addEventListener("input", () => { budgetDirty = true; }));
+["b-bankroll", "b-perbet", "b-perday", "b-kelly", "b-pmbal"].forEach((id) => $(id).addEventListener("input", () => { budgetDirty = true; }));
 $("budget-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
-    await post("/api/account/settings", { bankroll: +$("b-bankroll").value, max_per_bet: +$("b-perbet").value, max_per_day: +$("b-perday").value, kelly_fraction: +$("b-kelly").value });
+    await post("/api/account/settings", { bankroll: +$("b-bankroll").value, max_per_bet: +$("b-perbet").value, max_per_day: +$("b-perday").value, kelly_fraction: +$("b-kelly").value, polymarket_balance: +($("b-pmbal").value || 0) });
     budgetDirty = false; flash("budget-msg", "Saved. Tickets now use these limits.");
     pollLive();
   } catch (err) { flash("budget-msg", err.message, true); }

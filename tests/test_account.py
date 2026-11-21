@@ -153,3 +153,53 @@ def test_write_endpoints_accept_only_local_json(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_polymarket_balance_sizes_and_caps_polymarket_tickets(tmp_path):
+    from kwe.live.account import Account, size_ticket
+
+    acct = Account(tmp_path)
+    order = {
+        "market_ticker": "PMLKLGA-20261121-50_51",
+        "side": "no",
+        "price": 0.20,
+        "win_prob": 0.35,
+        "qty_desired": 10_000,
+        "displayed_depth": 10_000,
+        "venue": "polymarket",
+    }
+    # Not given: sized on the general bankroll, no cash cap.
+    assert acct.polymarket_cash() is None
+    t = size_ticket(order, acct.settings, 0.0, acct.polymarket_cash())
+    assert "cash left in your Polymarket account" not in t["caps"]
+
+    acct.update_settings({"polymarket_balance": 10, "max_per_bet": 1000, "max_per_day": 1000})
+    assert acct.settings.polymarket_balance_at
+    assert acct.polymarket_cash() == 10
+    acct.add_fill(
+        {
+            "market_ticker": order["market_ticker"],
+            "side": "no",
+            "action": "buy",
+            "qty": 20,
+            "price": 0.2,
+            "fee": 0.16,
+        }
+    )
+    assert acct.polymarket_cash() == round(10 - 4 - 0.16, 2)
+    t = size_ticket(order, acct.settings, 0.0, acct.polymarket_cash())
+    assert t["cost"] <= acct.polymarket_cash() + 1e-9
+    # Winning shares pay $1 each once settled.
+    acct.record_result(order["market_ticker"], "no")
+    assert acct.polymarket_cash() == round(10 - 4.16 + 20, 2)
+    # Kalshi tickets are unaffected by the Polymarket balance.
+    k = size_ticket(
+        order | {"market_ticker": "KXHIGHNY-26NOV21-B62.5", "venue": "kalshi"},
+        acct.settings,
+        0.0,
+        0.0,
+    )
+    assert "cash left in your Polymarket account" not in k["caps"]
+    # Re-entering the balance starts counting again from now.
+    acct.update_settings({"polymarket_balance": 50})
+    assert acct.polymarket_cash() == 50
