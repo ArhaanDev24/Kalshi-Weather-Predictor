@@ -105,3 +105,50 @@ def test_live_fetch_keeps_only_models_that_carry_weight():
     sd = _data({"gfs_seamless": 0.0, "ecmwf_ifs025": 0.2, "gem_seamless": 6.0})
     keep = v2.live_models(sd.hourly, sd.extremes, DAYS[-1])
     assert "gfs_seamless" in keep and "gem_seamless" not in keep
+
+
+def test_live_forecast_falls_back_to_saved_copy_on_daily_limit(tmp_path, monkeypatch):
+    """A restart after the free daily limit uses the last saved forecast instead of failing."""
+    import datetime as dt
+    import gzip
+    import json
+
+    from kwe import station_v2 as v2
+    from kwe.config import load_config
+    from kwe.live import station_model as sm
+
+    cfg = load_config()
+    monkeypatch.setattr(type(cfg), "path", lambda self, name: tmp_path / name)
+    body = {
+        "hourly": {
+            "time": ["2026-11-21T00:00", "2026-11-21T01:00"],
+            "temperature_2m_gfs_seamless": [5.0, 6.0],
+            "temperature_2m_icon_seamless": [5.5, None],
+        }
+    }
+    now = dt.datetime(2026, 11, 21, 10, tzinfo=dt.UTC)
+    params = {
+        "latitude": 40.0,
+        "longitude": -73.0,
+        "hourly": "temperature_2m",
+        "models": "gfs_seamless,icon_seamless",
+        "forecast_days": 3,
+        "timezone": "America/New_York",
+    }
+    from kwe.ingest.http import CachedClient
+
+    c = CachedClient(cfg, "om_station_live", 1.0)
+    old = c.cache_path(v2._live_slot(now - dt.timedelta(hours=4)), sm.FORECAST_URL, params)
+    old.parent.mkdir(parents=True)
+    with gzip.open(old, "wb") as f:
+        f.write(json.dumps(body).encode())
+
+    def limited(*a, **k):
+        raise sm.ForecastUnavailable("Open-Meteo: Daily API request limit exceeded.")
+
+    monkeypatch.setattr(sm, "_get", limited)
+    df = v2.fetch_forecast_now_hourly(
+        cfg, 40.0, -73.0, "America/New_York", ("gfs_seamless", "icon_seamless"), now
+    )
+    assert sorted(df["model"].unique().to_list()) == ["gfs_seamless", "icon_seamless"]
+    assert df.height == 3

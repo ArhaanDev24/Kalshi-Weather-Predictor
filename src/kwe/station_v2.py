@@ -20,6 +20,7 @@ reports count only once public (10 minutes); forecasts are those issued one (on 
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import json
 import math
 from dataclasses import dataclass
@@ -160,8 +161,12 @@ def fetch_hourly_history_live(
         try:
             frames.append(fetch_hourly_history(cfg, lat, lon, tz, b, e, combined=True))
         except sm.ForecastUnavailable as exc:
-            if "limit" in str(exc).lower():
+            limited = "limit" in str(exc).lower()
+            if limited and not frames:
                 raise
+            if limited:  # older blocks came from the cache: use them, retry the rest later
+                log.info("station_v2.history_partial", block=str(b), error=str(exc)[:80])
+                break
         b += dt.timedelta(days=BLOCK_DAYS)
     if not frames:
         raise sm.ForecastUnavailable("no model returned a forecast history")
@@ -555,10 +560,36 @@ def _station_units() -> dict[str, str]:
     return {c: ("F" if c.startswith("K") else "C") for c in d["city"].to_list()}
 
 
+LIVE_SLOT_HOURS = 3  # models run every 6 h; a forecast is reused for up to 3 h
+LIVE_FALLBACK_HOURS = 12  # when the daily limit is reached, a forecast up to 12 h old is used
+
+
+def _live_slot(now: dt.datetime) -> str:
+    return f"live/{now:%Y%m%d}_{now.hour // LIVE_SLOT_HOURS}"
+
+
+def _recent_live(client: CachedClient, params: dict[str, Any], now: dt.datetime) -> Any:
+    """The newest saved live forecast for these parameters within ``LIVE_FALLBACK_HOURS``."""
+    for back in range(0, LIVE_FALLBACK_HOURS + 1, LIVE_SLOT_HOURS):
+        path = client.cache_path(
+            _live_slot(now - dt.timedelta(hours=back)), sm.FORECAST_URL, params
+        )
+        if path.exists():
+            with gzip.open(path, "rb") as f:
+                return json.loads(f.read())
+    return None
+
+
 def fetch_forecast_now_hourly(
-    cfg: Config, lat: float, lon: float, tz: str, models: tuple[str, ...] | None = None
+    cfg: Config,
+    lat: float,
+    lon: float,
+    tz: str,
+    models: tuple[str, ...] | None = None,
+    now: dt.datetime | None = None,
 ) -> pl.DataFrame:
-    """Latest run's hourly forecast for today and the next two days, per model (never cached)."""
+    """Latest run's hourly forecast for today and the next two days, per model."""
+    now = now or dt.datetime.now(dt.UTC)
     client = CachedClient(cfg, "om_station_live", cfg.openmeteo.requests_per_second)
     wanted = tuple(models or MODEL_SETS[CHOSEN_MODELS])
     groups: list[tuple[str, ...]] = [wanted]
@@ -566,26 +597,28 @@ def fetch_forecast_now_hourly(
     try:
         while groups:
             group = groups.pop(0)
+            params = {
+                "latitude": round(lat, 4),
+                "longitude": round(lon, 4),
+                "hourly": "temperature_2m",
+                "models": ",".join(group),
+                "forecast_days": 3,
+                "timezone": tz,
+            }
             try:
-                d = sm._get(
-                    client,
-                    sm.FORECAST_URL,
-                    {
-                        "latitude": round(lat, 4),
-                        "longitude": round(lon, 4),
-                        "hourly": "temperature_2m",
-                        "models": ",".join(group),
-                        "forecast_days": 3,
-                        "timezone": tz,
-                    },
-                    partition="live",
-                    cache=False,
-                )
+                # Kept on disk per three-hour slot: a restart reuses it instead of asking again.
+                d = sm._get(client, sm.FORECAST_URL, params, partition=_live_slot(now))
             except sm.ForecastUnavailable as exc:
-                if "limit" in str(exc).lower() or len(group) == 1:
+                if "limit" in str(exc).lower():
+                    old = _recent_live(client, params, now)
+                    if old is None:
+                        raise
+                    d = old
+                elif len(group) == 1:
                     raise
-                groups = [(m,) for m in group] + groups
-                continue
+                else:
+                    groups = [(m,) for m in group] + groups
+                    continue
             h = d["hourly"]
             times = [dt.datetime.fromisoformat(t) for t in h["time"]]
             for model, vals in _columns(h, "temperature_2m", group).items():

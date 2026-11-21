@@ -179,7 +179,7 @@ class PolymarketLive:
             assert st.history is not None and st.obs is not None
             models = v2.live_models(st.history, sm.daily_extremes(st.obs, meta["tz"]), today)
             st.live = v2.fetch_forecast_now_hourly(
-                self.cfg, meta["lat"], meta["lon"], meta["tz"], models
+                self.cfg, meta["lat"], meta["lon"], meta["tz"], models, now
             )
             st.live_at = time.monotonic()
         local_today = sm.local_now(meta["tz"], now).date()
@@ -251,6 +251,7 @@ class PolymarketLive:
         order = sorted(by_station, key=lambda s: min(e.date for e in by_station[s]))
         workers = max(1, self.cfg.polymarket.workers)
         last_show = time.monotonic()
+        ok = failed = 0
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="kwe-pm") as pool:
             futs = {
                 pool.submit(self._price_station, icao, by_station[icao], now, say): icao
@@ -264,11 +265,17 @@ class PolymarketLive:
                     say(f"ERROR: Polymarket {icao}: {exc!r}"[:300])
                     continue
                 if out is None:
+                    failed += 1
                     continue
+                ok += 1
                 self.forecasts = [f for f in self.forecasts if f.city_id != icao] + out
                 if on_city is not None and out and time.monotonic() - last_show > 5:
                     on_city()
                     last_show = time.monotonic()
+        if ok:
+            self.forecast_note = None
+        elif failed and self.forecast_note is None:
+            self.forecast_note = f"no city could be priced ({failed} failed); see the log"
         if on_city is not None:
             on_city()
         live = {e.event_ticker for e in self.events}
@@ -295,7 +302,6 @@ class PolymarketLive:
         if todo:
             try:
                 st = self._station_data(icao, meta, now)
-                self.forecast_note = None
             except sm.ForecastUnavailable as exc:
                 self.forecast_note = str(exc)
                 say(f"ERROR: {evs[0].city}: forecast unavailable ({exc}); keeping last prices")

@@ -597,6 +597,15 @@ function renderPicks(st, tix) {
   const kinds = st.polymarket_bets || [];
   $("pm-picks-sub").textContent = `${picks.length} pick${picks.length === 1 ? "" : "s"} · ${kinds.length === 2 ? "daily highs and lows" : kinds.length ? "daily lows" : "tickets off"} · sorted by expected profit · prices refresh every 30 s`;
   const pmPriced = (st.events || []).filter((e) => e.venue === "polymarket").length;
+  if (!pmPriced && st.polymarket_note) {
+    const n = st.polymarket_note;
+    const reset = new Date(); reset.setUTCHours(24, 0, 0, 0);
+    const why = /limit/i.test(n)
+      ? `The free weather service (Open-Meteo) says this network has used today's request limit, so city forecasts can't be fetched. It resets at ${reset.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} your time (midnight UTC); the app retries by itself every 30 minutes. Restarting the app does not help and uses more of the limit.`
+      : `City forecasts could not be fetched: ${esc(n)}. The app retries by itself every 30 minutes.`;
+    $("pm-picks").innerHTML = `<div class="empty neg">${why}</div>`;
+    return;
+  }
   if (!picks.length && (st.polymarket_events === 0 || pmPriced < Math.min(st.polymarket_events || 0, 1))) {
     $("pm-picks").innerHTML = `<div class="empty">Loading Polymarket: finding markets and fetching each city's weather (usually under a minute)…</div>`;
     return;
