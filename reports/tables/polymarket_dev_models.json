@@ -1,0 +1,649 @@
+{
+ "period": [
+  "2026-03-01",
+  "2026-10-22"
+ ],
+ "sets": {
+  "base4": [
+   "gfs_seamless",
+   "ecmwf_ifs025",
+   "icon_seamless",
+   "gem_seamless"
+  ],
+  "extended": [
+   "gfs_seamless",
+   "ecmwf_ifs025",
+   "icon_seamless",
+   "gem_seamless",
+   "ecmwf_aifs025",
+   "gfs_graphcast025",
+   "jma_seamless",
+   "ukmo_seamless",
+   "meteofrance_seamless",
+   "kma_seamless"
+  ]
+ },
+ "stations": 54,
+ "rows": 126856,
+ "pooled": {
+  "base4": 1.2631,
+  "extended": 1.2444
+ },
+ "by_kind": {
+  "low": {
+   "base4": 0.9814,
+   "extended": 0.9704
+  },
+  "high": {
+   "base4": 1.5447,
+   "extended": 1.5183
+  }
+ },
+ "available_models": {
+  "CYYZ": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "DNMM": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "EDDM": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "EFHK": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "EGLC": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "EHAM": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "EPWA": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "FACT": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KATL": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KAUS": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KBKF": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KDAL": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KDEN": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KHOU": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KLAX": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KLGA": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KMIA": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KORD": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KSEA": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "KSFO": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "LEMD": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "LFPB": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "LFPG": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "LIMC": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "LLBG": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "LTAC": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "LTFM": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "MMMX": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "MPMG": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "NZWN": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "OEJN": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "OPKC": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "RCSS": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "RJTT": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "RKPK": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "RKSI": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "RPLL": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "SAEZ": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "SBGR": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "UUWW": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "VHHH": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "VILK": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "WIHH": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "WMKK": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "WSSS": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZBAA": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZGGG": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZGSZ": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZHCC": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZHHH": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZSJN": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZSPD": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZSQD": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZUCK": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ],
+  "ZUUU": [
+   "ecmwf_ifs025",
+   "gem_seamless",
+   "gfs_graphcast025",
+   "gfs_seamless",
+   "icon_seamless",
+   "jma_seamless",
+   "kma_seamless",
+   "meteofrance_seamless",
+   "ukmo_seamless"
+  ]
+ }
+}

@@ -59,7 +59,7 @@ EXTRA_MODELS = (
     "kma_seamless",
 )
 MODEL_SETS = {"base4": tuple(sm.MODELS), "extended": tuple(sm.MODELS) + EXTRA_MODELS}
-CHOSEN_MODELS = "base4"  # set from the D-041 development scores
+CHOSEN_MODELS = "extended"  # set from the D-041 development scores
 LIVE_MIN_WEIGHT = 0.05  # live: only fetch models carrying at least this skill weight
 
 

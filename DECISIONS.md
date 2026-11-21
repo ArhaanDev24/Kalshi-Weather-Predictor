@@ -621,3 +621,9 @@ on lows (0.11-0.39 model, 0.85-0.89 market). Thresholds chosen on training: high
 Decision, per the plan (nothing changed after the test): the fitted blend and thresholds are
 used live. Lows stay the default ticket kind; highs tickets are available with
 ``--polymarket-bets all`` and are judged on the forward test from 21 November (D-037).
+
+**D-041 outcome (2026-11-21).** 54 stations, 1 March - 22 October 2026, weather outcomes only.
+ECMWF AIFS was not served for any station and was skipped; the other five extra models were.
+Pooled log loss: base four 1.2631, extended 1.2444 (lows 0.9814 -> 0.9704, highs 1.5447 ->
+1.5183). Lower, so ``CHOSEN_MODELS = "extended"`` is adopted. Note: the D-042 blend was fitted on
+base-four model probabilities and is not refitted (no change after its test).
