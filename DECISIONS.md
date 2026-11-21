@@ -627,3 +627,8 @@ ECMWF AIFS was not served for any station and was skipped; the other five extra 
 Pooled log loss: base four 1.2631, extended 1.2444 (lows 0.9814 -> 0.9704, highs 1.5447 ->
 1.5183). Lower, so ``CHOSEN_MODELS = "extended"`` is adopted. Note: the D-042 blend was fitted on
 base-four model probabilities and is not refitted (no change after its test).
+Third look at 23 October - 19 November (logged; D-039 strategy with the Kalshi blend, as in
+``polymarket_check_v2_base4.json``): model log loss 1.266 -> 1.245 (highs 1.331 -> 1.306, lows
+0.805 -> 0.815); market 0.893. Strategy lows +15.0c [+12.7, +19.0] -> +13.6c [+9.1, +20.0]
+(509 trades); highs -4.0c -> -5.0c. No better against Polymarket's prices; within noise for
+lows. Per the plan nothing is changed after the test; the forward test from 21 November decides.
