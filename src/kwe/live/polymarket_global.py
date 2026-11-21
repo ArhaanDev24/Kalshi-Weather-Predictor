@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -219,8 +220,13 @@ class StationDirectory:
         self.cfg = cfg
         self.path = path
         self.data: dict[str, dict[str, Any]] = json.loads(path.read_text()) if path.exists() else {}
+        self._lock = threading.Lock()  # stations load in parallel
 
     def get(self, icao: str, client: httpx.Client) -> dict[str, Any] | None:
+        with self._lock:
+            return self._get(icao, client)
+
+    def _get(self, icao: str, client: httpx.Client) -> dict[str, Any] | None:
         if icao in self.data:
             return self.data[icao]
         ids = [icao, icao[1:]] if icao.startswith("K") and len(icao) == 4 else [icao]

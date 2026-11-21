@@ -195,6 +195,8 @@ class Watcher:
         self.quotes: dict[str, dict[str, Any]] = {}
         self._last_settle = float("-inf")
         self._pm_asof: dt.datetime | None = None
+        self._pm_thread = False  # True once Polymarket runs on its own thread (``loop``)
+        self._books_lock = threading.RLock()  # both threads refresh the books
         self.client = client or KalshiClient(cfg)
         self.forecasts: list[EventForecast] = []
         self.model_asof: dt.datetime | None = None
@@ -230,6 +232,7 @@ class Watcher:
             "track_record": self.track,
             "polymarket_record": load_polymarket_record(),
             "polymarket_other": [],
+            "polymarket_events": None if self.poly is None else 0,
             "polymarket_bets": list(self.cfg.polymarket.bet_kinds),
             "polymarket_check": load_polymarket_check(),
             "polymarket_note": None,
@@ -255,20 +258,41 @@ class Watcher:
             for n in notes:
                 self.say(f"note: {n}")
             self.say(f"model: {city.name}: priced {len(forecasts)} open event(s)")
-            if len(self.cfg.cities) > 1 or self.poly is not None:
+            if len(self.cfg.cities) > 1:
                 self.refresh_books(dt.datetime.now(dt.UTC))
-        pm_stale = self._pm_asof is None or (now - self._pm_asof).total_seconds() >= (
+        if self.poly is not None and not self._pm_thread:
+            self.refresh_polymarket(now)
+        self.model_asof = now
+
+    def refresh_polymarket(self, now: dt.datetime) -> None:
+        """Re-list Polymarket and refit its stations if stale (independent of Kalshi)."""
+        assert self.poly is not None
+        stale = self._pm_asof is None or (now - self._pm_asof).total_seconds() >= (
             self.cfg.polymarket.model_refresh_min * 60.0
         )
-        if self.poly is not None and pm_stale:
-            self._pm_asof = now
-            self.poly.refresh_model(
-                self.strat,
-                now,
-                self.say,
-                on_city=lambda: self.refresh_books(dt.datetime.now(dt.UTC)),
-            )
-        self.model_asof = now
+        if not stale:
+            return
+        self._pm_asof = now
+        self.poly.refresh_model(
+            self.strat,
+            now,
+            self.say,
+            on_city=lambda: self.refresh_books(dt.datetime.now(dt.UTC)),
+            on_listed=lambda: self._publish(
+                polymarket_events=len(self.poly.events) if self.poly else 0,
+                polymarket_other=self.poly.other if self.poly else [],
+            ),
+        )
+
+    def poly_loop(self) -> None:
+        """Polymarket's own cycle, so its markets appear without waiting for Kalshi."""
+        while not self.stop.is_set():
+            try:
+                self.refresh_polymarket(dt.datetime.now(dt.UTC))
+            except Exception as exc:
+                log.warning("watch.poly_error", error=repr(exc))
+                self.say(f"ERROR: Polymarket: {exc!r}"[:300])
+            self.stop.wait(30.0)
 
     def _event_view(
         self,
@@ -332,6 +356,10 @@ class Watcher:
         } | extra
 
     def refresh_books(self, now: dt.datetime) -> None:
+        with self._books_lock:
+            self._refresh_books(now)
+
+    def _refresh_books(self, now: dt.datetime) -> None:
         events: list[dict[str, Any]] = []
         all_books: list[dict[str, Any]] = []
         all_orders: list[dict[str, Any]] = []
@@ -450,6 +478,9 @@ class Watcher:
         self.refresh_books(dt.datetime.now(dt.UTC) if stale else now)
 
     def loop(self) -> None:
+        if self.poly is not None:
+            self._pm_thread = True
+            threading.Thread(target=self.poly_loop, name="kwe-poly", daemon=True).start()
         while not self.stop.is_set():
             t0 = time.monotonic()
             try:

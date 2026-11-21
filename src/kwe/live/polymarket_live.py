@@ -18,6 +18,7 @@ import datetime as dt
 import json
 import math
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -165,7 +166,7 @@ class PolymarketLive:
             )
             st.obs_at = time.monotonic()
         if st.history is None or st.history_day != today:
-            st.history = v2.fetch_hourly_history(
+            st.history = v2.fetch_hourly_history_live(
                 self.cfg,
                 meta["lat"],
                 meta["lon"],
@@ -228,100 +229,131 @@ class PolymarketLive:
         }
 
     def refresh_model(
-        self, strat: Strategy, now: dt.datetime, say: Any, on_city: Any = None
+        self,
+        strat: Strategy,
+        now: dt.datetime,
+        say: Any,
+        on_city: Any = None,
+        on_listed: Any = None,
     ) -> None:
         """Re-list markets, refresh each station's data and forecast every event."""
         try:
             self.refresh_markets(now, say)
         except Exception as exc:
             say(f"ERROR: Polymarket listing failed: {exc!r}"[:300])
+        if on_listed is not None:
+            on_listed()
         by_station: dict[str, list[WeatherEvent]] = {}
         for e in self.events:
             by_station.setdefault(e.station, []).append(e)
-        # Stations with the soonest events first, so today's markets appear first.
+        # Stations with the soonest events first, so today's markets appear first; several
+        # stations load at once (each is a few network requests), results shown as they come.
         order = sorted(by_station, key=lambda s: min(e.date for e in by_station[s]))
-        for icao in order:
-            evs = by_station[icao]
-            meta = self.stations.get(icao, self.http)
-            if meta is None:
-                say(f"note: Polymarket {evs[0].city}: no coordinates for {icao}, skipped")
-                continue
-            city = station_city(evs[0].city, meta, icao)
-            todo = []
-            for e in evs:
-                did = current_decision(self.cfg, city, e.date, now, force=True)
-                if did is not None:
-                    todo.append((e, did))
-            out: list[EventForecast] = []
-            if todo:
+        workers = max(1, self.cfg.polymarket.workers)
+        last_show = time.monotonic()
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="kwe-pm") as pool:
+            futs = {
+                pool.submit(self._price_station, icao, by_station[icao], now, say): icao
+                for icao in order
+            }
+            for fut in as_completed(futs):
+                icao = futs[fut]
                 try:
-                    st = self._station_data(icao, meta, now)
-                    self.forecast_note = None
-                except sm.ForecastUnavailable as exc:
-                    self.forecast_note = str(exc)
-                    say(f"ERROR: {evs[0].city}: forecast unavailable ({exc}); keeping last prices")
-                    continue
+                    out = fut.result()
                 except Exception as exc:
-                    say(f"ERROR: Polymarket {evs[0].city}: {exc!r}"[:300])
+                    say(f"ERROR: Polymarket {icao}: {exc!r}"[:300])
                     continue
-                for e, did in todo:
-                    got = self.forecast_event(e, st, meta, now)
-                    if got is None:
-                        say(f"note: {e.event_ticker}: not enough history to calibrate")
-                        continue
-                    pmf, info = got
-                    rows = [
-                        {
-                            "market_ticker": b.ticker,
-                            "event_ticker": e.event_ticker,
-                            "lower_f": b.lower,
-                            "upper_f": b.upper,
-                            "strike_type": _strike(b.lower, b.upper),
-                            "yes_token": b.yes_token,
-                            "label": b.label,
-                            "date": e.date,
-                            "url": f"https://polymarket.com/event/{e.slug}/{b.slug}"
-                            if b.slug
-                            else f"https://polymarket.com/event/{e.slug}",
-                        }
-                        for b in e.buckets
-                    ]
-                    self.meta[e.event_ticker] = {
-                        "slug": e.slug,
-                        "fees_enabled": e.fees_enabled,
-                        "station": icao,
-                        "station_name": meta.get("name"),
-                        "tz": meta.get("tz"),
-                        "city": e.city,
-                        "kind": e.kind,
-                        "unit": e.unit,
-                        "model": info,
-                        "track": self.validation.get(f"{icao}|{e.kind}"),
-                    }
-                    out.append(
-                        EventForecast(
-                            city_id=icao,
-                            event_ticker=e.event_ticker,
-                            date=e.date,
-                            decision_id=did,
-                            rows=rows,
-                            p_model=[pmf.prob(b.lower, b.upper) for b in e.buckets],
-                            asof=now,
-                            pmf_mean=float(pmf.mean()),
-                            pmf_std=float(pmf.std()),
-                            obs_max=info["observed"],
-                            inputs={"ens_mean": info["forecast"], "ens_n": len(sm.MODELS)},
-                            pmf=pmf,
-                        )
-                    )
-            self.forecasts = [f for f in self.forecasts if f.city_id != icao] + out
-            if on_city is not None and out:
-                on_city()
+                if out is None:
+                    continue
+                self.forecasts = [f for f in self.forecasts if f.city_id != icao] + out
+                if on_city is not None and out and time.monotonic() - last_show > 5:
+                    on_city()
+                    last_show = time.monotonic()
+        if on_city is not None:
+            on_city()
         live = {e.event_ticker for e in self.events}
         self.forecasts = [f for f in self.forecasts if f.event_ticker in live]
         if self.registry:
             self.registry_path.write_text(json.dumps(self.registry))
         say(f"model: Polymarket: priced {len(self.forecasts)} event(s)")
+
+    def _price_station(
+        self, icao: str, evs: list[WeatherEvent], now: dt.datetime, say: Any
+    ) -> list[EventForecast] | None:
+        """Forecasts for one station's events (None: keep its last ones)."""
+        meta = self.stations.get(icao, self.http)
+        if meta is None:
+            say(f"note: Polymarket {evs[0].city}: no coordinates for {icao}, skipped")
+            return None
+        city = station_city(evs[0].city, meta, icao)
+        todo = []
+        for e in evs:
+            did = current_decision(self.cfg, city, e.date, now, force=True)
+            if did is not None:
+                todo.append((e, did))
+        out: list[EventForecast] = []
+        if todo:
+            try:
+                st = self._station_data(icao, meta, now)
+                self.forecast_note = None
+            except sm.ForecastUnavailable as exc:
+                self.forecast_note = str(exc)
+                say(f"ERROR: {evs[0].city}: forecast unavailable ({exc}); keeping last prices")
+                return None
+            except Exception as exc:
+                say(f"ERROR: Polymarket {evs[0].city}: {exc!r}"[:300])
+                return None
+            for e, did in todo:
+                got = self.forecast_event(e, st, meta, now)
+                if got is None:
+                    say(f"note: {e.event_ticker}: not enough history to calibrate")
+                    continue
+                pmf, info = got
+                rows = [
+                    {
+                        "market_ticker": b.ticker,
+                        "event_ticker": e.event_ticker,
+                        "lower_f": b.lower,
+                        "upper_f": b.upper,
+                        "strike_type": _strike(b.lower, b.upper),
+                        "yes_token": b.yes_token,
+                        "label": b.label,
+                        "date": e.date,
+                        "url": f"https://polymarket.com/event/{e.slug}/{b.slug}"
+                        if b.slug
+                        else f"https://polymarket.com/event/{e.slug}",
+                    }
+                    for b in e.buckets
+                ]
+                self.meta[e.event_ticker] = {
+                    "slug": e.slug,
+                    "fees_enabled": e.fees_enabled,
+                    "station": icao,
+                    "station_name": meta.get("name"),
+                    "tz": meta.get("tz"),
+                    "city": e.city,
+                    "kind": e.kind,
+                    "unit": e.unit,
+                    "model": info,
+                    "track": self.validation.get(f"{icao}|{e.kind}"),
+                }
+                out.append(
+                    EventForecast(
+                        city_id=icao,
+                        event_ticker=e.event_ticker,
+                        date=e.date,
+                        decision_id=did,
+                        rows=rows,
+                        p_model=[pmf.prob(b.lower, b.upper) for b in e.buckets],
+                        asof=now,
+                        pmf_mean=float(pmf.mean()),
+                        pmf_std=float(pmf.std()),
+                        obs_max=info["observed"],
+                        inputs={"ens_mean": info["forecast"], "ens_n": len(sm.MODELS)},
+                        pmf=pmf,
+                    )
+                )
+        return out
 
     # ------------------------------------------------------------------ book cycle
     def books(self, tokens: list[str]) -> dict[str, dict[str, Any]]:

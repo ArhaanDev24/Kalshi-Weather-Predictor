@@ -63,6 +63,13 @@ CHOSEN_MODELS = "extended"  # set from the D-041 development scores
 LIVE_MIN_WEIGHT = 0.05  # live: only fetch models carrying at least this skill weight
 
 
+def _columns(h: dict[str, Any], var: str, models: tuple[str, ...]) -> dict[str, list[Any]]:
+    """Per-model value lists of one hourly variable (Open-Meteo suffixes them when several)."""
+    if len(models) == 1:
+        return {models[0]: h.get(var) or []}
+    return {m: h.get(f"{var}_{m}") or [] for m in models}
+
+
 def fetch_hourly_history(
     cfg: Config,
     lat: float,
@@ -71,16 +78,22 @@ def fetch_hourly_history(
     start: dt.date,
     end: dt.date,
     models: tuple[str, ...] | None = None,
+    *,
+    combined: bool = False,
 ) -> pl.DataFrame:
     """Hourly 2 m temperature forecasts issued one and two days ahead, per model (local time).
 
     A model the service cannot provide for this place or period is skipped (logged); a daily
     request limit stops the whole fetch, since every later model would fail the same way.
+    ``combined`` asks for every model in one request (live use: one call instead of ten).
     """
     client = CachedClient(cfg, "om_station_hourly", cfg.openmeteo.requests_per_second)
+    wanted = tuple(models or MODEL_SETS[CHOSEN_MODELS])
+    groups: list[tuple[str, ...]] = [wanted] if combined else [(m,) for m in wanted]
     frames = []
     try:
-        for model in models or MODEL_SETS[CHOSEN_MODELS]:
+        while groups:
+            group = groups.pop(0)
             try:
                 d = sm._get(
                     client,
@@ -89,7 +102,7 @@ def fetch_hourly_history(
                         "latitude": round(lat, 4),
                         "longitude": round(lon, 4),
                         "hourly": "temperature_2m_previous_day1,temperature_2m_previous_day2",
-                        "models": model,
+                        "models": ",".join(group),
                         "start_date": start.isoformat(),
                         "end_date": end.isoformat(),
                         "timezone": tz,
@@ -99,21 +112,24 @@ def fetch_hourly_history(
             except sm.ForecastUnavailable as exc:
                 if "limit" in str(exc).lower():
                     raise
-                log.info("station_v2.model_skipped", model=model, error=str(exc)[:120])
+                if len(group) > 1:  # one model the service lacks: ask for each separately
+                    groups = [(m,) for m in group] + groups
+                    continue
+                log.info("station_v2.model_skipped", model=group[0], error=str(exc)[:120])
                 continue
             h = d.get("hourly") or {}
             times = [dt.datetime.fromisoformat(t) for t in h.get("time", [])]
             for lead in (1, 2):
-                vals = h.get(f"temperature_2m_previous_day{lead}") or []
-                if not any(v is not None for v in vals):
-                    continue
-                frames.append(
-                    pl.DataFrame(
-                        {"local": times, "temp_c": vals},
-                        schema={"local": pl.Datetime("us"), "temp_c": pl.Float64},
-                        strict=False,
-                    ).with_columns(model=pl.lit(model), lead=pl.lit(lead, pl.Int32))
-                )
+                for model, vals in _columns(h, f"temperature_2m_previous_day{lead}", group).items():
+                    if not any(v is not None for v in vals):
+                        continue
+                    frames.append(
+                        pl.DataFrame(
+                            {"local": times, "temp_c": vals},
+                            schema={"local": pl.Datetime("us"), "temp_c": pl.Float64},
+                            strict=False,
+                        ).with_columns(model=pl.lit(model), lead=pl.lit(lead, pl.Int32))
+                    )
     finally:
         client.close()
     if not frames:
@@ -123,6 +139,34 @@ def fetch_hourly_history(
         .drop_nulls("temp_c")
         .with_columns(date=pl.col("local").dt.date(), hour=pl.col("local").dt.hour())
     )
+
+
+BLOCK_DAYS = 14  # Open-Meteo counts a request of up to two weeks as one call
+
+
+def fetch_hourly_history_live(
+    cfg: Config, lat: float, lon: float, tz: str, start: dt.date, end: dt.date
+) -> pl.DataFrame:
+    """``fetch_hourly_history`` in fixed two-week blocks, all models per request.
+
+    Blocks are aligned to the calendar, so a finished block has the same request every day
+    and comes from the disk cache: after the first start only the latest block is fetched.
+    """
+    first = dt.date.fromordinal(start.toordinal() - start.toordinal() % BLOCK_DAYS)
+    frames = []
+    b = first
+    while b <= end:
+        e = min(b + dt.timedelta(days=BLOCK_DAYS - 1), end)
+        try:
+            frames.append(fetch_hourly_history(cfg, lat, lon, tz, b, e, combined=True))
+        except sm.ForecastUnavailable as exc:
+            if "limit" in str(exc).lower():
+                raise
+        b += dt.timedelta(days=BLOCK_DAYS)
+    if not frames:
+        raise sm.ForecastUnavailable("no model returned a forecast history")
+    out = pl.concat(frames)
+    return out.filter((pl.col("date") >= start) & (pl.col("date") <= end))
 
 
 @dataclass
@@ -516,34 +560,42 @@ def fetch_forecast_now_hourly(
 ) -> pl.DataFrame:
     """Latest run's hourly forecast for today and the next two days, per model (never cached)."""
     client = CachedClient(cfg, "om_station_live", cfg.openmeteo.requests_per_second)
+    wanted = tuple(models or MODEL_SETS[CHOSEN_MODELS])
+    groups: list[tuple[str, ...]] = [wanted]
     frames = []
     try:
-        for model in models or MODEL_SETS[CHOSEN_MODELS]:
-            d = sm._get(
-                client,
-                sm.FORECAST_URL,
-                {
-                    "latitude": round(lat, 4),
-                    "longitude": round(lon, 4),
-                    "hourly": "temperature_2m",
-                    "models": model,
-                    "forecast_days": 3,
-                    "timezone": tz,
-                },
-                partition="live",
-                cache=False,
-            )
-            h = d["hourly"]
-            frames.append(
-                pl.DataFrame(
+        while groups:
+            group = groups.pop(0)
+            try:
+                d = sm._get(
+                    client,
+                    sm.FORECAST_URL,
                     {
-                        "local": [dt.datetime.fromisoformat(t) for t in h["time"]],
-                        "temp_c": h.get("temperature_2m") or [],
+                        "latitude": round(lat, 4),
+                        "longitude": round(lon, 4),
+                        "hourly": "temperature_2m",
+                        "models": ",".join(group),
+                        "forecast_days": 3,
+                        "timezone": tz,
                     },
-                    schema={"local": pl.Datetime("us"), "temp_c": pl.Float64},
-                    strict=False,
-                ).with_columns(model=pl.lit(model))
-            )
+                    partition="live",
+                    cache=False,
+                )
+            except sm.ForecastUnavailable as exc:
+                if "limit" in str(exc).lower() or len(group) == 1:
+                    raise
+                groups = [(m,) for m in group] + groups
+                continue
+            h = d["hourly"]
+            times = [dt.datetime.fromisoformat(t) for t in h["time"]]
+            for model, vals in _columns(h, "temperature_2m", group).items():
+                frames.append(
+                    pl.DataFrame(
+                        {"local": times, "temp_c": vals},
+                        schema={"local": pl.Datetime("us"), "temp_c": pl.Float64},
+                        strict=False,
+                    ).with_columns(model=pl.lit(model))
+                )
     finally:
         client.close()
     return (

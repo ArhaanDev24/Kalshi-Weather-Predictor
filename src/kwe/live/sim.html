@@ -596,8 +596,18 @@ function renderPicks(st, tix) {
   $("pm-picks-wrap").hidden = st.polymarket_events == null;
   const kinds = st.polymarket_bets || [];
   $("pm-picks-sub").textContent = `${picks.length} pick${picks.length === 1 ? "" : "s"} · ${kinds.length === 2 ? "daily highs and lows" : kinds.length ? "daily lows" : "tickets off"} · sorted by expected profit · prices refresh every 30 s`;
+  const pmPriced = (st.events || []).filter((e) => e.venue === "polymarket").length;
+  if (!picks.length && (st.polymarket_events === 0 || pmPriced < Math.min(st.polymarket_events || 0, 1))) {
+    $("pm-picks").innerHTML = `<div class="empty">Loading Polymarket: finding markets and fetching each city's weather (usually under a minute)…</div>`;
+    return;
+  }
+  const blocked = (st.orders || []).filter((o) => o.venue === "polymarket").length - picks.length;
+  if (!picks.length && blocked > 0) {
+    $("pm-picks").innerHTML = `<div class="empty">${blocked} Polymarket bet${blocked === 1 ? "" : "s"} found, but your budget leaves no room (max per bet / per day in Settings).</div>`;
+    return;
+  }
   if (!picks.length) {
-    $("pm-picks").innerHTML = `<div class="empty">No Polymarket bet clears the 3¢ edge at current prices${kinds.length === 1 ? " (tickets are for daily lows; start with --polymarket-bets all to include highs)" : ""}. Picks appear here the moment one does.</div>`;
+    $("pm-picks").innerHTML = `<div class="empty">Priced ${pmPriced} of ${st.polymarket_events} Polymarket events so far. No Polymarket bet clears its required edge at current prices${kinds.length === 1 ? " (tickets are for daily lows; start with --polymarket-bets all to include highs)" : ""}. Picks appear here the moment one does.</div>`;
     return;
   }
   $("pm-picks").innerHTML = `<table><thead><tr>
