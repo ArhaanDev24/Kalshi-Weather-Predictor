@@ -1,7 +1,7 @@
 {
-  "orders": 24,
+  "orders": 25,
   "settled_orders": 18,
-  "open_orders": 6,
+  "open_orders": 7,
   "live": {
     "pnl": 70.36,
     "cost": 342.64000000000004,
