@@ -1,8 +1,8 @@
 # Paper trading vs backtest
 
-Orders logged: 60; settled: 56; still open: 4.
+Orders logged: 62; settled: 59; still open: 3.
 
-- Live paper P&L: $-59.73 on $1653.73 deployed
-- Hit rate: 35.7%
-- Edge per contract: predicted +0.060, realised -0.018
+- Live paper P&L: $-52.84 on $1666.84 deployed
+- Hit rate: 37.3%
+- Edge per contract: predicted +0.060, realised -0.015
 - Backtest (holdout) realised edge per contract: +0.058
