@@ -1,13 +1,13 @@
 {
-  "orders": 64,
-  "settled_orders": 59,
+  "orders": 66,
+  "settled_orders": 61,
   "open_orders": 5,
   "live": {
-    "pnl": -52.839999999999975,
-    "cost": 1666.8400000000001,
-    "hit_rate": 0.3728813559322034,
-    "predicted_edge_per_contract": 0.05988276208578555,
-    "realised_edge_per_contract": -0.015432242990654198
+    "pnl": -47.339999999999975,
+    "cost": 1675.3400000000001,
+    "hit_rate": 0.39344262295081966,
+    "predicted_edge_per_contract": 0.059795024645305846,
+    "realised_edge_per_contract": -0.013769633507853396
   },
   "by_timing": {
     "on_time": {
@@ -15,8 +15,8 @@
       "realised_edge_per_contract": -0.3775187969924812
     },
     "late": {
-      "orders": 55,
-      "realised_edge_per_contract": -0.0007991491947736196
+      "orders": 57,
+      "realised_edge_per_contract": 0.0008683812405446349
     }
   },
   "backtest_holdout": {
@@ -24,5 +24,5 @@
     "realised_edge_per_contract": 0.05820843980298485,
     "hit_rate": 0.6436107854630715
   },
-  "edge_decay_per_contract": -0.07364068279363906
+  "edge_decay_per_contract": -0.07197807331083825
 }
