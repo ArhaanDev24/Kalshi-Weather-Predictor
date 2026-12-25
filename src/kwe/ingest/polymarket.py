@@ -4,8 +4,10 @@ Three public endpoints are used (DECISIONS D-035):
 
 * Gamma ``/events/keyset?series_id=..``: every event of a city series with its bucket markets,
   their YES token ids, final prices (the resolved winner) and fee flags;
-* CLOB ``/prices-history?market=<token>&fidelity=1``: the 1-minute order-book **midpoint** of
-  each bucket over its life (no historical bid/ask exists);
+* Data API ``/v2/prices-history?token_id=<token>``: the order-book **midpoint** of each bucket
+  (no historical bid/ask exists). It replaced CLOB ``/prices-history``, removed on 11 December
+  2026, and keeps 1-minute points for about a week and 5-minute points for about 60 days;
+  the paper's 1-minute histories were downloaded before that;
 * CLOB ``/book`` (live only): the current bids and asks, used by the live page.
 
 Only ex-ante metadata (bucket bounds, creation time) and point-in-time midpoints are used as
@@ -36,7 +38,7 @@ MONTHS = {
     )
 }
 _TITLE = re.compile(r"on ([A-Za-z]+)\.? (\d{1,2})(?:, (\d{4}))?\?", re.I)
-_RANGE = re.compile(r"(-?\d+)\s*[-–]\s*(-?\d+)\s*°?F", re.I)
+_RANGE = re.compile(r"(-?\d+)\s*(?:°?F\s+to|[-–])\s*(-?\d+)\s*°?F", re.I)
 _BELOW = re.compile(r"(-?\d+)\s*°?F or (?:below|lower|less)", re.I)
 _ABOVE = re.compile(r"(-?\d+)\s*°?F or (?:higher|above|more)", re.I)
 
@@ -72,18 +74,30 @@ class PolymarketClient:
     def price_history(
         self, token: str, start: dt.datetime, end: dt.datetime
     ) -> list[dict[str, Any]]:
-        """1-minute midpoints of one YES token between ``start`` and ``end`` (cached if closed)."""
+        """Midpoints ``{"t", "p"}`` of one YES token in a window (cached once it is closed).
+
+        1-minute points where the service still has them, else 5-minute. A served point is the
+        first price seen in ``[timestamp, timestamp + resolution)``; ``t`` is the END of that
+        window, so using points with ``t <= as_of`` can never look ahead. The settlement payout
+        that ends a resolved market's series (resolution 0) is dropped: it is the outcome.
+        """
         a = int(start.timestamp())
         b = min(int(end.timestamp()), a + MAX_HISTORY_SECONDS)
-        closed = end < dt.datetime.now(dt.UTC) - dt.timedelta(hours=6)
+        now = dt.datetime.now(dt.UTC)
+        closed = end < now - dt.timedelta(hours=6)
+        width = 60 if now - start < dt.timedelta(days=6) else 300
         d = self.http.get_json(
-            f"{self.pm.clob_url}/prices-history",
-            {"market": token, "startTs": a, "endTs": b, "fidelity": 1},
+            f"{self.pm.data_url}/v2/prices-history",
+            {"token_id": token, "start": a, "end": b, "bucket_seconds": width},
             partition=f"prices/{token[-3:]}",
             refresh=not closed,
             cache=closed,
         )
-        return list(d.get("history") or [])
+        return [
+            {"t": int(x["timestamp"]) + int(x["resolution_seconds"]), "p": float(x["price"])}
+            for x in d.get("data") or []
+            if int(x["resolution_seconds"]) > 0
+        ]
 
     def book(self, token: str) -> dict[str, Any]:
         """Live order book for one token (never cached)."""
@@ -97,6 +111,18 @@ class PolymarketClient:
 
 
 # --------------------------------------------------------------------------- parsing
+def is_resolved(market: dict[str, Any]) -> bool:
+    """Final outcome known: UMA-resolved, or (Protocol V2, December 2026) closed and resolved
+    automatically, for which Gamma leaves ``umaResolutionStatus`` empty."""
+    if market.get("umaResolutionStatus") == "resolved":
+        return True
+    return bool(
+        market.get("closed")
+        and market.get("automaticallyResolved")
+        and market.get("umaResolutionStatus") is None
+    )
+
+
 def parse_bucket(label: str) -> tuple[int | None, int | None]:
     """'75–76°F' -> (75, 76); '74°F or below' -> (None, 74); '85°F or higher' -> (85, None)."""
     if m := _BELOW.search(label):
@@ -183,7 +209,7 @@ def event_rows(
                 notes.append(f"{slug}: market {m.get('id')} has no YES/NO token pair")
                 continue
             result = None
-            if closed and m.get("umaResolutionStatus") == "resolved" and len(prices) == 2:
+            if closed and is_resolved(m) and len(prices) == 2:
                 result = "yes" if float(prices[0]) > 0.5 else "no"
                 winners += result == "yes"
             fees_on = bool(m.get("feesEnabled"))

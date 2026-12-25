@@ -650,3 +650,25 @@ sampled now (25 December) and the half-spread around the midpoint summarised by 
 buckets and snapshots that pass the same usability filter. This is descriptive: one sample
 cannot correct the backtests, but it shows whether 2 cents is plausible.
 Results are reported whatever they are; nothing is changed after seeing them.
+
+**D-043 correction (same day, before results).** The 2-cent half-spread was measured once, on 17
+November 2026: half the median spread of 10-90-cent buckets, for daily highs in the six D-035
+cities. It was never measured for daily lows or for the other cities, to which D-036 to D-042
+extended it. The sample below covers both.
+
+**D-043 deviations, all forced by changes at Polymarket and recorded before any result.**
+* CLOB ``/prices-history`` was removed on 11 December 2026. Its replacement keeps 1-minute points
+  for about a week and 5-minute points for about 60 days, so older quotes are 5-minute. A point is
+  the first price of its window and is used only after the window ends; the final payout that
+  closes a resolved series is dropped.
+* The weather taker fee fell from 0.05 to 0.01 on 20 November 2026 at 23:59 UTC; the fee in force
+  at each decision is charged. (Earlier windows, before the cut, are unaffected.)
+* Since 25 November (three stations) and 3 December (all) markets run on Protocol V2, whose
+  records carry no UMA status: an outcome counts as final when the market is closed and resolved
+  automatically. Since 19 December US buckets are written "34 F to 35 F"; the parser now reads
+  both forms. Both had silently hidden markets, in the live page too.
+
+**D-042 correction (2026-12-25).** The outcome note above quoted the regressions' intercepts as
+model weights. The fitted weights are: highs, model 0.01 to 0.13 and market 0.99 to 1.09; lows,
+model 0.23 to 0.45 and market 0.78 to 0.89. Nothing else changes: the code always used the right
+coefficients.

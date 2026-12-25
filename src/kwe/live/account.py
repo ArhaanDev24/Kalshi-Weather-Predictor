@@ -58,7 +58,7 @@ class Settings:
         return self
 
 
-POLY_FEE_COEFFICIENT = 0.05  # Polymarket weather taker fee rate (docs; feeSchedule.rate)
+POLY_FEE_COEFFICIENT = 0.01  # Polymarket weather taker fee rate since 20 Nov 2026 (docs)
 POLY_PRECISION = 0.000001  # USDC, six decimals
 
 
@@ -70,7 +70,7 @@ def fee_for(price: float, qty: int, venue: str = "kalshi") -> float:
     """Taker fee for one order.
 
     Kalshi: 0.07 x qty x P x (1 - P), rounded up to the cent. Polymarket weather markets:
-    0.05 x qty x P x (1 - P) in USDC (zero on the few events with fees switched off; enter the
+    0.01 x qty x P x (1 - P) in USDC (zero on the few events with fees switched off; enter the
     fee actually paid in the journal).
     """
     if qty <= 0:

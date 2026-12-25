@@ -46,7 +46,11 @@ def is_polymarket(ticker: str) -> bool:
 def fee_schedule(cfg: Config, enabled: bool) -> FeeSchedule:
     pm = cfg.polymarket
     rule = FeeRule(dt.datetime.min.replace(tzinfo=dt.UTC), "quadratic", 1.0 if enabled else 0.0)
-    return FeeSchedule(rule, coefficient=pm.fee_rate, balance_precision=pm.fee_precision)
+    return FeeSchedule(
+        rule,
+        coefficient=pm.fee_rate_at(dt.datetime.now(dt.UTC)),
+        balance_precision=pm.fee_precision,
+    )
 
 
 def best_levels(book: dict[str, Any]) -> dict[str, float | None]:
@@ -420,7 +424,7 @@ class PolymarketLive:
                 row["max_price"] = max_price(
                     float(row["p_signal"]),
                     self._strategy_for(strat, kind).params.edge_threshold,
-                    self.cfg.polymarket.fee_rate if row["fees_enabled"] else 0.0,
+                    self.cfg.polymarket.fee_rate_at(now) if row["fees_enabled"] else 0.0,
                 )
                 row["day_ends"] = day_end_utc(row["date"], meta.get("tz") or "UTC")
                 row["next_update"] = (now + dt.timedelta(seconds=30)).isoformat()

@@ -228,6 +228,7 @@ class PolymarketCity(_Model):
 class PolymarketCfg(_Model):
     gamma_url: str = "https://gamma-api.polymarket.com"
     clob_url: str = "https://clob.polymarket.com"
+    data_url: str = "https://data-api.polymarket.com"
     requests_per_second: float = 8.0
     workers: int = 6
     # Live page: station models are refitted this often (books still refresh every cycle);
@@ -239,10 +240,13 @@ class PolymarketCfg(_Model):
     # Which Polymarket markets get buy tickets (D-040): daily lows by default, the kind on which
     # the D-039 model made money in the check against Polymarket's history; "high" too on request.
     bet_kinds: list[str] = ["low"]
-    # Weather taker fee: rate x shares x p x (1 - p), in force from fees_from (docs, Gamma
-    # feeSchedule); zero before. Fees are charged in USDC to six decimals.
+    # Weather taker fee: rate x shares x p x (1 - p): zero before ``fees_from``, ``fee_rate``
+    # until ``fee_cut_from`` and ``fee_rate_cut`` since (docs changelog, 20 Nov 2026 23:59 UTC).
+    # Fees are charged in USDC to six decimals.
     fee_rate: float = 0.05
     fees_from: dt.datetime = dt.datetime(2026, 3, 30, tzinfo=dt.UTC)
+    fee_rate_cut: float = 0.01
+    fee_cut_from: dt.datetime = dt.datetime(2026, 11, 20, 23, 59, tzinfo=dt.UTC)
     fee_precision: float = 0.000001
     # No historical order book exists: execution is the 1-minute midpoint plus this half-spread.
     # Primary value: half the median live spread of 10-90c buckets (3.9c, measured 2026-11-17).
@@ -251,6 +255,12 @@ class PolymarketCfg(_Model):
     # Snapshots whose midpoints sum outside this range are treated as unusable books.
     overround_range: list[float] = [0.9, 1.15]
     cities: dict[str, PolymarketCity] = {}
+
+    def fee_rate_at(self, at: dt.datetime) -> float:
+        """Taker fee rate in force at ``at``."""
+        if at < self.fees_from:
+            return 0.0
+        return self.fee_rate if at < self.fee_cut_from else self.fee_rate_cut
 
 
 class Config(_Model):

@@ -197,5 +197,5 @@ def test_polymarket_rows_price_through_the_shared_engine():
     assert len(books) == 4
     for o in orders:  # whatever is recommended carries the Polymarket fee and the event
         assert o["event_ticker"] == ev and o["fee"] == pytest.approx(
-            0.05 * o["qty"] * o["price"] * (1 - o["price"]), abs=1e-6
+            0.01 * o["qty"] * o["price"] * (1 - o["price"]), abs=1e-6
         )

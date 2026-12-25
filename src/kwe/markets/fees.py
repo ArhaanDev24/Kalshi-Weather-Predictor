@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal
 from typing import Any
@@ -133,3 +134,20 @@ def break_even_probability(price: float, fee_per_contract: float) -> float:
 
 def ceil_cents(x: float) -> float:
     return math.ceil(round(x * 100, 9)) / 100.0
+
+
+class DatedFees(FeeSchedule):
+    """One fee rate per date for every series (Polymarket's weather category)."""
+
+    def __init__(
+        self, rate_at: Callable[[dt.datetime], float], *, balance_precision: float
+    ) -> None:
+        self._rate_at = rate_at
+        super().__init__(
+            FeeRule(dt.datetime.min.replace(tzinfo=dt.UTC), "quadratic", 1.0),
+            coefficient=1.0,
+            balance_precision=balance_precision,
+        )
+
+    def rule(self, series: str, at: dt.datetime) -> FeeRule:
+        return FeeRule(at, "quadratic", self._rate_at(at))

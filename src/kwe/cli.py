@@ -356,6 +356,22 @@ def polymarket_fit_cmd(
         _show("polymarket-fit", fit(cfg))
 
 
+@app.command("polymarket-forward")
+def polymarket_forward_cmd() -> None:
+    """Forward test, 21 November to 24 December 2026 (D-037, D-043); prices must be downloaded."""
+    from kwe.polymarket_forward import run
+
+    _show("polymarket-forward", run(load_config()))
+
+
+@app.command("polymarket-spread")
+def polymarket_spread_cmd() -> None:
+    """Sample live order books and summarise the quoted half-spread by kind (D-043)."""
+    from kwe.polymarket_spread import run
+
+    _show("polymarket-spread", run(load_config()))
+
+
 @app.command("sim-bundle")
 def sim_bundle() -> None:
     """Collect the recorded data the replay needs into data/sim/ (from the pipeline outputs)."""

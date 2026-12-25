@@ -43,7 +43,7 @@ from kwe.live.polymarket_global import (
     list_open_weather_events,
 )
 from kwe.log import get_logger
-from kwe.markets.fees import FeeRule, FeeSchedule
+from kwe.markets.fees import DatedFees
 from kwe.pipeline_analysis import frozen_path
 from kwe.polymarket_study import per_contract
 
@@ -91,7 +91,8 @@ def price_snapshots(
         end = dt.datetime.combine(e.date + dt.timedelta(days=2), dt.time(), dt.UTC)
         try:
             h = pmc.price_history(b.yes_token, start, end)
-        except Exception:
+        except Exception as exc:
+            failed.append(repr(exc)[:200])
             return []
         pts = sorted((int(x["t"]), float(x["p"])) for x in h)
         times = [t for t, _ in pts]
@@ -102,6 +103,7 @@ def price_snapshots(
                 out.append((b.ticker, did, dt.datetime.fromtimestamp(times[i], dt.UTC), pts[i][1]))
         return out
 
+    failed: list[str] = []
     rows: list[tuple[str, str, dt.datetime, float]] = []
     with ThreadPoolExecutor(cfg.polymarket.workers) as pool:
         for i, r in enumerate(pool.map(one, jobs)):
@@ -109,6 +111,8 @@ def price_snapshots(
             if i % 2000 == 0:
                 log.info("polymarket_check.prices", done=i, total=len(jobs))
     pmc.close()
+    if len(failed) > 0.02 * len(jobs):  # never turn a broken endpoint into "no quotes"
+        raise RuntimeError(f"{len(failed)} of {len(jobs)} price histories failed: {failed[0]}")
     return pl.DataFrame(
         rows,
         schema={
@@ -129,15 +133,18 @@ def run(
     kind: str | None = None,
     model: str = "v1",
     reuse_prices: bool = False,
+    until: dt.date | None = None,
+    tag: str = "",
 ) -> dict[str, Any]:
     """``since``/``kind`` restrict the events (D-037 forward test: kind='low', since=2026-11-21);
-    restricted runs write ``polymarket_check_<kind>_<since>.json`` and leave the D-036 table."""
+    restricted runs write ``polymarket_check_<kind>_<since>.json`` and leave the D-036 table.
+    ``until`` fixes the last event date (default: yesterday); ``tag`` is added to the name."""
     out_dir = cfg.path("raw").parent / "polymarket_check"
     out_dir.mkdir(parents=True, exist_ok=True)
     client = httpx.Client(
         timeout=cfg.http.timeout_seconds, headers={"User-Agent": cfg.http.user_agent}
     )
-    until = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=1)
+    until = until or dt.datetime.now(dt.UTC).date() - dt.timedelta(days=1)
     events = [
         e
         for e in resolved_events(cfg, client, until)
@@ -301,11 +308,7 @@ def run(
         ]
     )
     pm = cfg.polymarket
-    fees = FeeSchedule(
-        FeeRule(dt.datetime.min.replace(tzinfo=dt.UTC), "quadratic", 1.0),
-        coefficient=pm.fee_rate,
-        balance_precision=pm.fee_precision,
-    )
+    fees = DatedFees(pm.fee_rate_at, balance_precision=pm.fee_precision)
     h = pm.half_spread
     trades = run_backtest(
         usable.with_columns(
@@ -348,7 +351,7 @@ def run(
         }
     out: dict[str, Any] = {
         "generated": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        "period": [str(METAR_RULE_FROM), str(until)],
+        "period": [str(max(since or METAR_RULE_FROM, METAR_RULE_FROM)), str(until)],
         "events": len(events),
         "stations": len(by_station),
         "skipped": skipped,
@@ -382,6 +385,8 @@ def run(
     )
     if model != "v1":
         name = name.replace(".json", f"_{model}.json")
+    if tag:
+        name = name.replace(".json", f"_{tag}.json")
     out["model"] = model
     out["filter"] = {"since": str(since) if since else None, "kind": kind}
     (tables / name).write_text(json.dumps(out, indent=2, default=str))

@@ -27,7 +27,7 @@ from kwe.live.polymarket_global import (
     list_open_weather_events,
 )
 from kwe.log import get_logger
-from kwe.markets.fees import FeeRule, FeeSchedule
+from kwe.markets.fees import DatedFees
 from kwe.polymarket_check import price_snapshots
 from kwe.polymarket_study import per_contract
 
@@ -56,20 +56,9 @@ def training_events(cfg: Config, client: httpx.Client) -> list[WeatherEvent]:
     return sorted(out.values(), key=lambda e: (e.date, e.station, e.kind))
 
 
-def fees(cfg: Config) -> FeeSchedule:
-    """Polymarket weather fee by date (zero before ``fees_from``); one series key per event."""
-    pm = cfg.polymarket
-
-    class _Sched(FeeSchedule):
-        def rule(self, series: str, at: dt.datetime) -> FeeRule:
-            on = at >= pm.fees_from
-            return FeeRule(dt.datetime.min.replace(tzinfo=dt.UTC), "quadratic", 1.0 if on else 0.0)
-
-    return _Sched(
-        FeeRule(dt.datetime.min.replace(tzinfo=dt.UTC), "quadratic", 1.0),
-        coefficient=pm.fee_rate,
-        balance_precision=pm.fee_precision,
-    )
+def fees(cfg: Config) -> DatedFees:
+    """Polymarket weather fee by date."""
+    return DatedFees(cfg.polymarket.fee_rate_at, balance_precision=cfg.polymarket.fee_precision)
 
 
 def build_panel(cfg: Config, *, prices_only: bool = False) -> pl.DataFrame | None:

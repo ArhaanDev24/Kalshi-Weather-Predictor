@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 
 from kwe.config import Config
-from kwe.ingest.polymarket import event_date
+from kwe.ingest.polymarket import event_date, is_resolved
 
 TAG = "weather"
 _ICAO_IDS = re.compile(r"ids=([A-Z][A-Z0-9]{3})")
@@ -27,7 +27,7 @@ _ICAO_WU = re.compile(r"wunderground\.com/history/daily/[^\s\"]*/([A-Z][A-Z0-9]{
 _ICAO_PAREN = re.compile(r"\(([A-Z][A-Z0-9]{3})\)")
 _KIND = re.compile(r"^(Highest|Lowest) temperature in (.+?) on ", re.I)
 _DEG = "[°º]"
-_RANGE = re.compile(rf"(-?\d+)\s*[-–]\s*(-?\d+)\s*{_DEG}\s*([CF])", re.I)
+_RANGE = re.compile(rf"(-?\d+)\s*(?:{_DEG}\s*[CF]\s+to|[-–])\s*(-?\d+)\s*{_DEG}\s*([CF])", re.I)
 _BELOW = re.compile(rf"(-?\d+)\s*{_DEG}\s*([CF]) or (?:below|lower|less)", re.I)
 _ABOVE = re.compile(rf"(-?\d+)\s*{_DEG}\s*([CF]) or (?:higher|above|more)", re.I)
 _SINGLE = re.compile(rf"^\s*(-?\d+)\s*{_DEG}\s*([CF])\s*$", re.I)
@@ -138,11 +138,7 @@ def classify(
             continue
         if resolved:
             prices = json.loads(mk.get("outcomePrices") or "null") or []
-            if (
-                mk.get("umaResolutionStatus") == "resolved"
-                and len(prices) == 2
-                and float(prices[0]) > 0.5
-            ):
+            if is_resolved(mk) and len(prices) == 2 and float(prices[0]) > 0.5:
                 out.winner = ticker_for(kind, station, date, lo, hi)
         out.buckets.append(
             Bucket(

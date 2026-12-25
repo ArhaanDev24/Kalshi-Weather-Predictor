@@ -127,9 +127,9 @@ def test_venue_fees_and_tickets():
         and venue_of("KXHIGHNY-26NOV18-B50.5") == "kalshi"
     )
     assert fee_for(0.5, 100, "polymarket") == pytest.approx(
-        1.25
-    )  # 0.05 x 100 x 0.25, not rounded to cents
-    assert fee_for(0.2, 1, "polymarket") == pytest.approx(0.008)
+        0.25
+    )  # 0.01 x 100 x 0.25 (rate since 20 Nov 2026), not rounded to cents
+    assert fee_for(0.2, 1, "polymarket") == pytest.approx(0.0016)
     assert fee_for(0.2, 1, "kalshi") == pytest.approx(0.02)
     order = {
         "market_ticker": "PMNYC-2026-11-17-58_59",
@@ -143,4 +143,52 @@ def test_venue_fees_and_tickets():
     }
     t = size_ticket(order, Settings(500, 1000, 1000, 0.25), 0)
     assert t["venue"] == "polymarket" and t["series_url"].startswith("https://polymarket.com/")
-    assert t["qty"] == 30 and t["fee"] == pytest.approx(0.05 * 30 * 0.2 * 0.8)
+    assert t["qty"] == 30 and t["fee"] == pytest.approx(0.01 * 30 * 0.2 * 0.8)
+
+
+def test_december_2026_label_and_resolution_formats():
+    from kwe.ingest.polymarket import is_resolved
+    from kwe.live.polymarket_global import parse_bucket as parse_any
+
+    assert parse_bucket("34°F to 35°F") == (34, 35)
+    assert parse_any("34°F to 35°F") == (34, 35, "F")
+    assert parse_any("-3°F to -2°F") == (-3, -2, "F")
+    assert parse_any("-3–-2°F") == (-3, -2, "F")
+    # Protocol V2 markets carry no UMA status; a V1 market still in dispute is not resolved.
+    assert is_resolved({"closed": True, "automaticallyResolved": True})
+    assert is_resolved({"umaResolutionStatus": "resolved"})
+    assert not is_resolved({"closed": True, "umaResolutionStatus": "proposed"})
+    assert not is_resolved({"closed": True, "automaticallyResolved": None})
+
+
+def test_weather_fee_rate_by_date():
+    from kwe.config import load_config
+    from kwe.markets.fees import DatedFees
+
+    pm = load_config().polymarket
+    fees = DatedFees(pm.fee_rate_at, balance_precision=pm.fee_precision)
+
+    def fee(*at: int) -> float:
+        return fees.taker_fee("any", dt.datetime(*at, tzinfo=dt.UTC), 0.5, 100)
+
+    assert fee(2026, 3, 29) == 0
+    assert fee(2026, 3, 30) == pytest.approx(1.25)
+    assert fee(2026, 11, 20, 23, 58) == pytest.approx(1.25)
+    assert fee(2026, 11, 20, 23, 59) == pytest.approx(0.25)
+
+
+def test_price_history_never_looks_ahead(monkeypatch):
+    """A served point is the first price of its window: it is usable only once the window ends,
+    and the payout that closes a resolved series is dropped."""
+    from kwe.config import load_config
+    from kwe.ingest.polymarket import PolymarketClient
+
+    c = PolymarketClient(load_config())
+    data = [
+        {"timestamp": 1000, "price": 0.4, "resolution_seconds": 300},
+        {"timestamp": 1300, "price": 0.5, "resolution_seconds": 300},
+        {"timestamp": 1600, "price": 1.0, "resolution_seconds": 0},
+    ]
+    monkeypatch.setattr(c.http, "get_json", lambda *a, **k: {"data": data})
+    t = dt.datetime(2026, 11, 21, tzinfo=dt.UTC)
+    assert c.price_history("abc", t, t) == [{"t": 1300, "p": 0.4}, {"t": 1600, "p": 0.5}]
