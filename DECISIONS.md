@@ -632,3 +632,21 @@ Third look at 23 October - 19 November (logged; D-039 strategy with the Kalshi b
 0.805 -> 0.815); market 0.893. Strategy lows +15.0c [+12.7, +19.0] -> +13.6c [+9.1, +20.0]
 (509 trades); highs -4.0c -> -5.0c. No better against Polymarket's prices; within noise for
 lows. Per the plan nothing is changed after the test; the forward test from 21 November decides.
+
+## D-043 Evaluating the forward test, and measuring the spread (2026-12-25, declared before any forward data was downloaded)
+Window fixed now: resolved METAR-rule events dated 21 November to 24 December 2026, five decision
+times, one contract per signal, prices as in D-036. Evaluated once. Configurations, each exactly
+as declared earlier:
+* **Primary (D-037):** daily lows, D-036 model (v1), Kalshi NYC blend, 3c edge, midpoint + 2c.
+  Success: at least 300 trades and a 95% block-bootstrap interval above zero.
+* Secondary, highs and lows reported separately: D-039 model with the base four forecasts and the
+  Kalshi blend; the same with the D-041 extended set; the D-042 Polymarket blend and thresholds
+  (highs 5c, lows 8c) on the base four (as tested) and on the extended set (as used live).
+* Cost sensitivity, all configurations: half-spread 1, 2, 3, 5 and 10 cents (signals recomputed at
+  each cost, as in D-035).
+The 2-cent half-spread behind every Polymarket result was assumed, never measured, because
+historical order books are not public. Order books of all open priced events are therefore
+sampled now (25 December) and the half-spread around the midpoint summarised by kind, for
+buckets and snapshots that pass the same usability filter. This is descriptive: one sample
+cannot correct the backtests, but it shows whether 2 cents is plausible.
+Results are reported whatever they are; nothing is changed after seeing them.
