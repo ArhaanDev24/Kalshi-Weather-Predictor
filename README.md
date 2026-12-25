@@ -236,3 +236,8 @@ reports/               report_template.qmd, build_report.py, tables/, figures/
 Not included from the brief's layout: `ingest/nbm.py` (NBM is read from IEM's text archive in
 `mos.py`; GRIB extraction was not needed) and `data/validate.py` (validation lives in
 `storage.py` and the `validate-data` command).
+
+## Licence
+
+Code: [MIT](LICENSE). Paper text and figures (`reports/`): CC BY 4.0. Market and weather data
+remain subject to their providers' terms.

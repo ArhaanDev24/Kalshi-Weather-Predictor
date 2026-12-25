@@ -2,6 +2,8 @@
 name = "kwe"
 version = "0.1.0"
 description = "Weather Market Edge: probabilistic temperature forecasts vs. Kalshi and Polymarket prices"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "httpx>=0.27",
