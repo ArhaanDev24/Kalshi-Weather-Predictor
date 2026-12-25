@@ -356,6 +356,14 @@ def polymarket_fit_cmd(
         _show("polymarket-fit", fit(cfg))
 
 
+@app.command("paper-table")
+def paper_table() -> None:
+    """Summarise the settled live paper trades for the paper (run after ``paper-report``)."""
+    from kwe.live.paper_table import run
+
+    _show("paper-table", run(load_config()))
+
+
 @app.command("polymarket-forward")
 def polymarket_forward_cmd() -> None:
     """Forward test, 21 November to 24 December 2026 (D-037, D-043); prices must be downloaded."""

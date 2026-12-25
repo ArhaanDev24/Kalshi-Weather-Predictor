@@ -52,6 +52,167 @@ def row(t: pl.DataFrame, **eq: Any) -> dict[str, Any]:
     return t.row(0, named=True)
 
 
+def table_row(*cells: str) -> str:
+    return "| " + " | ".join(cells) + " |"
+
+
+def global_section(v: dict[str, str]) -> tuple[str, str, str, str]:
+    """Section 8.2: every Polymarket city, highs and lows (DECISIONS D-036 to D-043)."""
+    c1, c2, c3 = (
+        js("polymarket_check.json"),
+        js("polymarket_check_v2_base4.json"),
+        js("polymarket_check_v2.json"),
+    )
+    k1, fit, sp = (
+        js("polymarket_check_v1_by_kind.json"),
+        js("polymarket_blend.json"),
+        js("polymarket_spreads.json"),
+    )
+    dev, devm, fw = (
+        js("polymarket_dev.json"),
+        js("polymarket_dev_models.json"),
+        js("polymarket_forward.json"),
+    )
+    sh, sl = sp["by_kind"]["high"], sp["by_kind"]["low"]
+    med_h, med_l = (100 * x["half_spread"]["0.5"] for x in (sh, sl))
+    n_s = len(sp["samples"])
+    days = sorted({x[:10] for x in sp["samples"]})
+    when = " and ".join(f"{dt.date.fromisoformat(d):%-d %B}" for d in days)
+    f_l, f_h = fit["test"]["low"], fit["test"]["high"]
+    rows = [
+        ("First model, Kalshi blend, 3c", k1, None),
+        ("Better model, Kalshi blend, 3c", c2["strategy_by_kind"], c2),
+        ("Same with nine forecasts", c3["strategy_by_kind"], c3),
+        ("Better model, Polymarket blend, 5c / 8c", fit["test"], None),
+    ]
+    tab = "\n".join(
+        table_row(
+            name, *(f"{cci(r[k])} ({r[k]['n_trades']:,})" for k in ("high", "low"))
+        )
+        for name, r, _ in rows
+    )
+    pk1, pk2 = c1["pooled_by_kind"], c2["pooled_by_kind"]
+    prm = fit["blend_params"]
+    rng = lambda kind, i: (  # noqa: E731
+        f"{min(x[i] for q, x in prm.items() if q.startswith(kind)):.2f} to "
+        f"{max(x[i] for q, x in prm.items() if q.startswith(kind)):.2f}"
+    )
+    v["fig10_caption"] = (
+        "Polymarket, every city, 23 October to 19 November 2026. Left: P&L per contract of each "
+        "configuration at the midpoint plus an assumed 2 cents, with 95% block-bootstrap "
+        f"intervals. Right: half-spread actually quoted on {when} 2026 for buckets priced 10-90 "
+        "cents (box: middle half of buckets, line: median, whisker: 90th percentile); the dashed "
+        "line is the 2 cents assumed on the left."
+    )
+    text = (
+        "Polymarket lists daily highest and lowest temperature markets for about 50 cities "
+        "worldwide, and since 23 October 2026 nearly all settle by one rule: the highest (lowest) hourly "
+        "temperature in the routine METAR reports of a named airport over the local day, rounded "
+        "to the market's unit. The paper's own model cannot price them, because it forecasts the "
+        "NWS climate-report high of seven US stations. This section is a separate and more "
+        "exploratory study with a simpler model. Each step was written down before it was run "
+        "(DECISIONS D-036 to D-043), but the steps were chosen one after another with the same "
+        "four weeks in view, so only the first look at those weeks is clean.\n\n"
+        "**Model.** The forecast averages the hourly temperature of four global models (GFS, "
+        "ECMWF IFS, ICON, GEM), issued one or two days ahead, and is calibrated per station on "
+        "the previous 60 days; the distribution is cut at the extreme already reported. A first "
+        f"version, tested on all {c1['events']:,} resolved events at {c1['stations']} stations "
+        "from 23 October to 19 November 2026, was far behind the market (event log loss "
+        f"{c1['pooled']['ll_model']:.2f} against {c1['pooled']['ll_market']:.2f}). A better one "
+        "was then developed on weather outcomes only, before 23 October: skill-weighted models, "
+        "an empirical error distribution and a same-day nowcast from the latest report. It lowers "
+        f"the development log loss from {dev['pooled']['v1']:.2f} to "
+        f"{dev['pooled']['weights+resid+nowcast']:.2f}; on {devm['stations']} stations, adding five more global "
+        f"models lowers it from {devm['pooled']['base4']:.3f} to "
+        f"{devm['pooled']['extended']:.3f}. On the "
+        f"Polymarket window the better model scores {c2['pooled']['ll_model']:.2f}, still well "
+        f"behind the market's {c2['pooled']['ll_market']:.2f}. Blended with the price it is "
+        f"slightly worse than the price alone on highs ({pk2['high']['ll_blend']:.3f} against "
+        f"{pk2['high']['ll_market']:.3f}) and better on lows ({pk2['low']['ll_blend']:.3f} "
+        f"against {pk2['low']['ll_market']:.3f}).\n\n"
+        "**Trading at an assumed 2-cent half-spread.** The last configuration estimates the "
+        f"blend and the edge threshold on {fit['train_events']:,} earlier Polymarket events "
+        "(25 February to 22 October 2026). In that fit the model's weight next to the price is "
+        f"{rng('high', 1)} for highs and {rng('low', 1)} for lows.\n\n"
+        "| Configuration | Daily highs | Daily lows |\n|:--|--:|--:|\n" + tab + "\n\n"
+        ": Polymarket, every city, 23 October to 19 November 2026: P&L per contract after fees "
+        "[95% CI] (trades), one contract per signal at the midpoint plus 2 cents. All rows use "
+        "the same four weeks, so they are not independent tests.\n\n"
+        "Highs lose money until the Polymarket-fitted blend all but stops trading them "
+        f"({f_h['n_trades']} trades, interval including zero). Lows look spectacular: "
+        f"{c(f_l['pnl_per_contract'])} per contract with {f_l['hit_rate'] * 100:.0f}% of bets won. "
+        "An edge that size next to highs that show none calls for a check of the assumed "
+        "price, and the quoted spread is the obvious one.\n\n"
+        "**The quoted spread.** The 2-cent half-spread was measured on daily highs in six US "
+        f"cities. On {when} 2026 I sampled the live order books of every open event "
+        f"({n_s} sample{'s' if n_s > 1 else ''}) and kept, as the backtest does, events with a "
+        "coherent set of midpoints. For highs the median half-spread of buckets priced 10-90 "
+        f"cents is {med_h:.1f} cents ({sh['buckets']:,} bucket quotes), as assumed. For lows it is "
+        f"**{med_l:.1f} cents** ({sl['buckets']:,} bucket quotes in {sl['usable_events']} usable "
+        f"event snapshots of {sl['events']}), only {sl['share_within_2c'] * 100:.0f}% of them "
+        f"within 2 cents, with a median of {sl['median_displayed_shares']:.0f} shares displayed at "
+        "the best price. The midpoint between a bid of 5 cents and an ask of 35 is 20 cents, but a "
+        "buyer pays 35. A model can beat such a midpoint, and win most of its bets, without any "
+        "price at which the bets could have been placed; Shete [@shete2026] warns of the same "
+        "trap on Kalshi. I therefore do **not** read the lows profit in the table as evidence of a "
+        "tradable edge. The sample is small and later than the backtest, so it cannot re-price the "
+        "trades, but it contradicts the assumption the result depends on.\n\n"
+        "![{{fig10_caption}}](figures/fig10_polymarket.png)\n\n"
+    )
+    if fw:
+        P = fw["primary"]
+        S = fw["strategies"]
+        names = {
+            "v1": "First model, Kalshi blend, 3c",
+            "v2_base4": "Better model, Kalshi blend, 3c",
+            "v2_extended": "Same with nine forecasts",
+            "fitted_base4": "Better model, Polymarket blend, 5c / 8c",
+            "fitted_extended": "Same with nine forecasts",
+        }
+
+        def fcell(k: str, kind: str, h: str) -> str:
+            u = S[k][kind]["by_half_spread"][h]
+            return f"{cci(u)} ({u['n_trades']:,})" if u["n_trades"] >= 20 else f"({u['n_trades']})"
+
+        ftab = "\n".join(
+            table_row(n, fcell(k, "high", "0.02"), fcell(k, "low", "0.02"), fcell(k, "low", "0.10"))
+            for k, n in names.items()
+        )
+        text += (
+            "**Forward test.** Before any of its data existed I fixed one confirmatory test: the "
+            "first model on daily lows from 21 November 2026, unchanged, successful if at least 300 "
+            "trades earn a mean whose interval excludes zero. The window was later fixed to end on "
+            f"24 December. On {P['n_trades']:,} trades it earns {cci(P)} at the assumed 2 cents: "
+            f"the criterion is **{'met' if P['success'] else 'not met'}**.\n\n"
+            "| Configuration | Highs, + 2c | Lows, + 2c | Lows, + 10c |\n|:--|--:|--:|--:|\n"
+            + ftab
+            + "\n\n: Forward test, 21 November to 24 December 2026: P&L per contract [95% CI] "
+            "(trades) at two assumed half-spreads; fewer than 20 trades are only counted.\n\n"
+            + (js("polymarket_forward_note.json") or {"text": ""})["text"]
+        )
+    else:
+        text += (
+            "**Forward test.** Before any of its data existed I fixed one confirmatory test: the "
+            "first model on daily lows from 21 November 2026, unchanged, at least 300 trades, "
+            "interval above zero; the window was later fixed to end on 24 December. Its "
+            "evaluation, at several half-spreads up to 10 cents, is not part of this version.\n"
+        )
+    v["pm_global_text"] = text.replace("{{fig10_caption}}", v["fig10_caption"])
+    return (
+        "Across about 50 cities a simpler model loses money on daily highs; an apparent "
+        f"{c(f_l['pnl_per_contract'])} per contract on daily lows assumes a 2-cent half-spread "
+        f"where the quoted median is about {med_l:.0f} cents, so I do not count it as an edge.",
+        f"A larger apparent profit there on daily lows ({c(f_l['pnl_per_contract'])}) assumes the "
+        f"same half-spread, but the one I later measured is about {med_l:.0f} cents. ",
+        "Extending the test to every Polymarket city gives no edge on daily highs and, on daily "
+        "lows, an apparent profit that rests on midpoints of very wide quotes: spreads must be "
+        "measured, not assumed. ",
+        "* **Polymarket lows rest on thin quotes.** The spread of daily-low markets was sampled "
+        f"only on {when} 2026 and is several times the one assumed; the backtested profit on "
+        "them assumes prices that were probably not available.\n",
+    )
+
+
 def main() -> None:
     v: dict[str, str] = {}
     lab = js("label_report.json")
@@ -104,7 +265,7 @@ def main() -> None:
         f"evaluated first at {hl[0]['evaluated_at'][:16].replace('T', ' ')} UTC and then "
         "examined "
         f"{len(hl) - 1} further times (sizing correction, latency stress test, early-exit "
-        "test and the breakdowns in this version), each logged with its commit hash and with "
+        "test and the breakdowns of Section 6.5), each logged with its commit hash and with "
         "no parameter chosen on it"
     )
 
@@ -619,27 +780,25 @@ def main() -> None:
     if ptj:
         v["paper_trading_text"] = (
             "**Live paper trading.** Since "
-            f"{dt.date.fromisoformat(ptj['first_date']):%-d %B} a scheduled job has recorded the "
-            "orders the frozen strategy would send at each decision time, at the live asks and "
-            "displayed depth, without sending them. By "
+            f"{dt.date.fromisoformat(ptj['first_date']):%-d %B %Y} a scheduled job has recorded "
+            "the orders the strategy would send for NYC at each decision time, at the live asks "
+            "and displayed depth, without sending them. By "
             f"{dt.date.fromisoformat(ptj['as_of']):%-d %B %Y} it had logged {ptj['orders']} "
-            f"orders on NYC events of {dt.date.fromisoformat(ptj['first_date']):%-d} to "
-            f"{dt.date.fromisoformat(ptj['last_date']):%-d %B}; "
-            f"{ptj['settled']} had settled, {ptj['won']} of them winning, for "
-            f"{money(ptj['pnl'])} on {money(ptj['cost'])} staked "
-            f"({c(ptj['unit_pnl_per_contract'])} per contract against "
-            f"{c(ptj['mean_predicted_edge'])} predicted). So few settled bets carry no "
-            "information about a three-to-six-cent edge; the record is reported so that it can "
-            "be followed, not as evidence. Two practical findings already matter. GitHub's "
-            f"scheduler ran late for {ptj['late_orders']} of the {ptj['orders']} orders "
-            f"(median {ptj['minutes_late_median'] / 60:.1f} hours, at most "
-            f"{ptj['minutes_late_max'] / 60:.1f}), so most orders were priced off the decision "
-            "times the strategy was tested on; and Kalshi had not settled the 13 November "
-            "event five days after it closed, so capital can be held well beyond the climate "
-            "day.\n"
+            f"orders, of which {ptj['settled']} on {ptj['settled_days']} event days had settled: "
+            f"{ptj['won']} won, for {money(ptj['pnl'])} on {money(ptj['cost'])} staked. At one "
+            f"contract per order that is {c(ptj['unit_pnl_per_contract'])} "
+            f"[{c(ptj['unit_pnl_lo'])}, {c(ptj['unit_pnl_hi'])}] per contract against "
+            f"{c(ptj['mean_predicted_edge'])} predicted. The interval covers both the holdout edge "
+            "and a sizeable loss, so the record cannot yet discriminate; it is reported so that "
+            "it can be followed. Two differences from the backtest matter. It runs the model "
+            "variant with nowcast inputs described in Section 9. And GitHub's scheduler ran more "
+            f"than 25 minutes late for {ptj['late_orders']} of the {ptj['orders']} orders (median "
+            f"{ptj['minutes_late_median'] / 60:.1f} hours, at most "
+            f"{ptj['minutes_late_max'] / 60:.1f}), so nearly all were priced away from the "
+            "decision times the strategy was tested at.\n"
         )
         pt_concl = (
-            f"Its first week ({ptj['settled']} settled bets) is far too short to say either way. "
+            f"Its first six weeks ({ptj['settled']} settled bets) are too few to say either way. "
         )
     # ------------------------------------------------------------- Polymarket (D-035)
     pmj = js("polymarket.json")
@@ -689,7 +848,8 @@ def main() -> None:
             "execution is modelled as the midpoint plus a half-spread of 2 cents (half the "
             "median live spread of 10-90-cent buckets, 3.9 cents, measured on 17 November 2026), "
             "with 0, 1 and 3 cents as sensitivities. Polymarket's weather taker fee, "
-            "0.05 x shares x p(1 - p) since 30 March 2026, is charged. Snapshots are taken at the "
+            "0.05 x shares x p(1 - p) from 30 March 2026, is charged (it was cut to 0.01 on 20 "
+            "November 2026, after this sample ends). Snapshots are taken at the "
             "same five decision times, with the latest midpoint no more than six hours old; "
             f"{pc(pmj['usable_snapshot_share'])} of event snapshots have a complete, coherent "
             "set of midpoints.\n\n"
@@ -711,7 +871,11 @@ def main() -> None:
             f"{cal[(0.0, 0.2)]['won'] * 100:.1f}% of the time against "
             f"{cal[(0.0, 0.2)]['stated'] * 100:.1f}% stated, while those priced 60-80% won "
             f"{pc(cal[(0.6, 0.8)]['won'])} against {pc(cal[(0.6, 0.8)]['stated'])} and those at "
-            f"80-90% won {pc(cal[(0.8, 0.9)]['won'])} against {pc(cal[(0.8, 0.9)]['stated'])}.\n\n"
+            f"80-90% won {pc(cal[(0.8, 0.9)]['won'])} against {pc(cal[(0.8, 0.9)]['stated'])}. "
+            "Qiu and Qiu [@qiu2026] report the opposite sign for favourites in the last 12 hours "
+            "before the daily peak. They average taker trade prices in ten cities, whereas these "
+            "are midpoints at five fixed times in six, so the two are not directly comparable, "
+            "but the favourite end should not be treated as settled.\n\n"
             "**Model and market.** On the same "
             f"{mvm['snapshots']:,} city-day-decision snapshots in the four shared-station "
             "cities, the replication's walk-forward model, trained on climate-report highs, "
@@ -742,28 +906,33 @@ def main() -> None:
             "open positions, so this is a test of efficiency, not of a strategy most US readers "
             "could run.\n"
         )
+        pm_glob_intro = pm_glob_abs = pm_glob_concl = ""
+        G = global_section(v)
+        pm_glob_intro, pm_glob_abs, pm_glob_concl, pm_glob_limit = G
         pm_abs = (
             "On Polymarket, whose temperature contracts settle on hourly readings that run "
             "below the official high, the same strategy earns "
-            f"{cci(prim)} per contract under an assumed 2-cent half-spread. "
+            f"{cci(prim)} per contract under an assumed 2-cent half-spread. " + pm_glob_abs
         )
         pm_intro = (
             "\n\n**C6.** *A second venue.* On Polymarket, the official high of the named station "
             f"falls in the winning bucket on only {pc(min(agree))}-{pc(max(agree))} of days, so "
             "the venues trade different numbers; the frozen strategy, unchanged, earns "
             f"{cci(prim)} per contract there under an assumed spread, against {cci(ks)} on "
-            "Kalshi for the same stations and days."
+            "Kalshi for the same stations and days. " + pm_glob_intro
         )
         pm_concl = (
             "On Polymarket, which settles on a different number, the same strategy earns about "
             f"{prim['pnl_per_contract'] * 100:.0f} cents per contract under an assumed spread, "
-            "with an interval that includes zero. "
+            "with an interval that includes zero. " + pm_glob_concl
         )
         pm_limit = (
             "* **Polymarket execution is assumed.** Only midpoints are public historically; "
             "results depend on the assumed half-spread, Polymarket's record is at most a year "
             "long in the four tested cities, and its settlement source changed twice in 2026.\n"
+            + pm_glob_limit
         )
+    v["pm_forward_version"] = " and the forward test" if js("polymarket_forward.json") else ""
     n_looks = len(hl)
     v["limitations_text"] = (
         "* **A short record.** The positive trading result covers the twelve months from "
@@ -787,7 +956,7 @@ def main() -> None:
         "test.\n"
         f"* **The holdout was examined {n_looks} times.** It was evaluated as frozen, then "
         "re-run under a corrected sizing rule committed before the re-run, under a latency "
-        "stress test, an early-exit test and the breakdowns of this version. No parameter was "
+        "stress test, an early-exit test and the breakdowns of Section 6.5. No parameter was "
         "chosen on it and every look is logged, but it is no longer a single untouched "
         "evaluation.\n"
         "* **Depth and quote sizes are unobserved historically.** Candles give the best bid and "
@@ -826,26 +995,23 @@ def main() -> None:
     llm, llg = f(mk_h, "mkt", "all")["log_loss"], f(mk_h, "gbm", "all")["log_loss"]
     eh = e_h["all"]["model"]
     v["abstract"] = (
-        "Kalshi lists daily contracts on the official high temperature in New York City. I ask "
-        "whether their prices contain all the information in a statistical forecast built only "
-        "from public weather guidance. Using a point-in-time dataset of "
-        f"{lab['events']:,} events (August 2021 to November 2026) with bid and ask quotes at "
-        "five fixed times before settlement, and a final 375-day holdout locked before any "
-        "model was fitted, I score the market and a gradient-boosted quantile model with "
-        "proper scoring rules. The market is the better forecaster at every lead time "
-        f"(holdout log loss {llm:.2f} against {llg:.2f}) and is well calibrated, but it does "
-        "not encompass the model: in an encompassing regression the model keeps a weight of "
-        f"{eh['coef']:.2f} [{eh['lo']:.2f}, {eh['hi']:.2f}]. Prices absorb new observations "
-        "before a public feed shows them but move little within four hours of a new model "
-        "bulletin. A strategy trading a model-market blend at one contract per signal, after "
-        f"fees and without lookahead, earns {cci(uv)} per contract on validation and "
-        f"{cci(uh)} on the holdout. "
+        "Kalshi lists daily contracts on New York City's official high temperature. Do their "
+        "prices contain all the information in a statistical forecast built only from public "
+        f"weather guidance? On a point-in-time dataset of {lab['events']:,} events (August 2021 to "
+        "November 2026), with a 375-day holdout locked before any model was fitted, the market is "
+        "the better forecaster at every lead time "
+        f"(holdout log loss {llm:.2f} against {llg:.2f}) and well calibrated, but does not "
+        "encompass a gradient-boosted quantile model, which keeps a weight of "
+        f"{eh['coef']:.2f} [{eh['lo']:.2f}, {eh['hi']:.2f}] next to the price. Prices absorb new "
+        "observations before a public feed shows them but move little within four hours of a "
+        "model bulletin. Trading a model-market blend, one contract per signal, after fees and "
+        f"without lookahead, earns {cci(uv)} per contract on validation and {cci(uh)} on the "
+        "holdout. "
         + city_abs
         + pm_abs
-        + "Accounting for all 186 variants searched on validation, no significant edge is "
-        f"found there (SPA p = {spa.get('p_consistent', float('nan')):.2f}). The edge is small, "
-        "recent and regime-dependent; I also document and correct a lookahead in my own first "
-        "backtest."
+        + "Over all 186 variants searched on validation there is no significant edge "
+        f"(SPA p = {spa.get('p_consistent', float('nan')):.2f}). The Kalshi edge is small, recent "
+        "and regime-dependent; I also document and correct a lookahead in my first backtest."
     )
     v["keywords"] = (
         "prediction markets; forecast encompassing; probabilistic forecasting; "
@@ -874,7 +1040,7 @@ def main() -> None:
         "observation and model-bulletin news within hours (H4); and a strategy trading on the "
         "model's information earns no positive expected profit after costs (H5). H3 and H5 are "
         "the primary hypotheses, and the holdout test of H5 is the confirmatory one.\n\n"
-        "The paper makes five contributions.\n\n"
+        "The paper makes six contributions.\n\n"
         "::: {.contributions}\n"
         "**C1.** *A probabilistic benchmark for the settlement variable.* A gradient-boosted "
         "quantile model of the climate-day maximum reaches a holdout CRPS of "
@@ -905,9 +1071,10 @@ def main() -> None:
         "Together these results say the market is an excellent but not fully efficient "
         "aggregator of public weather information, and that the inefficiency is small: at the "
         "depth the order book shows, the holdout edge is worth "
-        f"{mci(m10h)} for a year at no more than ten contracts per trade. The closest work, "
-        "Crosier [@crosier2026], finds the market-implied point forecast about 10% more "
-        "accurate than the best public guidance; this paper confirms the market's advantage "
+        f"{mci(m10h)} for a year at no more than ten contracts per trade. Of the two "
+        "closest studies, Crosier [@crosier2026] finds the market-implied point forecast about 10% more "
+        "accurate than the best public guidance, and Shete [@shete2026] finds no profitable strategy "
+        "24 hours before close; this paper confirms the market's advantage "
         "with proper scores on full distributions and adds C2 to C6. Section 2 reviews related "
         "work, Section 3 describes the contracts, Section 4 the data and point-in-time design, "
         "Section 5 the models, Section 6 the results, Section 7 robustness and the replication, "

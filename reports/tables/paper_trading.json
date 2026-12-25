@@ -1,45 +1,19 @@
 {
-  "source": "paper-logs branch, commit f438d15",
-  "as_of": "2026-11-18",
+  "source": "paper-logs branch, commit fbc5491",
+  "as_of": "2026-12-25",
   "first_date": "2026-11-12",
-  "last_date": "2026-11-18",
-  "orders": 12,
-  "settled": 4,
-  "won": 1,
-  "pnl": -96.84,
-  "cost": 142.84,
-  "unit_pnl_per_contract": -0.3919,
-  "mean_predicted_edge": 0.0377,
-  "minutes_late_median": 193.2363671,
-  "minutes_late_max": 294.05058141666666,
-  "late_orders": 11,
-  "unsettled_closed_note": "KXHIGHNY-26NOV13 was closed but not yet settled by Kalshi on 18 Nov 2026",
-  "report": {
-    "orders": 12,
-    "settled_orders": 4,
-    "open_orders": 8,
-    "live": {
-      "pnl": -96.84,
-      "cost": 142.84,
-      "hit_rate": 0.25,
-      "predicted_edge_per_contract": 0.03741816096796709,
-      "realised_edge_per_contract": -0.5096842105263159
-    },
-    "by_timing": {
-      "on_time": {
-        "orders": 1,
-        "realised_edge_per_contract": -0.6758227848101266
-      },
-      "late": {
-        "orders": 3,
-        "realised_edge_per_contract": -0.39144144144144144
-      }
-    },
-    "backtest_holdout": {
-      "predicted_edge_per_contract": 0.06186879594280889,
-      "realised_edge_per_contract": 0.05820843980298485,
-      "hit_rate": 0.6436107854630715
-    },
-    "edge_decay_per_contract": -0.5678926503293007
-  }
+  "last_date": "2026-12-25",
+  "orders": 73,
+  "settled": 66,
+  "settled_days": 28,
+  "won": 28,
+  "pnl": 117.38,
+  "cost": 1885.62,
+  "unit_pnl_per_contract": 0.01807511235686203,
+  "unit_pnl_lo": -0.24707804085452534,
+  "unit_pnl_hi": 0.13896975148466995,
+  "mean_predicted_edge": 0.07223168704468859,
+  "minutes_late_median": 160.1914562,
+  "minutes_late_max": 416.7329463666667,
+  "late_orders": 69
 }

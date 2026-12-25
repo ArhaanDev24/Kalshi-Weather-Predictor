@@ -1,35 +1,36 @@
 {
   "samples": [
-    "2026-12-25 10:26:42.400457+00:00"
+    "2026-12-25 10:26:42.400457+00:00",
+    "2026-12-25 10:39:00.384284+00:00"
   ],
   "by_kind": {
     "high": {
-      "events": 62,
-      "usable_events": 60,
-      "buckets": 106,
+      "events": 135,
+      "usable_events": 132,
+      "buckets": 238,
       "half_spread": {
         "0.25": 0.015,
         "0.5": 0.02,
         "0.75": 0.025,
-        "0.9": 0.03
+        "0.9": 0.0315
       },
-      "half_spread_mean": 0.0209,
-      "share_within_2c": 0.651,
-      "median_displayed_shares": 16.765
+      "half_spread_mean": 0.0213,
+      "share_within_2c": 0.63,
+      "median_displayed_shares": 18.62
     },
     "low": {
-      "events": 32,
-      "usable_events": 9,
-      "buckets": 12,
+      "events": 68,
+      "usable_events": 20,
+      "buckets": 32,
       "half_spread": {
-        "0.25": 0.0287,
-        "0.5": 0.1373,
-        "0.75": 0.2082,
-        "0.9": 0.2195
+        "0.25": 0.0288,
+        "0.5": 0.0973,
+        "0.75": 0.207,
+        "0.9": 0.245
       },
-      "half_spread_mean": 0.1234,
-      "share_within_2c": 0.167,
-      "median_displayed_shares": 6.0
+      "half_spread_mean": 0.1149,
+      "share_within_2c": 0.062,
+      "median_displayed_shares": 5.0
     }
   }
 }

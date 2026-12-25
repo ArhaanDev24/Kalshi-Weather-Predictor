@@ -151,16 +151,29 @@ def _line_with_ci(
     hi: list[float],
     key: str,
     *,
-    label_end: bool = True,
+    ends: list[tuple[float, float, str]] | None = None,
 ) -> None:
     c = COLORS[key]
     ax.fill_between(x, lo, hi, color=c, alpha=0.10, linewidth=0)
     ax.plot(x, y, label=LABELS[key], **_series_kw(key))
-    if label_end:
+    if ends is not None:
+        ends.append((x[-1], y[-1], LABELS[key]))
+
+
+def _end_labels(ax: Any, ends: list[tuple[float, float, str]], *, gap_pt: float = 11.0) -> None:
+    """Name each line at its right end, moving labels apart so that none overlap."""
+    ax.figure.canvas.draw()
+    to_pt = 72.0 / ax.figure.dpi
+    rows = sorted((float(ax.transData.transform((x, y))[1]) * to_pt, x, y, t) for x, y, t in ends)
+    pos: list[float] = []
+    for y_pt, *_ in rows:
+        pos.append(max(y_pt, pos[-1] + gap_pt) if pos else y_pt)
+    shift = sum(p - r[0] for p, r in zip(pos, rows, strict=True)) / max(len(rows), 1)
+    for p, (y_pt, x, y, text) in zip(pos, rows, strict=True):
         ax.annotate(
-            LABELS[key],
-            (x[-1], y[-1]),
-            xytext=(6, 0),
+            text,
+            (x, y),
+            xytext=(8, p - shift - y_pt),
             textcoords="offset points",
             va="center",
             fontsize=9,
@@ -183,6 +196,7 @@ def fig_skill(cfg: Config) -> None:
         if t is None:
             _pending(ax)
             continue
+        ends: list[tuple[float, float, str]] = []
         for m in ("mos", "raw_ensemble", "emos_pure", "emos", "gbm"):
             g = {r["decision_id"]: r for r in t.filter(pl.col("model") == m).iter_rows(named=True)}
             xs = [i for i, d in enumerate(leads) if d in g]
@@ -195,11 +209,13 @@ def fig_skill(cfg: Config) -> None:
                 [g[leads[i]]["crpss_lo"] for i in xs],
                 [g[leads[i]]["crpss_hi"] for i in xs],
                 m,
-                label_end=m in ("gbm", "mos", "emos_pure"),
+                ends=ends,
             )
         _lead_axis(ax, leads)
+        _end_labels(ax, ends)
     axes[0].set_ylabel("CRPSS (1 = perfect, 0 = climatology)")
-    axes[0].legend(loc="upper left", fontsize=9)
+    axes[0].legend(loc="upper left", fontsize=8.5)
+    axes[0].set_ylim(top=0.97)
     _save(cfg, fig, "fig1_skill")
 
 
@@ -208,10 +224,11 @@ def fig_vs_market(cfg: Config) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(11, 3.8), sharey=True)
     for ax, seg in zip(axes, ("validation", "holdout"), strict=True):
         t = _read(cfg, f"scores_vs_market_{seg}.csv")
-        ax.set_title(f"Bucket log loss, same events and timestamps - {seg}")
+        ax.set_title(f"Bucket log loss - {seg}")
         if t is None:
             _pending(ax)
             continue
+        ends: list[tuple[float, float, str]] = []
         for m in ("mos", "emos", "gbm", "mkt"):
             g = {
                 r["decision_id"]: r
@@ -227,8 +244,10 @@ def fig_vs_market(cfg: Config) -> None:
                 [g[leads[i]]["log_loss_lo"] for i in xs],
                 [g[leads[i]]["log_loss_hi"] for i in xs],
                 m,
+                ends=ends,
             )
         _lead_axis(ax, leads)
+        _end_labels(ax, ends)
     axes[0].set_ylabel("multi-category log loss (lower is better)")
     axes[0].legend(loc="lower left", fontsize=9)
     _save(cfg, fig, "fig2_model_vs_market")
@@ -238,7 +257,7 @@ def fig_reliability(cfg: Config) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 4.2), sharey=True)
     for ax, seg in zip(axes, ("validation", "holdout"), strict=True):
         t = _read(cfg, f"reliability_{seg}.csv")
-        ax.set_title(f"Reliability of bucket probabilities - {seg}")
+        ax.set_title(f"Reliability - {seg}")
         ax.plot([0, 1], [0, 1], color=GRID, linewidth=1)
         if t is None:
             _pending(ax)
@@ -262,7 +281,7 @@ def fig_favourite_longshot(cfg: Config) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.6), sharey=True)
     for ax, seg in zip(axes, ("validation", "holdout"), strict=True):
         t = _read(cfg, f"favourite_longshot_bins_{seg}.csv")
-        ax.set_title(f"Outcome frequency minus mid price, by price bin - {seg}")
+        ax.set_title(f"Outcome frequency minus price - {seg}")
         ax.axhline(0, color=INK_2, linewidth=1)
         if t is None or t.is_empty():
             _pending(ax)
@@ -299,7 +318,7 @@ def fig_encompassing(cfg: Config, model: str) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.6), sharey=True)
     for ax, seg in zip(axes, ("validation", "holdout"), strict=True):
         e = _json(cfg, f"encompassing_{seg}.json")
-        ax.set_title(f"Encompassing regression weights ({LABELS[model]}) - {seg}")
+        ax.set_title(f"Encompassing weights - {seg}")
         ax.axhline(0, color=INK_2, linewidth=1)
         if not e or model not in e:
             _pending(ax)
@@ -376,11 +395,11 @@ def fig_equity(cfg: Config) -> None:
             ax.axvline(switch, color=INK_2, linewidth=1, linestyle=(0, (4, 2)))
             ax.annotate(
                 "Weather Company\nsettlement",
-                (switch, ax.get_ylim()[0]),
-                xytext=(-4, 6),
+                (switch, ax.get_ylim()[1]),
+                xytext=(-4, -6),
                 textcoords="offset points",
                 ha="right",
-                va="bottom",
+                va="top",
                 fontsize=8.5,
                 color=INK_2,
             )
@@ -469,6 +488,67 @@ def fig_pit(cfg: Config, model: str) -> None:
     _save(cfg, fig, "fig9_pit")
 
 
+def fig_polymarket(cfg: Config) -> None:
+    """Section 8.2: P&L by configuration and kind, and the half-spread actually quoted."""
+    k1, c2, c3 = (
+        _json(cfg, f"polymarket_check_{n}.json") for n in ("v1_by_kind", "v2_base4", "v2")
+    )
+    fit, sp = _json(cfg, "polymarket_blend.json"), _json(cfg, "polymarket_spreads.json")
+    if not (k1 and c2 and c3 and fit and sp):
+        return
+    rows = [
+        ("First model\nKalshi blend", k1),
+        ("Better model\nKalshi blend", c2["strategy_by_kind"]),
+        ("Nine forecasts\nKalshi blend", c3["strategy_by_kind"]),
+        ("Better model\nPolymarket blend", fit["test"]),
+    ]
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(11, 3.8), width_ratios=[1.7, 1])
+    for off, kind, filled in ((-0.09, "high", True), (0.09, "low", False)):
+        u = [r[kind] for _, r in rows]
+        y = np.array([100 * x["pnl_per_contract"] for x in u])
+        lo = np.array([100 * x["pnl_per_contract_lo"] for x in u])
+        hi = np.array([100 * x["pnl_per_contract_hi"] for x in u])
+        ax.errorbar(
+            np.arange(len(rows)) + off,
+            y,
+            yerr=[y - lo, hi - y],
+            fmt="o" if filled else "s",
+            color=INK,
+            markersize=6,
+            markerfacecolor=INK if filled else SURFACE,
+            markeredgewidth=1.3,
+            elinewidth=1.3,
+            capsize=3,
+            label=f"daily {kind}s",
+        )
+    ax.axhline(0, color=INK_2, linewidth=1)
+    ax.set_xticks(range(len(rows)), [n for n, _ in rows], fontsize=9)
+    ax.set_ylabel("cents per contract, midpoint + 2c")
+    ax.set_title("P&L at an assumed 2-cent half-spread")
+    ax.legend(loc="upper left", fontsize=9)
+    stats = []
+    for kind in ("high", "low"):
+        k = sp["by_kind"][kind]
+        q = {a: 100 * v for a, v in k["half_spread"].items()}
+        stats.append(
+            {
+                "label": f"daily {kind}s\n({k['buckets']:,} quotes)",
+                "med": q["0.5"],
+                "q1": q["0.25"],
+                "q3": q["0.75"],
+                "whislo": q["0.25"],
+                "whishi": q["0.9"],
+            }
+        )
+    bx.bxp(stats, showfliers=False, widths=0.45, medianprops={"color": INK, "linewidth": 2})
+    bx.axhline(2, color=INK_2, linewidth=1.2, linestyle=(0, (4, 2)))
+    bx.set_ylim(bottom=0)
+    bx.set_ylabel("half-spread, cents")
+    bx.set_title("Half-spread actually quoted")
+    fig.tight_layout()
+    _save(cfg, fig, "fig10_polymarket")
+
+
 def make_all(cfg: Config) -> None:
     style()
     primary = (_json(cfg, "primary_model.json") or {}).get("primary_model", "gbm")
@@ -481,3 +561,4 @@ def make_all(cfg: Config) -> None:
     fig_equity(cfg)
     fig_sensitivity(cfg)
     fig_pit(cfg, primary)
+    fig_polymarket(cfg)

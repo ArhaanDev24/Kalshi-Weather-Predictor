@@ -1,0 +1,5 @@
+{
+  "source": "DECISIONS D-036 outcome (exploratory split of polymarket_check.json's trades by kind)",
+  "high": {"n_trades": 2434, "pnl_per_contract": -0.051, "pnl_per_contract_lo": -0.080, "pnl_per_contract_hi": -0.029},
+  "low": {"n_trades": 430, "pnl_per_contract": 0.065, "pnl_per_contract_lo": 0.039, "pnl_per_contract_hi": 0.122}
+}

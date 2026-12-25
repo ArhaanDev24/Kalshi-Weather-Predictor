@@ -94,10 +94,11 @@ kunsch1989: >-
 le2026:
   nonpeer: true
   text: >-
-    N. A. Le. Decomposing crowd wisdom. arXiv:2602.19520, 2026.
+    N. A. Le. Decomposing crowd wisdom: Domain-specific calibration dynamics in prediction
+    markets. arXiv:2602.19520, 2026.
 maclean2010: >-
   L. C. MacLean, E. O. Thorp, and W. T. Ziemba. Long-term capital growth: The good and bad
-  properties of the Kelly and fractional Kelly criteria. *Quantitative Finance*,
+  properties of the Kelly and fractional Kelly capital growth criteria. *Quantitative Finance*,
   10(7):681–687, 2010.
 messner2017: >-
   J. W. Messner, G. J. Mayr, and A. Zeileis. Nonhomogeneous boosting for predictor selection
@@ -186,3 +187,18 @@ sirolly2025:
   text: >-
     A. Sirolly, H. Ma, Y. Kanoria, and R. Sethi. Network-based detection of wash trading.
     Working paper, Columbia University, 2025.
+qiu2026:
+  nonpeer: true
+  text: >-
+    S. Qiu and H. Qiu. Time-varying favorite-longshot bias in Polymarket weather markets.
+    arXiv:2610.13593, 2026.
+kampakis2026:
+  nonpeer: true
+  text: >-
+    S. Kampakis, J. Sun, and N. Firoozye. How efficient are prediction markets? Evidence from
+    766 million Polymarket trades. arXiv:2612.15568, 2026.
+shete2026:
+  nonpeer: true
+  text: >-
+    S. Shete. Well-informed but biased: Calibration, forecast information and tradability in
+    Kalshi's daily temperature markets. SSRN Working Paper 7758258, 2026.

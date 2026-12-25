@@ -6,8 +6,8 @@ author:
     orcid: 0009-0006-2662-9001
     affiliations:
       - name: Independent Researcher
-date: "November 2026"
-footer: "Preprint v2 · November 2026 · © 2026 Arhaan Khan · CC BY 4.0"
+date: "December 2026"
+footer: "Preprint v3 · December 2026 · © 2026 Arhaan Khan · CC BY 4.0"
 keywords: "{{keywords}}"
 jel: "G14, C53, G13, C52"
 lang: en
@@ -48,7 +48,15 @@ between postings rather than the reverse. A pre-registered practitioner study of
 series [@anaborne2026] likewise finds the market far better calibrated than a climatological
 model, and a holdout loss of 8.75 cents per contract for a strategy trading that model against
 it; the strategy here differs in trading only where a post-processed forecast blended with
-the price disagrees with the price, but the result is a reminder of the base rate. This paper confirms the market's advantage with
+the price disagrees with the price, but the result is a reminder of the base rate. The other
+closest study, Shete [@shete2026], covers seven US cities from October 2024 to November
+2026 at one time point, 24 hours before close. According to its abstract the market beats a
+public day-ahead forecast model, the forecast adds a small amount of information to the price,
+and neither the forecast nor a favourite-longshot bias yields a profit after spreads and fees.
+The first two findings agree with Sections 6.2 and 6.3. The third is a caution for Section 6.5,
+whose holdout profit is not matched on its own validation data; the designs differ in the
+model, in trading at five decision times and in the period. It also warns that midpoints of
+wide quotes can reverse conclusions, which Section 8.2 confirms on Polymarket. This paper confirms the market's advantage with
 proper scores on full bucket distributions at five fixed lead times, and differs in three
 ways. First, a formal encompassing test shows that a post-processed model keeps a positive
 weight next to the price, so the market does not fully encompass forecasts built from public
@@ -58,8 +66,8 @@ is compatible with Crosier's convergence result if bulletins carry little news t
 lacks and the little they carry is priced slowly; it was not tested here directly. Third, it
 reports a lookahead-free, fee- and spread-aware backtest with a holdout locked before any
 model was fit, a correction to its own first evaluation, and replication on six cities that
-played no part in any choice; to my knowledge no prior study of these markets does so
-(practitioner analyses exist but do not publish a protocol).
+played no part in any choice; I know of no other study of these markets that combines the
+three.
 
 **Post-processing temperature forecasts.** Statistical post-processing starts with Model
 Output Statistics [@glahn1972]. Its probabilistic forms include ensemble MOS, a
@@ -105,7 +113,15 @@ from contracts that look alike but are not interchangeable, because their resolu
 differ; Section 8 is a clean instance. On Polymarket itself, arbitrage within and across
 related markets has been large in total [@saguillo2025], and a network-based method flags a
 substantial share of historical volume as wash trading [@sirolly2025], so reported volume
-overstates liquidity. I know of no study of Polymarket's temperature markets.
+overstates liquidity. Kampakis, Sun and Firoozye [@kampakis2026] find that Polymarket's
+calibration errors sit in thin contracts, and that apparent anomalies survive mainly where
+credible execution is impossible; Section 8.2 reaches the same conclusion for daily lows. The
+closest study is Qiu and Qiu [@qiu2026], who examine the calibration of Polymarket's
+daily-maximum temperature markets in ten cities between December 2025 and July 2026: longshots
+are overpriced mostly at long horizons and favourites in the last 12 hours, and recalibration
+does not improve event scores significantly. They compare prices with outcomes, not with a
+weather forecast, and leave that comparison to future work. Section 8 makes it, adds daily
+minimum temperatures, and measures the quoted spread.
 
 ## Market and settlement mechanics
 
@@ -314,7 +330,13 @@ with a {{threshold}}-cent threshold.
 
 ## A second venue: Polymarket
 
+### Six US cities, daily highs
+
 {{polymarket_text}}
+
+### Every city, daily highs and lows
+
+{{pm_global_text}}
 
 ## Limitations and threats to validity
 
@@ -333,11 +355,21 @@ fits the models, runs every test and builds this document from its result tables
 available at https://github.com/ArhaanDev24/Kalshi-Weather-Predictor, together with the decision log, the
 holdout-evaluation log (with the hash of the frozen configuration and the commit of every
 look) and the committed result tables. `make setup && make all` reproduces the tables;
-`kwe polymarket-ingest && kwe polymarket` reproduces Section 8. The live paper-trading records
-are committed hourly to the repository's `paper-logs` branch.
+`kwe polymarket-ingest && kwe polymarket` ran Section 8.1; `kwe polymarket-check`,
+`kwe polymarket-fit` and `kwe polymarket-spread` ran Section 8.2, whose forward test is
+`kwe polymarket-forward`. One
+part can no longer be repeated from public sources: on 11 December 2026 Polymarket removed the
+endpoint that served one-minute price histories, and its replacement keeps one-minute points
+for about a week and five-minute points for about 60 days. The committed tables hold the
+results. The live paper-trading records are committed to the repository's `paper-logs` branch
+several times a day.
 
 Version history: v1 (14 November 2026); v2 (18 November 2026) adds the Polymarket comparison
-(Section 8) and the first week of live paper trading (Section 7).
+(Section 8.1) and the first week of live paper trading (Section 7); v3 (25 December 2026) adds
+Polymarket daily highs and lows at 48 stations, measured spreads{{pm_forward_version}}
+(Section 8.2), six weeks of paper trading, and three recent studies, one of which
+corrects v2's statement that Polymarket's temperature markets had not been studied. No Kalshi
+result has changed since v1.
 
 ## Competing interests and funding {.unnumbered}
 

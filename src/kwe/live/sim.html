@@ -548,7 +548,7 @@ function renderLive(st) {
   const period = pc ? `${pc.events.toLocaleString()} markets, ${pc.period.join(" to ")}` : "";
   $("pm-banner").innerHTML = !pc
     ? `<b>Polymarket:</b> the model has not been checked against Polymarket's history yet (<span class="mono">kwe polymarket-check</span>).`
-    : `<b>Polymarket buy tickets: ${bets.length === 2 ? "daily highs and lows" : bets.length ? "daily lows only" : "off"}.</b> In the check against Polymarket's own prices (${period}), the strategy made <b>${kindRes("low")}</b> on daily <b>lows</b> and <b>${kindRes("high")}</b> on daily <b>highs</b>. The lows result was found after looking and is being re-tested on markets from 21 November, so treat it as promising, not proven. ${bets.length === 2 ? "Highs tickets are on at your request although they lost money." : `Highs are shown with the model's chances but no tickets; start with <span class="mono">--polymarket-bets all</span> to include them.`}`;
+    : `<b>Polymarket buy tickets: ${bets.length === 2 ? "daily highs and lows" : bets.length ? "daily lows only" : "off"}.</b> In the check against Polymarket's own prices (${period}), the strategy made <b>${kindRes("low")}</b> on daily <b>lows</b> and <b>${kindRes("high")}</b> on daily <b>highs</b>. The lows result was found after looking and is being re-tested on markets from 21 November, and it assumes a 2¢ half-spread: on 25 December 2026 the quoted half-spread of daily lows was about 10¢ (highs 2¢), so do not expect that profit at real prices. ${bets.length === 2 ? "Highs tickets are on at your request although they lost money." : `Highs are shown with the model's chances but no tickets; start with <span class="mono">--polymarket-bets all</span> to include them.`}`;
   renderEvents();
   const other = st.polymarket_other || [];
   $("pm-other").innerHTML = other.length ? `<table><thead><tr><th scope="col" class="left">Market</th><th scope="col">Why not priced</th><th scope="col">Volume</th></tr></thead><tbody>${
@@ -690,7 +690,7 @@ function renderPicks(st, tix) {
         <td class="when" data-l="When"><b>Now.</b> Limit order at ${price(o.price)}${pmCap(o) === price(o.price) ? " (don't pay more)" : `; still a good bet up to ${pmCap(o)}`}. Settles on ${esc(o.station)}'s reports until ${ends} local time (${untilText(o.day_ends)} from now).</td>
         <td class="go-cell"><a class="btn small go" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Open this bucket ↗</a><div style="margin-top:6px"><button class="btn small" type="button" data-fill='${fill}'>Record fill</button></div></td></tr>`;
     }).join("")}</tbody></table>
-    <p class="muted" style="white-space:normal;margin:10px 0 0">Each button opens that exact temperature bucket on polymarket.com. Choose <b>Buy ${"Yes"}/${"No"}</b> as shown, a <b>limit</b> order, the share count shown, and a price no higher than "Pay at most". ${esc(PM_KIND_TEXT.low ? "Past result: " + PM_KIND_TEXT.low + "." : "")} Polymarket's main site lets US residents only close positions.</p>`;
+    <p class="muted" style="white-space:normal;margin:10px 0 0">Each button opens that exact temperature bucket on polymarket.com. Choose <b>Buy ${"Yes"}/${"No"}</b> as shown, a <b>limit</b> order, the share count shown, and a price no higher than "Pay at most". ${esc(PM_KIND_TEXT.low ? "Backtest: " + PM_KIND_TEXT.low + ", at an assumed 2¢ half-spread; lows are really quoted about 10¢ from the midpoint, so expect much less." : "")} Polymarket's main site lets US residents only close positions.</p>`;
 }
 
 function ticketHtml(t, meta) {
