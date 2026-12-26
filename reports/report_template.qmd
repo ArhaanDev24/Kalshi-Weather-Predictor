@@ -5,7 +5,8 @@ author:
     email: arhaankhan7b@gmail.com
     orcid: 0009-0006-2662-9001
     affiliations:
-      - name: Independent Researcher
+      - name: School of Computer Science and Engineering
+      - name: Lovely Professional University, Phagwara, India
 date: "December 2026"
 footer: "Preprint v3 · December 2026 · © 2026 Arhaan Khan · CC BY 4.0"
 keywords: "{{keywords}}"

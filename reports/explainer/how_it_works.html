@@ -7,7 +7,7 @@
 <style>
   @page { size: 612pt 792pt; margin: 54pt 60pt 58pt;
     @bottom-center { content: counter(page); font: 9pt "Liberation Serif", serif; color: #444; } }
-  @page :first { @bottom-center { content: "Weather Market Edge · How it works · November 2026"; font: 8pt "Liberation Serif", serif; color: #444; } }
+  @page :first { @bottom-center { content: "Weather Market Edge · How it works · December 2026"; font: 8pt "Liberation Serif", serif; color: #444; } }
   html { background: #fff; }
   body { margin: 0; color: #000; font: 10.5pt/1.45 "Liberation Serif", "Times New Roman", Times, serif; }
   h1 { font-size: 21pt; line-height: 1.15; margin: 0 0 4pt; }
@@ -42,7 +42,7 @@
 <hr class="top">
 <h1>Weather Market Edge: How It Works</h1>
 <p class="sub">A plain explanation of the research, the trading strategy, the simulator, and every term they use.</p>
-<p class="byline">Arhaan Khan · Independent Researcher · November 2026 · Research software: it never logs in to Kalshi or Polymarket or places orders; you do that yourself.</p>
+<p class="byline">Arhaan Khan · Lovely Professional University · December 2026 · Research software: it never logs in to Kalshi or Polymarket or places orders; you do that yourself.</p>
 
 <h2>1. The question in one paragraph</h2>
 <p>Kalshi runs markets on tomorrow's high temperature in cities such as New York. The price of each
@@ -122,16 +122,16 @@ hundred dollars a year at the order sizes actually available. It is a research f
 </ul>
 <h3>Polymarket</h3>
 <ul>
-  <li>The Live tab also shows Polymarket's daily-high markets for New York, Chicago, Miami,
-  Austin, Los Angeles and Denver (marked POLYMARKET), priced with the same frozen strategy and
-  Polymarket's fee (0.05 &times; shares &times; p(1 &minus; p)).</li>
+  <li>The Live tab also shows Polymarket's daily high and low temperature markets for about 50
+  cities (marked POLYMARKET), priced with a separate, simpler model and Polymarket's fee
+  (0.01 &times; shares &times; p(1 &minus; p) since 20 November 2026).</li>
   <li><b>Different thermometers.</b> Polymarket's New York settles on LaGuardia and Chicago on
   O'Hare (Kalshi: Central Park, Midway). Even where the station is the same, Polymarket reads
   hourly observations, which usually come out a little lower than the official daily high: the
   official high lands in Polymarket's winning bucket on only 58&ndash;79% of days.</li>
   <li><b>Backtest:</b> in Miami, Austin, Los Angeles and Denver the strategy made +2.2&cent; per
   contract [&minus;0.2, +4.7] on Polymarket (assumed 2&cent; half-spread; no historical bids and
-  asks exist), against +4.1&cent; on Kalshi on the same days. Not significant.</li>
+  asks exist), against +4.1&cent; on Kalshi on the same days. Not significant. For the simpler model, daily lows even passed a forward test on paper (21 November to 24 December 2026), but real trades at the assumed price or better followed only 8 of 177 signals within an hour. Polymarket buy tickets are therefore off unless you switch them on.</li>
   <li><b>Access:</b> Polymarket's main site lets US residents only close positions.</li>
 </ul>
 <h3>Replay</h3>

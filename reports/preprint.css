@@ -47,10 +47,10 @@ h1.title {
 }
 .authors { margin-top: 28.5pt; }
 .author { margin-bottom: 8pt; }
-.author div { line-height: 20.75pt; }
+.author div { line-height: 17pt; }
 .author-name { font-weight: 700; }
-.author-email { font: 10pt/20.75pt "FreeMono", "Nimbus Mono PS", "Courier New", Courier, monospace; }
-.abstract { margin-top: 38pt; text-align: justify; }
+.author-email { font: 10pt/17pt "FreeMono", "Nimbus Mono PS", "Courier New", Courier, monospace; }
+.abstract { margin-top: 30pt; text-align: justify; }
 h2.abstract-title {
   font-size: 12pt; line-height: 14pt; font-weight: 700; text-align: center;
   margin: 0 0 23.5pt; border: 0; padding: 0;
