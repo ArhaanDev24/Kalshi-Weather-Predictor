@@ -1,0 +1,759 @@
+{
+  "generated": "2026-12-26T00:25:53+00:00",
+  "window": [
+    "2026-11-21",
+    "2026-12-24"
+  ],
+  "half_spreads": [
+    0.01,
+    0.02,
+    0.03,
+    0.05,
+    0.1
+  ],
+  "scores": {
+    "v1": {
+      "events": 2587,
+      "stations": 48,
+      "skipped": {},
+      "usable_snapshot_share": 0.56,
+      "pooled_by_kind": {
+        "high": {
+          "snapshots": 6344,
+          "events": 1456,
+          "ll_market": 0.9416,
+          "ll_model": 1.4324,
+          "ll_blend": 0.9677
+        },
+        "low": {
+          "snapshots": 899,
+          "events": 376,
+          "ll_market": 0.4839,
+          "ll_model": 0.9657,
+          "ll_blend": 0.4438
+        }
+      }
+    },
+    "v2_base4": {
+      "events": 2587,
+      "stations": 48,
+      "skipped": {},
+      "usable_snapshot_share": 0.56,
+      "pooled_by_kind": {
+        "high": {
+          "snapshots": 6344,
+          "events": 1456,
+          "ll_market": 0.9416,
+          "ll_model": 1.3413,
+          "ll_blend": 0.9613
+        },
+        "low": {
+          "snapshots": 899,
+          "events": 376,
+          "ll_market": 0.4839,
+          "ll_model": 0.903,
+          "ll_blend": 0.4124
+        }
+      }
+    },
+    "v2_extended": {
+      "events": 2587,
+      "stations": 48,
+      "skipped": {},
+      "usable_snapshot_share": 0.56,
+      "pooled_by_kind": {
+        "high": {
+          "snapshots": 6344,
+          "events": 1456,
+          "ll_market": 0.9416,
+          "ll_model": 1.3239,
+          "ll_blend": 0.9593
+        },
+        "low": {
+          "snapshots": 899,
+          "events": 376,
+          "ll_market": 0.4839,
+          "ll_model": 0.9064,
+          "ll_blend": 0.4122
+        }
+      }
+    }
+  },
+  "strategies": {
+    "v1": {
+      "high": {
+        "threshold": 0.03,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 4392,
+            "n_days": 34,
+            "pnl_per_contract": -0.026895742486338806,
+            "pnl_per_contract_lo": -0.05427672537226639,
+            "pnl_per_contract_hi": -0.010532860978828447,
+            "hit_rate": 0.47563752276867033,
+            "mean_price": 0.5007027550091074,
+            "fee_per_contract": 0.0018305102459016391,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.02": {
+            "n_trades": 2958,
+            "n_days": 34,
+            "pnl_per_contract": -0.0379292582826234,
+            "pnl_per_contract_lo": -0.06425026573348121,
+            "pnl_per_contract_hi": -0.021191950450073615,
+            "hit_rate": 0.47126436781609193,
+            "mean_price": 0.5073211629479378,
+            "fee_per_contract": 0.0018724631507775523,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.03": {
+            "n_trades": 2017,
+            "n_days": 34,
+            "pnl_per_contract": -0.046415119484382754,
+            "pnl_per_contract_lo": -0.0741940251760215,
+            "pnl_per_contract_hi": -0.027219306459790222,
+            "hit_rate": 0.47248388696083293,
+            "mean_price": 0.5169900842835895,
+            "fee_per_contract": 0.0019089221616261775,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.05": {
+            "n_trades": 950,
+            "n_days": 34,
+            "pnl_per_contract": -0.07346670631578948,
+            "pnl_per_contract_lo": -0.10730216328726866,
+            "pnl_per_contract_hi": -0.04957863373536379,
+            "hit_rate": 0.47789473684210526,
+            "mean_price": 0.5494763157894738,
+            "fee_per_contract": 0.0018851273684210525,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.10": {
+            "n_trades": 172,
+            "n_days": 32,
+            "pnl_per_contract": -0.10866413372093024,
+            "pnl_per_contract_lo": -0.155036709659327,
+            "pnl_per_contract_hi": -0.07084006284676482,
+            "hit_rate": 0.5,
+            "mean_price": 0.6067877906976744,
+            "fee_per_contract": 0.0018763430232558143,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-22"
+          }
+        }
+      },
+      "low": {
+        "threshold": 0.03,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 738,
+            "n_days": 34,
+            "pnl_per_contract": 0.04151672628726287,
+            "pnl_per_contract_lo": 0.02472535758970661,
+            "pnl_per_contract_hi": 0.05730619500930163,
+            "hit_rate": 0.6097560975609756,
+            "mean_price": 0.5668333333333334,
+            "fee_per_contract": 0.001406037940379404,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.02": {
+            "n_trades": 519,
+            "n_days": 34,
+            "pnl_per_contract": 0.032913857418111744,
+            "pnl_per_contract_lo": 0.013859730467630194,
+            "pnl_per_contract_hi": 0.0521068220761614,
+            "hit_rate": 0.5857418111753372,
+            "mean_price": 0.5512909441233141,
+            "fee_per_contract": 0.0015370096339113678,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.03": {
+            "n_trades": 373,
+            "n_days": 34,
+            "pnl_per_contract": 0.029382533512064348,
+            "pnl_per_contract_lo": 0.004252434428428568,
+            "pnl_per_contract_hi": 0.05910377754562901,
+            "hit_rate": 0.5442359249329759,
+            "mean_price": 0.5132265415549598,
+            "fee_per_contract": 0.001626849865951743,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.05": {
+            "n_trades": 205,
+            "n_days": 34,
+            "pnl_per_contract": 0.05414738048780487,
+            "pnl_per_contract_lo": 0.006003634098322453,
+            "pnl_per_contract_hi": 0.12372346743061682,
+            "hit_rate": 0.5804878048780487,
+            "mean_price": 0.5245341463414633,
+            "fee_per_contract": 0.001806278048780488,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.10": {
+            "n_trades": 51,
+            "n_days": 25,
+            "pnl_per_contract": 0.0938557450980392,
+            "pnl_per_contract_lo": 0.05023463645361989,
+            "pnl_per_contract_hi": 0.23660542041348848,
+            "hit_rate": 0.7254901960784313,
+            "mean_price": 0.6296470588235293,
+            "fee_per_contract": 0.0019873921568627456,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          }
+        }
+      }
+    },
+    "v2_base4": {
+      "high": {
+        "threshold": 0.03,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 4390,
+            "n_days": 34,
+            "pnl_per_contract": -0.02560437539863326,
+            "pnl_per_contract_lo": -0.04861008483983489,
+            "pnl_per_contract_hi": -0.007700655681323178,
+            "hit_rate": 0.485876993166287,
+            "mean_price": 0.5096340546697039,
+            "fee_per_contract": 0.0018473138952164007,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.02": {
+            "n_trades": 2974,
+            "n_days": 34,
+            "pnl_per_contract": -0.03731870746469401,
+            "pnl_per_contract_lo": -0.06137559330454978,
+            "pnl_per_contract_hi": -0.0207024004146915,
+            "hit_rate": 0.48150638870208473,
+            "mean_price": 0.5169414929388029,
+            "fee_per_contract": 0.0018836032279757901,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.03": {
+            "n_trades": 2011,
+            "n_days": 34,
+            "pnl_per_contract": -0.04914932023868721,
+            "pnl_per_contract_lo": -0.07173082258145085,
+            "pnl_per_contract_hi": -0.03396976214002331,
+            "hit_rate": 0.48234709099950274,
+            "mean_price": 0.5296051715564396,
+            "fee_per_contract": 0.0018912396817503732,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.05": {
+            "n_trades": 877,
+            "n_days": 34,
+            "pnl_per_contract": -0.06569122805017104,
+            "pnl_per_contract_lo": -0.10117071347510923,
+            "pnl_per_contract_hi": -0.04001018295381312,
+            "hit_rate": 0.48916761687571264,
+            "mean_price": 0.5529407069555302,
+            "fee_per_contract": 0.001918137970353478,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.10": {
+            "n_trades": 164,
+            "n_days": 29,
+            "pnl_per_contract": -0.05600119512195122,
+            "pnl_per_contract_lo": -0.10618694009103644,
+            "pnl_per_contract_hi": 0.0077295504447932265,
+            "hit_rate": 0.5609756097560976,
+            "mean_price": 0.6150884146341464,
+            "fee_per_contract": 0.0018883902439024388,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-22"
+          }
+        }
+      },
+      "low": {
+        "threshold": 0.03,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 777,
+            "n_days": 34,
+            "pnl_per_contract": 0.08820842985842987,
+            "pnl_per_contract_lo": 0.07168455172173115,
+            "pnl_per_contract_hi": 0.11131472321180158,
+            "hit_rate": 0.8146718146718147,
+            "mean_price": 0.7250444015444015,
+            "fee_per_contract": 0.0014189832689832692,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.02": {
+            "n_trades": 527,
+            "n_days": 34,
+            "pnl_per_contract": 0.09747421821631877,
+            "pnl_per_contract_lo": 0.07332792180852761,
+            "pnl_per_contract_hi": 0.1279637565666102,
+            "hit_rate": 0.8026565464895635,
+            "mean_price": 0.7035834914611006,
+            "fee_per_contract": 0.0015988368121442123,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.03": {
+            "n_trades": 409,
+            "n_days": 34,
+            "pnl_per_contract": 0.10709866503667481,
+            "pnl_per_contract_lo": 0.08019922065870744,
+            "pnl_per_contract_hi": 0.14179762271690052,
+            "hit_rate": 0.7946210268948656,
+            "mean_price": 0.6858202933985331,
+            "fee_per_contract": 0.0017020684596577016,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.05": {
+            "n_trades": 248,
+            "n_days": 34,
+            "pnl_per_contract": 0.12285226612903226,
+            "pnl_per_contract_lo": 0.09631399165347075,
+            "pnl_per_contract_hi": 0.1592175654177433,
+            "hit_rate": 0.7782258064516129,
+            "mean_price": 0.6534979838709678,
+            "fee_per_contract": 0.0018755564516129033,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.10": {
+            "n_trades": 118,
+            "n_days": 32,
+            "pnl_per_contract": 0.16062329661016944,
+            "pnl_per_contract_lo": 0.12087846599999998,
+            "pnl_per_contract_hi": 0.202472109810523,
+            "hit_rate": 0.847457627118644,
+            "mean_price": 0.6849322033898305,
+            "fee_per_contract": 0.0019021271186440666,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          }
+        }
+      }
+    },
+    "fitted_base4": {
+      "high": {
+        "threshold": 0.05,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 148,
+            "n_days": 27,
+            "pnl_per_contract": 0.05500737837837838,
+            "pnl_per_contract_lo": -0.0062701021366213545,
+            "pnl_per_contract_hi": 0.11967013522593889,
+            "hit_rate": 0.6824324324324325,
+            "mean_price": 0.6254628378378378,
+            "fee_per_contract": 0.001962216216216216,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-23"
+          },
+          "0.02": {
+            "n_trades": 85,
+            "n_days": 27,
+            "pnl_per_contract": 0.08409255294117647,
+            "pnl_per_contract_lo": 0.029475494284558486,
+            "pnl_per_contract_hi": 0.11919730364947549,
+            "hit_rate": 0.7294117647058823,
+            "mean_price": 0.643429411764706,
+            "fee_per_contract": 0.001889799999999999,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-23"
+          },
+          "0.03": {
+            "n_trades": 51,
+            "n_days": 24,
+            "pnl_per_contract": 0.04776074509803921,
+            "pnl_per_contract_lo": -0.03802448736698305,
+            "pnl_per_contract_hi": 0.09952549322250638,
+            "hit_rate": 0.7254901960784313,
+            "mean_price": 0.6759411764705883,
+            "fee_per_contract": 0.0017882745098039216,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-23"
+          },
+          "0.05": {
+            "n_trades": 11,
+            "n_days": 10,
+            "pnl_per_contract": 0.1287389090909091,
+            "pnl_per_contract_lo": -0.025472363636363647,
+            "pnl_per_contract_hi": 0.12873890909090907,
+            "hit_rate": 0.8181818181818182,
+            "mean_price": 0.6875454545454546,
+            "fee_per_contract": 0.0018974545454545453,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-14"
+          },
+          "0.10": {
+            "n_trades": 1,
+            "n_days": 1,
+            "pnl_per_contract": 0.38313099999999994,
+            "pnl_per_contract_lo": NaN,
+            "pnl_per_contract_hi": NaN,
+            "hit_rate": 1.0,
+            "mean_price": 0.6145,
+            "fee_per_contract": 0.002369,
+            "first_date": "2026-12-03",
+            "last_date": "2026-12-03"
+          }
+        }
+      },
+      "low": {
+        "threshold": 0.08,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 203,
+            "n_days": 33,
+            "pnl_per_contract": 0.20816460591133007,
+            "pnl_per_contract_lo": 0.1867983372843035,
+            "pnl_per_contract_hi": 0.24978934852562318,
+            "hit_rate": 0.8374384236453202,
+            "mean_price": 0.6272093596059113,
+            "fee_per_contract": 0.002064458128078818,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.02": {
+            "n_trades": 178,
+            "n_days": 32,
+            "pnl_per_contract": 0.23229377528089887,
+            "pnl_per_contract_lo": 0.19073007309263523,
+            "pnl_per_contract_hi": 0.2684869801937229,
+            "hit_rate": 0.8764044943820225,
+            "mean_price": 0.6420393258426967,
+            "fee_per_contract": 0.0020713932584269664,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          },
+          "0.03": {
+            "n_trades": 154,
+            "n_days": 32,
+            "pnl_per_contract": 0.22519298701298704,
+            "pnl_per_contract_lo": 0.1739129157567164,
+            "pnl_per_contract_hi": 0.262327051875,
+            "hit_rate": 0.8701298701298701,
+            "mean_price": 0.6428474025974025,
+            "fee_per_contract": 0.0020894805194805197,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          },
+          "0.05": {
+            "n_trades": 121,
+            "n_days": 31,
+            "pnl_per_contract": 0.21103658677685946,
+            "pnl_per_contract_lo": 0.1757166957943925,
+            "pnl_per_contract_hi": 0.25674530379211297,
+            "hit_rate": 0.8677685950413223,
+            "mean_price": 0.6546694214876032,
+            "fee_per_contract": 0.002062586776859505,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          },
+          "0.10": {
+            "n_trades": 69,
+            "n_days": 29,
+            "pnl_per_contract": 0.17993040579710146,
+            "pnl_per_contract_lo": 0.13695282477982956,
+            "pnl_per_contract_hi": 0.22793636488095237,
+            "hit_rate": 0.8405797101449275,
+            "mean_price": 0.6585072463768117,
+            "fee_per_contract": 0.002142057971014493,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          }
+        }
+      }
+    },
+    "v2_extended": {
+      "high": {
+        "threshold": 0.03,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 4413,
+            "n_days": 34,
+            "pnl_per_contract": -0.026756365737593477,
+            "pnl_per_contract_lo": -0.05553295384512358,
+            "pnl_per_contract_hi": -0.010462092220054486,
+            "hit_rate": 0.48266485384092456,
+            "mean_price": 0.5075592567414458,
+            "fee_per_contract": 0.0018619628370722865,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.02": {
+            "n_trades": 3004,
+            "n_days": 34,
+            "pnl_per_contract": -0.033695007989347533,
+            "pnl_per_contract_lo": -0.05828107308035406,
+            "pnl_per_contract_hi": -0.020676765652402385,
+            "hit_rate": 0.48601864181091875,
+            "mean_price": 0.5178025965379495,
+            "fee_per_contract": 0.001911053262316911,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.03": {
+            "n_trades": 2021,
+            "n_days": 34,
+            "pnl_per_contract": -0.05512310885700148,
+            "pnl_per_contract_lo": -0.08029315339624539,
+            "pnl_per_contract_hi": -0.041000260994630014,
+            "hit_rate": 0.4745175655616032,
+            "mean_price": 0.5277285997031174,
+            "fee_per_contract": 0.0019120747154873828,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.05": {
+            "n_trades": 889,
+            "n_days": 34,
+            "pnl_per_contract": -0.0734804229471316,
+            "pnl_per_contract_lo": -0.10415658521849344,
+            "pnl_per_contract_hi": -0.051038407107441126,
+            "hit_rate": 0.48256467941507314,
+            "mean_price": 0.5541467941507312,
+            "fee_per_contract": 0.0018983082114735657,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.10": {
+            "n_trades": 150,
+            "n_days": 28,
+            "pnl_per_contract": -0.09678636666666666,
+            "pnl_per_contract_lo": -0.15575186304313673,
+            "pnl_per_contract_hi": -0.07203634163211724,
+            "hit_rate": 0.5133333333333333,
+            "mean_price": 0.6082733333333333,
+            "fee_per_contract": 0.0018463666666666666,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-22"
+          }
+        }
+      },
+      "low": {
+        "threshold": 0.03,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 783,
+            "n_days": 34,
+            "pnl_per_contract": 0.09165881736909322,
+            "pnl_per_contract_lo": 0.06819518960929125,
+            "pnl_per_contract_hi": 0.11407953952575182,
+            "hit_rate": 0.80970625798212,
+            "mean_price": 0.7166117496807152,
+            "fee_per_contract": 0.0014356909323116219,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.02": {
+            "n_trades": 544,
+            "n_days": 34,
+            "pnl_per_contract": 0.09614692463235293,
+            "pnl_per_contract_lo": 0.07177534774015831,
+            "pnl_per_contract_hi": 0.12407070085559942,
+            "hit_rate": 0.78125,
+            "mean_price": 0.6835101102941177,
+            "fee_per_contract": 0.0015929650735294117,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.03": {
+            "n_trades": 409,
+            "n_days": 34,
+            "pnl_per_contract": 0.10915666503667479,
+            "pnl_per_contract_lo": 0.08225197130259529,
+            "pnl_per_contract_hi": 0.14323119951923075,
+            "hit_rate": 0.7921760391198044,
+            "mean_price": 0.6813092909535453,
+            "fee_per_contract": 0.0017100831295843522,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.05": {
+            "n_trades": 247,
+            "n_days": 34,
+            "pnl_per_contract": 0.12779515789473686,
+            "pnl_per_contract_lo": 0.09185278872468529,
+            "pnl_per_contract_hi": 0.1673427548770492,
+            "hit_rate": 0.7894736842105263,
+            "mean_price": 0.6597550607287451,
+            "fee_per_contract": 0.0019234655870445348,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-24"
+          },
+          "0.10": {
+            "n_trades": 121,
+            "n_days": 30,
+            "pnl_per_contract": 0.1760260991735537,
+            "pnl_per_contract_lo": 0.1444611306937799,
+            "pnl_per_contract_hi": 0.22104843747555403,
+            "hit_rate": 0.8512396694214877,
+            "mean_price": 0.6732851239669423,
+            "fee_per_contract": 0.0019284462809917345,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          }
+        }
+      }
+    },
+    "fitted_extended": {
+      "high": {
+        "threshold": 0.05,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 147,
+            "n_days": 29,
+            "pnl_per_contract": 0.06828923129251702,
+            "pnl_per_contract_lo": -0.00018107502085941356,
+            "pnl_per_contract_hi": 0.1458939704054054,
+            "hit_rate": 0.6938775510204082,
+            "mean_price": 0.6236292517006803,
+            "fee_per_contract": 0.0019590680272108846,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-23"
+          },
+          "0.02": {
+            "n_trades": 76,
+            "n_days": 25,
+            "pnl_per_contract": 0.07756311842105264,
+            "pnl_per_contract_lo": 0.015496152319148939,
+            "pnl_per_contract_hi": 0.13041150571382837,
+            "hit_rate": 0.7368421052631579,
+            "mean_price": 0.6574078947368421,
+            "fee_per_contract": 0.0018710921052631567,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-20"
+          },
+          "0.03": {
+            "n_trades": 46,
+            "n_days": 21,
+            "pnl_per_contract": 0.01861393478260869,
+            "pnl_per_contract_lo": -0.026132302331349232,
+            "pnl_per_contract_hi": 0.06594549999999998,
+            "hit_rate": 0.717391304347826,
+            "mean_price": 0.6970434782608695,
+            "fee_per_contract": 0.001733891304347826,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-20"
+          },
+          "0.05": {
+            "n_trades": 10,
+            "n_days": 10,
+            "pnl_per_contract": 0.1121216,
+            "pnl_per_contract_lo": -0.057510800000000015,
+            "pnl_per_contract_hi": 0.11212159999999997,
+            "hit_rate": 0.8,
+            "mean_price": 0.6859999999999999,
+            "fee_per_contract": 0.0018784,
+            "first_date": "2026-11-21",
+            "last_date": "2026-12-14"
+          },
+          "0.10": {
+            "n_trades": 1,
+            "n_days": 1,
+            "pnl_per_contract": 0.38313099999999994,
+            "pnl_per_contract_lo": NaN,
+            "pnl_per_contract_hi": NaN,
+            "hit_rate": 1.0,
+            "mean_price": 0.6145,
+            "fee_per_contract": 0.002369,
+            "first_date": "2026-12-03",
+            "last_date": "2026-12-03"
+          }
+        }
+      },
+      "low": {
+        "threshold": 0.08,
+        "by_half_spread": {
+          "0.01": {
+            "n_trades": 209,
+            "n_days": 33,
+            "pnl_per_contract": 0.21864226794258376,
+            "pnl_per_contract_lo": 0.17208965978688523,
+            "pnl_per_contract_hi": 0.2585174291704963,
+            "hit_rate": 0.8421052631578947,
+            "mean_price": 0.6214090909090909,
+            "fee_per_contract": 0.0020539043062200953,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          },
+          "0.02": {
+            "n_trades": 177,
+            "n_days": 33,
+            "pnl_per_contract": 0.23269801129943501,
+            "pnl_per_contract_lo": 0.17907862356743537,
+            "pnl_per_contract_hi": 0.2710770366916443,
+            "hit_rate": 0.864406779661017,
+            "mean_price": 0.6296299435028248,
+            "fee_per_contract": 0.002078824858757062,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          },
+          "0.03": {
+            "n_trades": 151,
+            "n_days": 32,
+            "pnl_per_contract": 0.2320721854304636,
+            "pnl_per_contract_lo": 0.19804734617753625,
+            "pnl_per_contract_hi": 0.2623294606068564,
+            "hit_rate": 0.8741721854304636,
+            "mean_price": 0.6400066225165563,
+            "fee_per_contract": 0.0020933774834437087,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          },
+          "0.05": {
+            "n_trades": 121,
+            "n_days": 31,
+            "pnl_per_contract": 0.2224145123966942,
+            "pnl_per_contract_lo": 0.1887692755357143,
+            "pnl_per_contract_hi": 0.27332591832644626,
+            "hit_rate": 0.8760330578512396,
+            "mean_price": 0.6515495867768594,
+            "fee_per_contract": 0.002068958677685951,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          },
+          "0.10": {
+            "n_trades": 70,
+            "n_days": 29,
+            "pnl_per_contract": 0.21067480000000002,
+            "pnl_per_contract_lo": 0.16982919779411765,
+            "pnl_per_contract_hi": 0.2799289683653845,
+            "hit_rate": 0.8714285714285714,
+            "mean_price": 0.6586214285714286,
+            "fee_per_contract": 0.0021323428571428573,
+            "first_date": "2026-11-22",
+            "last_date": "2026-12-24"
+          }
+        }
+      }
+    }
+  },
+  "primary": {
+    "configuration": "D-036 model, lows, midpoint + 2c (D-037)",
+    "enough_trades": true,
+    "success": true,
+    "n_trades": 519,
+    "n_days": 34,
+    "pnl_per_contract": 0.032913857418111744,
+    "pnl_per_contract_lo": 0.013859730467630194,
+    "pnl_per_contract_hi": 0.0521068220761614,
+    "hit_rate": 0.5857418111753372,
+    "mean_price": 0.5512909441233141,
+    "fee_per_contract": 0.0015370096339113678,
+    "first_date": "2026-11-21",
+    "last_date": "2026-12-24"
+  }
+}

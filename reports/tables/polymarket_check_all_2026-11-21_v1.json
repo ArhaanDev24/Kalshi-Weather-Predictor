@@ -1,0 +1,772 @@
+{
+  "generated": "2026-12-26T00:17:11+00:00",
+  "period": [
+    "2026-11-21",
+    "2026-12-24"
+  ],
+  "events": 2587,
+  "stations": 48,
+  "skipped": {},
+  "usable_snapshot_share": 0.56,
+  "pooled": {
+    "snapshots": 7243,
+    "events": 1832,
+    "ll_market": 0.8848,
+    "ll_model": 1.3745,
+    "ll_blend": 0.9027
+  },
+  "pooled_by_kind": {
+    "high": {
+      "snapshots": 6344,
+      "events": 1456,
+      "ll_market": 0.9416,
+      "ll_model": 1.4324,
+      "ll_blend": 0.9677
+    },
+    "low": {
+      "snapshots": 899,
+      "events": 376,
+      "ll_market": 0.4839,
+      "ll_model": 0.9657,
+      "ll_blend": 0.4438
+    }
+  },
+  "strategy": {
+    "n_trades": 3477,
+    "n_days": 34,
+    "pnl_per_contract": -0.027354746620649985,
+    "pnl_per_contract_lo": -0.053604031246842904,
+    "pnl_per_contract_hi": -0.011561844738195073,
+    "hit_rate": 0.4883520276100086,
+    "mean_price": 0.5138843830888696,
+    "fee_per_contract": 0.0018223911417888986,
+    "first_date": "2026-11-21",
+    "last_date": "2026-12-24"
+  },
+  "strategy_by_kind": {
+    "low": {
+      "n_trades": 519,
+      "n_days": 34,
+      "pnl_per_contract": 0.032913857418111744,
+      "pnl_per_contract_lo": 0.013859730467630194,
+      "pnl_per_contract_hi": 0.0521068220761614,
+      "hit_rate": 0.5857418111753372,
+      "mean_price": 0.5512909441233141,
+      "fee_per_contract": 0.0015370096339113678,
+      "first_date": "2026-11-21",
+      "last_date": "2026-12-24"
+    },
+    "high": {
+      "n_trades": 2958,
+      "n_days": 34,
+      "pnl_per_contract": -0.037929258282623404,
+      "pnl_per_contract_lo": -0.0642502657334812,
+      "pnl_per_contract_hi": -0.021191950450073615,
+      "hit_rate": 0.47126436781609193,
+      "mean_price": 0.5073211629479378,
+      "fee_per_contract": 0.0018724631507775523,
+      "first_date": "2026-11-21",
+      "last_date": "2026-12-24"
+    }
+  },
+  "by_station": {
+    "EFHK|high": {
+      "snapshots": 134,
+      "events": 31,
+      "ll_market": 0.5831,
+      "ll_model": 0.8762,
+      "ll_blend": 0.5836,
+      "n_trades": 49,
+      "pnl_per_contract": -0.0981
+    },
+    "UUWW|high": {
+      "snapshots": 126,
+      "events": 27,
+      "ll_market": 0.5779,
+      "ll_model": 1.122,
+      "ll_blend": 0.6,
+      "n_trades": 33,
+      "pnl_per_contract": -0.1646
+    },
+    "RKPK|high": {
+      "snapshots": 137,
+      "events": 31,
+      "ll_market": 1.0713,
+      "ll_model": 1.574,
+      "ll_blend": 1.0983,
+      "n_trades": 49,
+      "pnl_per_contract": -0.0313
+    },
+    "LLBG|high": {
+      "snapshots": 124,
+      "events": 28,
+      "ll_market": 0.8465,
+      "ll_model": 1.0792,
+      "ll_blend": 0.8329,
+      "n_trades": 41,
+      "pnl_per_contract": 0.022
+    },
+    "RJTT|low": {
+      "snapshots": 93,
+      "events": 30,
+      "ll_market": 0.567,
+      "ll_model": 1.083,
+      "ll_blend": 0.5102,
+      "n_trades": 61,
+      "pnl_per_contract": 0.0777
+    },
+    "KSFO|high": {
+      "snapshots": 143,
+      "events": 31,
+      "ll_market": 0.9928,
+      "ll_model": 1.5656,
+      "ll_blend": 1.0397,
+      "n_trades": 74,
+      "pnl_per_contract": -0.1568
+    },
+    "ZUUU|high": {
+      "snapshots": 150,
+      "events": 33,
+      "ll_market": 1.1705,
+      "ll_model": 1.6235,
+      "ll_blend": 1.1981,
+      "n_trades": 39,
+      "pnl_per_contract": -0.0973
+    },
+    "ZSPD|low": {
+      "snapshots": 91,
+      "events": 30,
+      "ll_market": 0.6384,
+      "ll_model": 1.2276,
+      "ll_blend": 0.611,
+      "n_trades": 46,
+      "pnl_per_contract": 0.0313
+    },
+    "ZHHH|high": {
+      "snapshots": 141,
+      "events": 32,
+      "ll_market": 1.0017,
+      "ll_model": 1.5096,
+      "ll_blend": 0.9938,
+      "n_trades": 56,
+      "pnl_per_contract": 0.0468
+    },
+    "ZUUU|low": {
+      "snapshots": 12,
+      "events": 7,
+      "ll_market": 0.3404,
+      "ll_model": 0.7863,
+      "ll_blend": 0.2419,
+      "n_trades": 6,
+      "pnl_per_contract": 0.2799
+    },
+    "RCSS|high": {
+      "snapshots": 142,
+      "events": 32,
+      "ll_market": 1.0222,
+      "ll_model": 1.4555,
+      "ll_blend": 1.0477,
+      "n_trades": 131,
+      "pnl_per_contract": 0.013
+    },
+    "EFHK|low": {
+      "snapshots": 5,
+      "events": 2,
+      "ll_market": 0.1736,
+      "ll_model": 1.5038,
+      "ll_blend": 0.1135,
+      "n_trades": 2,
+      "pnl_per_contract": 0.296
+    },
+    "LEMD|low": {
+      "snapshots": 12,
+      "events": 7,
+      "ll_market": 0.2224,
+      "ll_model": 0.7693,
+      "ll_blend": 0.1584,
+      "n_trades": 5,
+      "pnl_per_contract": 0.0778
+    },
+    "KMIA|low": {
+      "snapshots": 76,
+      "events": 29,
+      "ll_market": 0.4267,
+      "ll_model": 1.0495,
+      "ll_blend": 0.4013,
+      "n_trades": 58,
+      "pnl_per_contract": 0.034
+    },
+    "KMIA|high": {
+      "snapshots": 123,
+      "events": 28,
+      "ll_market": 0.7167,
+      "ll_model": 1.1364,
+      "ll_blend": 0.7406,
+      "n_trades": 54,
+      "pnl_per_contract": -0.0913
+    },
+    "VILK|high": {
+      "snapshots": 147,
+      "events": 31,
+      "ll_market": 0.9176,
+      "ll_model": 1.6797,
+      "ll_blend": 1.0253,
+      "n_trades": 107,
+      "pnl_per_contract": -0.0678
+    },
+    "ZGSZ|high": {
+      "snapshots": 140,
+      "events": 31,
+      "ll_market": 1.0245,
+      "ll_model": 1.4861,
+      "ll_blend": 1.0395,
+      "n_trades": 112,
+      "pnl_per_contract": -0.087
+    },
+    "LEMD|high": {
+      "snapshots": 138,
+      "events": 29,
+      "ll_market": 1.3398,
+      "ll_model": 2.2073,
+      "ll_blend": 1.502,
+      "n_trades": 81,
+      "pnl_per_contract": -0.0712
+    },
+    "OPKC|low": {
+      "snapshots": 51,
+      "events": 22,
+      "ll_market": 0.1571,
+      "ll_model": 0.5865,
+      "ll_blend": 0.1407,
+      "n_trades": 13,
+      "pnl_per_contract": 0.0211
+    },
+    "LIMC|high": {
+      "snapshots": 142,
+      "events": 31,
+      "ll_market": 0.9172,
+      "ll_model": 1.3347,
+      "ll_blend": 0.926,
+      "n_trades": 76,
+      "pnl_per_contract": -0.0328
+    },
+    "NZWN|low": {
+      "snapshots": 14,
+      "events": 7,
+      "ll_market": 0.1853,
+      "ll_model": 0.4795,
+      "ll_blend": 0.0652,
+      "n_trades": 8,
+      "pnl_per_contract": 0.1183
+    },
+    "KDEN|low": {
+      "snapshots": 25,
+      "events": 10,
+      "ll_market": 0.1669,
+      "ll_model": 0.4155,
+      "ll_blend": 0.1473,
+      "n_trades": 8,
+      "pnl_per_contract": 0.0024
+    },
+    "WMKK|high": {
+      "snapshots": 143,
+      "events": 32,
+      "ll_market": 1.1348,
+      "ll_model": 1.5933,
+      "ll_blend": 1.1816,
+      "n_trades": 66,
+      "pnl_per_contract": -0.1483
+    },
+    "MPMG|high": {
+      "snapshots": 97,
+      "events": 29,
+      "ll_market": 0.8387,
+      "ll_model": 1.1322,
+      "ll_blend": 0.8259,
+      "n_trades": 25,
+      "pnl_per_contract": -0.0235
+    },
+    "KLGA|low": {
+      "snapshots": 73,
+      "events": 30,
+      "ll_market": 0.4857,
+      "ll_model": 1.2664,
+      "ll_blend": 0.4847,
+      "n_trades": 42,
+      "pnl_per_contract": -0.0706
+    },
+    "KHOU|low": {
+      "snapshots": 15,
+      "events": 8,
+      "ll_market": 0.134,
+      "ll_model": 0.9297,
+      "ll_blend": 0.0825,
+      "n_trades": 8,
+      "pnl_per_contract": -0.015
+    },
+    "KLGA|high": {
+      "snapshots": 125,
+      "events": 27,
+      "ll_market": 0.7464,
+      "ll_model": 1.2289,
+      "ll_blend": 0.7714,
+      "n_trades": 83,
+      "pnl_per_contract": -0.0163
+    },
+    "EDDM|high": {
+      "snapshots": 141,
+      "events": 33,
+      "ll_market": 0.7936,
+      "ll_model": 1.6133,
+      "ll_blend": 0.8376,
+      "n_trades": 56,
+      "pnl_per_contract": -0.0526
+    },
+    "EDDM|low": {
+      "snapshots": 26,
+      "events": 12,
+      "ll_market": 0.3949,
+      "ll_model": 0.8819,
+      "ll_blend": 0.3587,
+      "n_trades": 9,
+      "pnl_per_contract": -0.0938
+    },
+    "KATL|high": {
+      "snapshots": 129,
+      "events": 30,
+      "ll_market": 0.9019,
+      "ll_model": 1.7123,
+      "ll_blend": 0.9639,
+      "n_trades": 84,
+      "pnl_per_contract": -0.1478
+    },
+    "KLAX|low": {
+      "snapshots": 4,
+      "events": 2,
+      "ll_market": 0.1999,
+      "ll_model": 0.4285,
+      "ll_blend": 0.1019,
+      "n_trades": 3,
+      "pnl_per_contract": 0.0558
+    },
+    "SAEZ|high": {
+      "snapshots": 142,
+      "events": 32,
+      "ll_market": 1.1419,
+      "ll_model": 1.6674,
+      "ll_blend": 1.1592,
+      "n_trades": 56,
+      "pnl_per_contract": -0.0234
+    },
+    "NZWN|high": {
+      "snapshots": 135,
+      "events": 34,
+      "ll_market": 1.2665,
+      "ll_model": 1.6767,
+      "ll_blend": 1.352,
+      "n_trades": 84,
+      "pnl_per_contract": -0.057
+    },
+    "KAUS|high": {
+      "snapshots": 125,
+      "events": 29,
+      "ll_market": 0.9845,
+      "ll_model": 1.3609,
+      "ll_blend": 0.9808,
+      "n_trades": 37,
+      "pnl_per_contract": -0.102
+    },
+    "EHAM|low": {
+      "snapshots": 14,
+      "events": 8,
+      "ll_market": 0.5322,
+      "ll_model": 1.0342,
+      "ll_blend": 0.561,
+      "n_trades": 8,
+      "pnl_per_contract": -0.2881
+    },
+    "ZBAA|low": {
+      "snapshots": 17,
+      "events": 11,
+      "ll_market": 0.3207,
+      "ll_model": 0.9126,
+      "ll_blend": 0.2861,
+      "n_trades": 7,
+      "pnl_per_contract": 0.0253
+    },
+    "EGLC|low": {
+      "snapshots": 92,
+      "events": 31,
+      "ll_market": 0.6564,
+      "ll_model": 1.1746,
+      "ll_blend": 0.6608,
+      "n_trades": 60,
+      "pnl_per_contract": 0.0066
+    },
+    "SBGR|high": {
+      "snapshots": 137,
+      "events": 32,
+      "ll_market": 1.178,
+      "ll_model": 1.7556,
+      "ll_blend": 1.2244,
+      "n_trades": 40,
+      "pnl_per_contract": -0.0943
+    },
+    "CYYZ|high": {
+      "snapshots": 131,
+      "events": 30,
+      "ll_market": 1.0743,
+      "ll_model": 1.3124,
+      "ll_blend": 1.0788,
+      "n_trades": 31,
+      "pnl_per_contract": 0.0594
+    },
+    "ZGGG|high": {
+      "snapshots": 138,
+      "events": 32,
+      "ll_market": 1.2426,
+      "ll_model": 2.0358,
+      "ll_blend": 1.3277,
+      "n_trades": 137,
+      "pnl_per_contract": -0.0692
+    },
+    "EGLC|high": {
+      "snapshots": 130,
+      "events": 29,
+      "ll_market": 0.6501,
+      "ll_model": 1.0309,
+      "ll_blend": 0.6713,
+      "n_trades": 39,
+      "pnl_per_contract": -0.2697
+    },
+    "LFPB|low": {
+      "snapshots": 97,
+      "events": 30,
+      "ll_market": 0.7667,
+      "ll_model": 1.2151,
+      "ll_blend": 0.7293,
+      "n_trades": 45,
+      "pnl_per_contract": -0.1032
+    },
+    "KSEA|low": {
+      "snapshots": 3,
+      "events": 3,
+      "ll_market": 0.1053,
+      "ll_model": 0.1494,
+      "ll_blend": 0.0435,
+      "n_trades": 1,
+      "pnl_per_contract": 0.0991
+    },
+    "ZUCK|high": {
+      "snapshots": 130,
+      "events": 29,
+      "ll_market": 0.9566,
+      "ll_model": 1.4576,
+      "ll_blend": 0.9641,
+      "n_trades": 56,
+      "pnl_per_contract": -0.0873
+    },
+    "KLAX|high": {
+      "snapshots": 119,
+      "events": 28,
+      "ll_market": 0.8313,
+      "ll_model": 1.3409,
+      "ll_blend": 0.8149,
+      "n_trades": 58,
+      "pnl_per_contract": 0.1065
+    },
+    "MMMX|high": {
+      "snapshots": 122,
+      "events": 31,
+      "ll_market": 1.1879,
+      "ll_model": 1.5536,
+      "ll_blend": 1.2065,
+      "n_trades": 24,
+      "pnl_per_contract": 0.0533
+    },
+    "KDAL|high": {
+      "snapshots": 129,
+      "events": 30,
+      "ll_market": 0.7958,
+      "ll_model": 1.5664,
+      "ll_blend": 0.8667,
+      "n_trades": 64,
+      "pnl_per_contract": -0.1072
+    },
+    "LLBG|low": {
+      "snapshots": 4,
+      "events": 3,
+      "ll_market": 0.1494,
+      "ll_model": 0.7449,
+      "ll_blend": 0.0806,
+      "n_trades": 1,
+      "pnl_per_contract": -0.0707
+    },
+    "SBGR|low": {
+      "snapshots": 16,
+      "events": 10,
+      "ll_market": 0.4945,
+      "ll_model": 0.34,
+      "ll_blend": 0.3039,
+      "n_trades": 24,
+      "pnl_per_contract": 0.1668
+    },
+    "KAUS|low": {
+      "snapshots": 15,
+      "events": 9,
+      "ll_market": 0.4996,
+      "ll_model": 0.4801,
+      "ll_blend": 0.5133,
+      "n_trades": 4,
+      "pnl_per_contract": -0.0205
+    },
+    "WSSS|high": {
+      "snapshots": 132,
+      "events": 30,
+      "ll_market": 1.0344,
+      "ll_model": 1.5198,
+      "ll_blend": 1.0989,
+      "n_trades": 83,
+      "pnl_per_contract": -0.1002
+    },
+    "ZBAA|high": {
+      "snapshots": 134,
+      "events": 32,
+      "ll_market": 0.9802,
+      "ll_model": 1.3794,
+      "ll_blend": 0.9629,
+      "n_trades": 46,
+      "pnl_per_contract": 0.1617
+    },
+    "LTFM|high": {
+      "snapshots": 134,
+      "events": 30,
+      "ll_market": 0.6941,
+      "ll_model": 1.1148,
+      "ll_blend": 0.6934,
+      "n_trades": 60,
+      "pnl_per_contract": -0.0313
+    },
+    "RKSI|high": {
+      "snapshots": 133,
+      "events": 29,
+      "ll_market": 0.9664,
+      "ll_model": 1.1782,
+      "ll_blend": 0.9551,
+      "n_trades": 51,
+      "pnl_per_contract": 0.0522
+    },
+    "RKSI|low": {
+      "snapshots": 57,
+      "events": 24,
+      "ll_market": 0.5363,
+      "ll_model": 0.8048,
+      "ll_blend": 0.4619,
+      "n_trades": 35,
+      "pnl_per_contract": 0.0088
+    },
+    "LFPB|high": {
+      "snapshots": 131,
+      "events": 29,
+      "ll_market": 0.8133,
+      "ll_model": 1.4153,
+      "ll_blend": 0.8609,
+      "n_trades": 51,
+      "pnl_per_contract": 0.0076
+    },
+    "OPKC|high": {
+      "snapshots": 133,
+      "events": 31,
+      "ll_market": 0.9689,
+      "ll_model": 1.1814,
+      "ll_blend": 0.9691,
+      "n_trades": 44,
+      "pnl_per_contract": 0.0935
+    },
+    "ZSPD|high": {
+      "snapshots": 132,
+      "events": 29,
+      "ll_market": 0.8187,
+      "ll_model": 1.7253,
+      "ll_blend": 0.9085,
+      "n_trades": 103,
+      "pnl_per_contract": 0.0228
+    },
+    "LTAC|low": {
+      "snapshots": 26,
+      "events": 12,
+      "ll_market": 0.2624,
+      "ll_model": 0.6883,
+      "ll_blend": 0.2028,
+      "n_trades": 10,
+      "pnl_per_contract": 0.2027
+    },
+    "RPLL|high": {
+      "snapshots": 131,
+      "events": 30,
+      "ll_market": 0.7957,
+      "ll_model": 1.2745,
+      "ll_blend": 0.8026,
+      "n_trades": 60,
+      "pnl_per_contract": 0.0168
+    },
+    "ZGSZ|low": {
+      "snapshots": 11,
+      "events": 7,
+      "ll_market": 0.4118,
+      "ll_model": 0.4652,
+      "ll_blend": 0.2146,
+      "n_trades": 18,
+      "pnl_per_contract": 0.1807
+    },
+    "OEJN|high": {
+      "snapshots": 124,
+      "events": 28,
+      "ll_market": 0.9215,
+      "ll_model": 1.1967,
+      "ll_blend": 0.9353,
+      "n_trades": 35,
+      "pnl_per_contract": 0.0791
+    },
+    "UUWW|low": {
+      "snapshots": 5,
+      "events": 2,
+      "ll_market": 0.4275,
+      "ll_model": 1.3478,
+      "ll_blend": 0.3015,
+      "n_trades": 6,
+      "pnl_per_contract": 0.1615
+    },
+    "OEJN|low": {
+      "snapshots": 7,
+      "events": 5,
+      "ll_market": 0.3887,
+      "ll_model": 0.156,
+      "ll_blend": 0.2402,
+      "n_trades": 7,
+      "pnl_per_contract": 0.2605
+    },
+    "FACT|high": {
+      "snapshots": 117,
+      "events": 31,
+      "ll_market": 1.1436,
+      "ll_model": 1.2883,
+      "ll_blend": 1.0909,
+      "n_trades": 47,
+      "pnl_per_contract": 0.1002
+    },
+    "KHOU|high": {
+      "snapshots": 134,
+      "events": 30,
+      "ll_market": 0.8933,
+      "ll_model": 1.5507,
+      "ll_blend": 0.9007,
+      "n_trades": 68,
+      "pnl_per_contract": -0.026
+    },
+    "ZSQD|high": {
+      "snapshots": 135,
+      "events": 31,
+      "ll_market": 0.7411,
+      "ll_model": 1.6814,
+      "ll_blend": 0.7765,
+      "n_trades": 73,
+      "pnl_per_contract": -0.1413
+    },
+    "MMMX|low": {
+      "snapshots": 16,
+      "events": 12,
+      "ll_market": 0.2391,
+      "ll_model": 0.5634,
+      "ll_blend": 0.1781,
+      "n_trades": 12,
+      "pnl_per_contract": 0.0992
+    },
+    "LTAC|high": {
+      "snapshots": 142,
+      "events": 33,
+      "ll_market": 1.129,
+      "ll_model": 1.4448,
+      "ll_blend": 1.1474,
+      "n_trades": 49,
+      "pnl_per_contract": -0.0299
+    },
+    "KDEN|high": {
+      "snapshots": 123,
+      "events": 30,
+      "ll_market": 1.0618,
+      "ll_model": 1.4256,
+      "ll_blend": 1.0497,
+      "n_trades": 118,
+      "pnl_per_contract": 0.0591
+    },
+    "LIMC|low": {
+      "snapshots": 9,
+      "events": 6,
+      "ll_market": 0.4165,
+      "ll_model": 0.8263,
+      "ll_blend": 0.3404,
+      "n_trades": 6,
+      "pnl_per_contract": 0.1538
+    },
+    "EPWA|low": {
+      "snapshots": 13,
+      "events": 7,
+      "ll_market": 0.1953,
+      "ll_model": 0.5075,
+      "ll_blend": 0.1257,
+      "n_trades": 6,
+      "pnl_per_contract": 0.1203
+    },
+    "RJTT|high": {
+      "snapshots": 137,
+      "events": 30,
+      "ll_market": 0.9308,
+      "ll_model": 1.3273,
+      "ll_blend": 0.9314,
+      "n_trades": 41,
+      "pnl_per_contract": -0.0002
+    },
+    "KORD|high": {
+      "snapshots": 125,
+      "events": 29,
+      "ll_market": 0.7904,
+      "ll_model": 1.4275,
+      "ll_blend": 0.8027,
+      "n_trades": 60,
+      "pnl_per_contract": 0.0083
+    },
+    "EPWA|high": {
+      "snapshots": 124,
+      "events": 30,
+      "ll_market": 0.6975,
+      "ll_model": 1.0795,
+      "ll_blend": 0.6956,
+      "n_trades": 33,
+      "pnl_per_contract": -0.0164
+    },
+    "EHAM|high": {
+      "snapshots": 136,
+      "events": 33,
+      "ll_market": 0.5541,
+      "ll_model": 0.963,
+      "ll_blend": 0.5505,
+      "n_trades": 59,
+      "pnl_per_contract": -0.0078
+    },
+    "KSEA|high": {
+      "snapshots": 127,
+      "events": 29,
+      "ll_market": 1.1888,
+      "ll_model": 1.5287,
+      "ll_blend": 1.2469,
+      "n_trades": 35,
+      "pnl_per_contract": -0.1434
+    }
+  },
+  "model": "v1",
+  "filter": {
+    "since": "2026-11-21",
+    "kind": null
+  }
+}

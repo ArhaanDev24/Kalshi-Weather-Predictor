@@ -672,3 +672,22 @@ extended it. The sample below covers both.
 model weights. The fitted weights are: highs, model 0.01 to 0.13 and market 0.99 to 1.09; lows,
 model 0.23 to 0.45 and market 0.78 to 0.89. Nothing else changes: the code always used the right
 coefficients.
+
+**D-037 / D-043 outcome (2026-12-26, evaluated once).** 2,587 events, 48 stations, none skipped.
+Primary (lows, first model, midpoint + 2c): 519 trades, +3.3c [+1.4, +5.2]: **criterion met**.
+Better model +9.7c [+7.3, +12.8]; with nine forecasts +9.6c; Polymarket blend +23.2c [+19.1,
++26.8] (178) and, as used live, +23.3c [+17.9, +27.1] (177). Lows stay positive at every
+half-spread up to 10c. Highs lose 3.4c to 3.8c with the Kalshi blend; with the Polymarket blend
++8.4c [+2.9, +11.9] on 85 trades and +7.8c [+1.5, +13.0] on 76.
+
+## D-044 Could the lows trades have been executed? (2026-12-26, exploratory, declared after seeing D-043)
+The profit on lows is made on the day itself, much of it once the low has in effect happened, at
+midpoints near 65 cents for bets that win 9 times in 10. A uniform half-spread cannot test this,
+because quotes may be widest exactly where the model disagrees. Polymarket's public trade record
+can. For every lows trade of the primary and of the live configuration, take real taker purchases
+of the same outcome token from the decision time to 60 minutes later (sensitivity: 3 hours, both
+capped at the end of the local day). Report: (a) the share of signals with any such purchase, and
+with one at or below the assumed price; (b) P&L of the signals at the price of the first real
+purchase, taken only if the strategy's edge threshold still holds at that price; (c) the outcome
+of signals never tradable. The absence of a trade does not prove that no offer stood, so this
+is a check of plausibility, not a corrected backtest.
