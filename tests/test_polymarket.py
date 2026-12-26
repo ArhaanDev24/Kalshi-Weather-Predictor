@@ -192,3 +192,26 @@ def test_price_history_never_looks_ahead(monkeypatch):
     monkeypatch.setattr(c.http, "get_json", lambda *a, **k: {"data": data})
     t = dt.datetime(2026, 11, 21, tzinfo=dt.UTC)
     assert c.price_history("abc", t, t) == [{"t": 1300, "p": 0.4}, {"t": 1600, "p": 0.5}]
+
+
+def test_first_purchase_reads_only_later_taker_buys_of_the_same_side():
+    from kwe.polymarket_execution import first_purchase
+
+    t0 = dt.datetime(2026, 12, 16, 11, tzinfo=dt.UTC)
+
+    def trade(minute: int, side: str, outcome: str, price: float) -> dict:
+        ts = int((t0 + dt.timedelta(minutes=minute)).timestamp())
+        return {"timestamp": ts, "side": side, "outcome": outcome, "price": price}
+
+    trades = [
+        trade(-5, "BUY", "Yes", 0.50),  # before the decision
+        trade(0, "BUY", "Yes", 0.51),  # at the decision: not yet reachable
+        trade(3, "SELL", "Yes", 0.40),  # a sale shows a bid, not an offer
+        trade(4, "BUY", "No", 0.05),  # the other contract
+        trade(37, "BUY", "Yes", 0.99),
+        trade(50, "BUY", "Yes", 0.97),
+        trade(61, "BUY", "Yes", 0.60),  # after the window
+    ]
+    end = t0 + dt.timedelta(minutes=60)
+    assert first_purchase(trades, "yes", t0, end) == (0.99, [0.99, 0.97])
+    assert first_purchase(trades[:4], "yes", t0, end) is None

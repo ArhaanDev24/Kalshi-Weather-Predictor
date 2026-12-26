@@ -691,3 +691,15 @@ with one at or below the assumed price; (b) P&L of the signals at the price of t
 purchase, taken only if the strategy's edge threshold still holds at that price; (c) the outcome
 of signals never tradable. The absence of a trade does not prove that no offer stood, so this
 is a check of plausibility, not a corrected backtest.
+
+**D-044 extension (2026-12-26, declared after the lows result, before running it).** The same
+check on daily highs with the live configuration (Polymarket blend, 5c, nine forecasts), whose 76
+forward trades earned +7.8c.
+
+**D-044 outcome (2026-12-26).** 22,536 public trades of the lows markets, first hour after each
+signal. Primary: 115 of 519 signals see any purchase of the contract, 48 at or below the assumed
+price; re-priced at the first real purchase, 49 trades earn -11.9c [-21.8, -6.2]. Live lows
+configuration: 41 of 177, 8 at or below, median real price 24c above the assumed; 8 trades, -7.8c.
+Three hours instead of one: 14 of 177, 13 trades, -13.5c. Live highs: 61 of 76, 18 at or below, 10
+trades, +22.6c: too few to conclude. The forward test was passed on prices that were mostly not
+available: no tradable edge on lows is claimed. The paper, the page and the run guide say so.

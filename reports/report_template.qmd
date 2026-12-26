@@ -356,8 +356,8 @@ available at https://github.com/ArhaanDev24/Kalshi-Weather-Predictor, together w
 holdout-evaluation log (with the hash of the frozen configuration and the commit of every
 look) and the committed result tables. `make setup && make all` reproduces the tables;
 `kwe polymarket-ingest && kwe polymarket` ran Section 8.1; `kwe polymarket-check`,
-`kwe polymarket-fit` and `kwe polymarket-spread` ran Section 8.2, whose forward test is
-`kwe polymarket-forward`. One
+`kwe polymarket-fit`, `kwe polymarket-spread`, `kwe polymarket-forward` and
+`kwe polymarket-execution` ran Section 8.2. One
 part can no longer be repeated from public sources: on 11 December 2026 Polymarket removed the
 endpoint that served one-minute price histories, and its replacement keeps one-minute points
 for about a week and five-minute points for about 60 days. The committed tables hold the
@@ -365,8 +365,9 @@ results. The live paper-trading records are committed to the repository's `paper
 several times a day.
 
 Version history: v1 (14 November 2026); v2 (18 November 2026) adds the Polymarket comparison
-(Section 8.1) and the first week of live paper trading (Section 7); v3 (25 December 2026) adds
-Polymarket daily highs and lows at 48 stations, measured spreads{{pm_forward_version}}
+(Section 8.1) and the first week of live paper trading (Section 7); v3 (26 December 2026) adds
+Polymarket daily highs and lows at 48 stations, measured spreads, the forward test and its
+execution check
 (Section 8.2), six weeks of paper trading, and three recent studies, one of which
 corrects v2's statement that Polymarket's temperature markets had not been studied. No Kalshi
 result has changed since v1.

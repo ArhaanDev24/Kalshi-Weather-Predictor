@@ -372,6 +372,14 @@ def polymarket_forward_cmd() -> None:
     _show("polymarket-forward", run(load_config()))
 
 
+@app.command("polymarket-execution")
+def polymarket_execution_cmd() -> None:
+    """Re-price the forward test's lows at real public trades (D-044)."""
+    from kwe.polymarket_execution import run
+
+    _show("polymarket-execution", run(load_config()))
+
+
 @app.command("polymarket-spread")
 def polymarket_spread_cmd() -> None:
     """Sample live order books and summarise the quoted half-spread by kind (D-043)."""

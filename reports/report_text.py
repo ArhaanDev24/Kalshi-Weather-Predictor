@@ -68,6 +68,7 @@ def global_section(v: dict[str, str]) -> tuple[str, str, str, str]:
         js("polymarket_blend.json"),
         js("polymarket_spreads.json"),
     )
+    ex = js("polymarket_execution.json")
     dev, devm, fw = (
         js("polymarket_dev.json"),
         js("polymarket_dev_models.json"),
@@ -77,7 +78,7 @@ def global_section(v: dict[str, str]) -> tuple[str, str, str, str]:
     med_h, med_l = (100 * x["half_spread"]["0.5"] for x in (sh, sl))
     n_s = len(sp["samples"])
     days = sorted({x[:10] for x in sp["samples"]})
-    when = " and ".join(f"{dt.date.fromisoformat(d):%-d %B}" for d in days)
+    when = " and ".join(f"{dt.date.fromisoformat(d):%-d}" for d in days) + f" {dt.date.fromisoformat(days[-1]):%B}"
     f_l, f_h = fit["test"]["low"], fit["test"]["high"]
     rows = [
         ("First model, Kalshi blend, 3c", k1, None),
@@ -152,11 +153,9 @@ def global_section(v: dict[str, str]) -> tuple[str, str, str, str]:
         f"event snapshots of {sl['events']}), only {sl['share_within_2c'] * 100:.0f}% of them "
         f"within 2 cents, with a median of {sl['median_displayed_shares']:.0f} shares displayed at "
         "the best price. The midpoint between a bid of 5 cents and an ask of 35 is 20 cents, but a "
-        "buyer pays 35. A model can beat such a midpoint, and win most of its bets, without any "
-        "price at which the bets could have been placed; Shete [@shete2026] warns of the same "
-        "trap on Kalshi. I therefore do **not** read the lows profit in the table as evidence of a "
-        "tradable edge. The sample is small and later than the backtest, so it cannot re-price the "
-        "trades, but it contradicts the assumption the result depends on.\n\n"
+        "buyer pays 35; Shete [@shete2026] warns of the same trap on Kalshi. The sample is small "
+        "and later than the backtest, so it cannot re-price the trades. The forward test and the "
+        "exchange's trade record below can.\n\n"
         "![{{fig10_caption}}](figures/fig10_polymarket.png)\n\n"
     )
     if fw:
@@ -187,9 +186,59 @@ def global_section(v: dict[str, str]) -> tuple[str, str, str, str]:
             "| Configuration | Highs, + 2c | Lows, + 2c | Lows, + 10c |\n|:--|--:|--:|--:|\n"
             + ftab
             + "\n\n: Forward test, 21 November to 24 December 2026: P&L per contract [95% CI] "
-            "(trades) at two assumed half-spreads; fewer than 20 trades are only counted.\n\n"
-            + (js("polymarket_forward_note.json") or {"text": ""})["text"]
+            "(trades) at two assumed half-spreads.\n\n"
+            "The lows profit thus repeats out of sample, and it survives a uniform half-spread of "
+            "10 cents. Highs lose with the Kalshi blend and gain with the Polymarket blend, on few "
+            "trades.\n\n"
         )
+        if ex:
+            pr, lv, lh = (ex[k]["60"] for k in ("primary", "live", "live_highs"))
+
+            def erow(name: str, u: dict[str, Any]) -> str:
+                return table_row(
+                    name,
+                    f"{u['signals']:,}",
+                    f"{u['with_real_purchase']:,}",
+                    f"{u['at_or_below_assumed_price']:,}",
+                    f"{cci(u['assumed'])}",
+                    f"{cci(u['at_real_price'])} ({u['at_real_price']['n_trades']})"
+                    if u["at_real_price"]["n_trades"] >= 20
+                    else f"{c(u['at_real_price']['pnl_per_contract'])} "
+                    f"({u['at_real_price']['n_trades']}; too few for an interval)",
+                )
+
+            text += (
+                "**Were those prices available?** The profit has a suspicious shape: it is earned "
+                "on the event day, often after the day's low has in effect occurred; with the "
+                "Polymarket blend, these contracts win about nine times in ten at midpoints near 65 "
+                "cents. After seeing this I "
+                "declared one more check (DECISIONS D-044, exploratory). Polymarket publishes every "
+                "trade, so for each simulated purchase I looked for real taker purchases of the same "
+                "contract in the following hour.\n\n"
+                "| Forward-test signals | Signals | Real purchase within 1 h | At or below assumed "
+                "price | P&L at assumed price | P&L at real price (trades) |\n"
+                "|:--|--:|--:|--:|--:|--:|\n"
+                + erow("Lows, first model (primary)", pr) + "\n"
+                + erow("Lows, Polymarket blend, nine forecasts", lv) + "\n"
+                + erow("Highs, Polymarket blend, nine forecasts", lh) + "\n\n"
+                ": Execution check on Polymarket's public trades. The last column re-prices each "
+                "signal at the first real purchase, keeping it only if its edge threshold still "
+                "holds.\n\n"
+                f"Of {lv['signals']} lows signals of the configuration that looks best, "
+                f"{lv['at_or_below_assumed_price']} could be matched to a purchase at or below the "
+                "assumed price; where someone did buy, the median price was "
+                f"{100 * lv['median_real_minus_assumed']:.0f} cents higher. For the primary test it "
+                f"is {pr['at_or_below_assumed_price']} of {pr['signals']}. Re-priced at real trades, "
+                "both lose money, though on few bets. In one case drawn at random, Milan on 16 December, the "
+                "simulation buys at 58 cents a contract whose nearest real purchases were at 96 and "
+                "99 cents: the recorded midpoint had not followed the news, but traded prices had. So the "
+                "pre-registered criterion was met, but the conclusion it was meant to support **does not "
+                "follow**: on Polymarket's daily lows the model appears to beat a stale midpoint, not "
+                "the market. The absence of a trade does not prove that no offer stood, so some "
+                "signals may have been executable; the evidence is that most were not. For highs, "
+                f"{lh['at_real_price']['n_trades']} re-priced trades are too few for a "
+                "conclusion.\n"
+            )
     else:
         text += (
             "**Forward test.** Before any of its data existed I fixed one confirmatory test: the "
@@ -198,18 +247,25 @@ def global_section(v: dict[str, str]) -> tuple[str, str, str, str]:
             "evaluation, at several half-spreads up to 10 cents, is not part of this version.\n"
         )
     v["pm_global_text"] = text.replace("{{fig10_caption}}", v["fig10_caption"])
+    if not (fw and ex):
+        raise SystemExit("run kwe polymarket-forward and kwe polymarket-execution first")
+    P, lv = fw["primary"], ex["live"]["60"]
+    fl = fw["strategies"]["fitted_extended"]["low"]["by_half_spread"]["0.02"]
     return (
-        "Across about 50 cities a simpler model loses money on daily highs; an apparent "
-        f"{c(f_l['pnl_per_contract'])} per contract on daily lows assumes a 2-cent half-spread "
-        f"where the quoted median is about {med_l:.0f} cents, so I do not count it as an edge.",
-        f"A larger apparent profit there on daily lows ({c(f_l['pnl_per_contract'])}) assumes the "
-        f"same half-spread, but the one I later measured is about {med_l:.0f} cents. ",
-        "Extending the test to every Polymarket city gives no edge on daily highs and, on daily "
-        "lows, an apparent profit that rests on midpoints of very wide quotes: spreads must be "
-        "measured, not assumed. ",
-        "* **Polymarket lows rest on thin quotes.** The spread of daily-low markets was sampled "
-        f"only on {when} 2026 and is several times the one assumed; the backtested profit on "
-        "them assumes prices that were probably not available.\n",
+        "Across about 50 cities a simpler model finds no reliable edge on daily highs. On daily "
+        f"lows it passes a pre-registered forward test at assumed prices ({cci(P)}), but only "
+        f"{lv['at_or_below_assumed_price']} of {lv['signals']} signals of its best-looking version "
+        "match a real purchase at the assumed price or better, so the profit appears to be an "
+        "artefact of stale midpoints.",
+        "A simpler model for daily lows in about 50 cities even passes a pre-registered forward test "
+        f"({cci(P)}), but public trade records suggest its prices were rarely available. ",
+        "Extending the test to every Polymarket city gives no reliable edge on daily highs. On daily "
+        f"lows a forward test repeats a large paper profit (up to {c(fl['pnl_per_contract'])} per "
+        "contract), but the exchange's own trades suggest that most of it could not have been "
+        "earned: a backtest on midpoints can pass out of sample and still be wrong. ",
+        "* **Polymarket lows rest on stale midpoints.** The execution check covers one hour after "
+        "each signal and sees trades, not standing offers, so it cannot say exactly how many signals "
+        "were tradable.\n",
     )
 
 
@@ -719,7 +775,7 @@ def main() -> None:
         ).row(0, named=True)
         twc_c = bdc_h["by_settlement_regime"]["twc_from_14aug2026"]
         city_abs = (
-            "Applied unchanged to six other cities that played no part in any choice, it earns "
+            "Applied unchanged to six other cities, it earns "
             f"{cci(p25r)} in January-October 2025 and {cci(pnov)} from November 2025, "
             f"but only {cci(twc_c)} after the 14 August 2026 settlement change. "
         )
@@ -910,8 +966,7 @@ def main() -> None:
         G = global_section(v)
         pm_glob_intro, pm_glob_abs, pm_glob_concl, pm_glob_limit = G
         pm_abs = (
-            "On Polymarket, whose temperature contracts settle on hourly readings that run "
-            "below the official high, the same strategy earns "
+            "On Polymarket, which settles on a different reading, the same strategy earns "
             f"{cci(prim)} per contract under an assumed 2-cent half-spread. " + pm_glob_abs
         )
         pm_intro = (
@@ -932,7 +987,6 @@ def main() -> None:
             "long in the four tested cities, and its settlement source changed twice in 2026.\n"
             + pm_glob_limit
         )
-    v["pm_forward_version"] = " and the forward test" if js("polymarket_forward.json") else ""
     n_looks = len(hl)
     v["limitations_text"] = (
         "* **A short record.** The positive trading result covers the twelve months from "

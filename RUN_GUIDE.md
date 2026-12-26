@@ -176,10 +176,11 @@ prices each one with a model built for Polymarket's own settlement rule:
 * **Buy and sell.** Each recommended bet comes with a ticket (BUY YES or BUY NO, contracts,
   price, risk); positions you record show SELL or HOLD advice.
 
-> **Read this first (25 December 2026).** The lows results below assume you can trade 2¢ from the
-> midpoint. The spread was then measured: highs are about 2¢ from the midpoint, but lows about
-> **10¢**. The backtested lows profit is therefore not evidence that real bets make money. Bet
-> small or on paper only. Polymarket's weather fee has been 1% (was 5%) since 20 November 2026.
+> **Read this first (26 December 2026).** The lows results below assume you can trade 2¢ from the
+> midpoint. A forward test repeated them, but Polymarket's own trade record shows that in the hour
+> after a signal someone bought at the assumed price or better for only **8 of 177** lows bets, and
+> the few bets re-priced at real trades lost money. There is no evidence that these bets make
+> money. Use paper money. Polymarket's weather fee has been 1% (was 5%) since 20 November 2026.
 
 **Polymarket buy tickets are given for daily lows.** The model was improved on past weather
 (March to October 2026) and then checked once against Polymarket's own prices
