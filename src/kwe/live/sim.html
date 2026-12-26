@@ -548,7 +548,7 @@ function renderLive(st) {
   const period = pc ? `${pc.events.toLocaleString()} markets, ${pc.period.join(" to ")}` : "";
   $("pm-banner").innerHTML = !pc
     ? `<b>Polymarket:</b> the model has not been checked against Polymarket's history yet (<span class="mono">kwe polymarket-check</span>).`
-    : `<b>Polymarket buy tickets: ${bets.length === 2 ? "daily highs and lows" : bets.length ? "daily lows only" : "off"}.</b> In the check against Polymarket's own prices (${period}), the strategy made <b>${kindRes("low")}</b> on daily <b>lows</b> and <b>${kindRes("high")}</b> on daily <b>highs</b>. <b>Do not expect the lows profit at real prices.</b> It passed a forward test (21 November to 24 December 2026), but Polymarket's own trade record shows that in the hour after a signal someone bought at the assumed price or better for only 8 of 177 lows bets. Tickets below use the live ask, not the midpoint. ${bets.length === 2 ? "Highs tickets are on at your request although they lost money." : `Highs are shown with the model's chances but no tickets; start with <span class="mono">--polymarket-bets all</span> to include them.`}`;
+    : `<b>Polymarket buy tickets: ${bets.length === 2 ? "daily highs and lows" : bets.length ? "daily lows only" : "off"}.</b> In the check against Polymarket's own prices (${period}), the strategy made <b>${kindRes("low")}</b> on daily <b>lows</b> and <b>${kindRes("high")}</b> on daily <b>highs</b>. <b>Do not expect the lows profit at real prices.</b> It passed a forward test (21 November to 24 December 2026), but Polymarket's own trade record shows that in the hour after a signal someone bought at the assumed price or better for only 8 of 177 lows bets. ${bets.length ? "Tickets use the live ask, not the midpoint; follow them on paper." : `Markets are shown with the model's chances but no tickets; <span class="mono">--polymarket-bets lows</span> or <span class="mono">all</span> switches them on.`}`;
   renderEvents();
   const other = st.polymarket_other || [];
   $("pm-other").innerHTML = other.length ? `<table><thead><tr><th scope="col" class="left">Market</th><th scope="col">Why not priced</th><th scope="col">Volume</th></tr></thead><tbody>${
@@ -642,6 +642,10 @@ function renderPicks(st, tix) {
   const cashTxt = cash == null ? "add your Polymarket cash in Your budget to size picks on it" : `Polymarket cash left ${usd(cash, false)}`;
   $("pm-picks-sub").textContent = `${picks.length} pick${picks.length === 1 ? "" : "s"} · ${kinds.length === 2 ? "daily highs and lows" : kinds.length ? "daily lows" : "tickets off"} · ${cashTxt} · prices refresh every 30 s`;
   const pmPriced = (st.events || []).filter((e) => e.venue === "polymarket").length;
+  if (!kinds.length) {
+    $("pm-picks").innerHTML = `<div class="empty">Polymarket buy tickets are off. In a check against real trades, the prices behind the backtested profit were rarely available, so there is no evidence these bets make money. The markets and the model's chances are still shown below${st.polymarket_events ? ` (${pmPriced} of ${st.polymarket_events} priced so far)` : ""}. To follow the picks on paper, start with <span class="mono">--polymarket-bets lows</span>.</div>`;
+    return;
+  }
   if (!pmPriced && st.polymarket_note) {
     const n = st.polymarket_note;
     const reset = new Date(); reset.setUTCHours(24, 0, 0, 0);

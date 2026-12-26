@@ -255,10 +255,9 @@ def sim(
         help="Polymarket weather markets: 'all', 'none', or city names (e.g. 'london,nyc').",
     ),
     polymarket_bets: str = typer.Option(
-        "lows",
-        help="Polymarket buy tickets: 'lows' (default: daily lowest-temperature markets, where "
-        "the model made money in the check against Polymarket history), 'all' (highs too, "
-        "which lost money in that check) or 'none'.",
+        "none",
+        help="Polymarket buy tickets: 'none' (default: no profit has been shown at prices that "
+        "were really available), 'lows' (daily lowest-temperature markets) or 'all' (highs too).",
     ),
 ) -> None:
     """Simulator: live mode (real-time books) plus replay of the recorded history."""

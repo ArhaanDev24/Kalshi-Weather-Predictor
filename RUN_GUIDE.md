@@ -182,31 +182,23 @@ prices each one with a model built for Polymarket's own settlement rule:
 > the few bets re-priced at real trades lost money. There is no evidence that these bets make
 > money. Use paper money. Polymarket's weather fee has been 1% (was 5%) since 20 November 2026.
 
-**Polymarket buy tickets are given for daily lows.** The model was improved on past weather
-(March to October 2026) and then checked once against Polymarket's own prices
-(2,466 markets at 48 airports, 23 October to 19 November 2026):
+**Polymarket buy tickets are off by default.** The page still shows every market with the
+model's chances. To follow the picks on paper, switch them on for daily lows:
 
-* **Daily lows:** the strategy made **+15.1¢ per contract** (95% range +12.7¢ to +19.0¢, 498
-  bets, 84% won). This was spotted after looking, so it is promising, not proven.
-* **Daily highs:** it lost **−4.0¢ per contract** (−6.6¢ to −2.3¢, 2,385 bets). Highs are
-  shown with the model's chances but no tickets.
+```bash
+uv run kwe sim --polymarket-bets lows
+```
 
-To include highs anyway, or turn Polymarket tickets off:
+or for highs and lows:
 
 ```bash
 uv run kwe sim --polymarket-bets all
 ```
 
-```bash
-uv run kwe sim --polymarket-bets none
-```
-
-Daily *lows* did better in that check (+6.5¢ per contract), but that was found after looking,
-so it is being tested again only on markets from 21 November 2026 onward. After a few weeks:
-
-```bash
-uv run kwe polymarket-check --kind low --since 2026-11-21
-```
+What the backtests said, at an assumed 2¢ from the midpoint (2,466 markets at 48 airports, 23
+October to 19 November 2026): daily lows **+15.1¢ per contract** (+12.7¢ to +19.0¢, 498 bets),
+daily highs **−4.0¢** (−6.6¢ to −2.3¢, 2,385 bets). The lows figure is the one real trades did not
+support.
 
 Use the filters above **Open markets** to search a city, pick a venue, highs or lows, or show
 only markets with a recommended bet. Other weather markets (Hong Kong, hurricanes, earthquakes,

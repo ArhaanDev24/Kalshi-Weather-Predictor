@@ -703,3 +703,8 @@ configuration: 41 of 177, 8 at or below, median real price 24c above the assumed
 Three hours instead of one: 14 of 177, 13 trades, -13.5c. Live highs: 61 of 76, 18 at or below, 10
 trades, +22.6c: too few to conclude. The forward test was passed on prices that were mostly not
 available: no tradable edge on lows is claimed. The paper, the page and the run guide say so.
+
+## D-045 Polymarket tickets off by default (2026-12-26)
+D-040 gave tickets for daily lows because of their backtested profit. D-044 found that its prices
+were mostly not available, and the user agreed to switch them off. The page still prices every
+market; ``--polymarket-bets lows`` or ``all`` brings tickets back, for following on paper.
